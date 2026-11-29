@@ -22,6 +22,13 @@ Used as the key for readers, results and display models. Legacy Monitors are
 seeded with `legacy-<provider>` IDs during migration; new ones get a UUID.
 _Avoid_: Provider name (as an identity key).
 
+**Visibility**:
+Per-Monitor choice of where it is rendered: `both` (status bar and panel) or
+`panel-only` (expanded panel only). The canonical view keeps all Monitors for
+the panel and a filtered projection for the status bar, so a panel-only Monitor
+still refreshes and still appears in the panel.
+_Avoid_: Enabled (which controls whether a Monitor is read at all), zone.
+
 **Reader**:
 Component of the extension that knows where and how to read a specific
 provider's local state, and normalize it to the common shape displayed in the

@@ -18,7 +18,13 @@ export interface ProviderViewContext {
   readonly activeMonitors: readonly MonitorId[];
   readonly results: ReadonlyMap<MonitorId, ReaderResult>;
   readonly displayNames: ReadonlyMap<MonitorId, string>;
+  /** All monitors, including panel-only ones. Consumed by the expanded panel. */
   readonly models: readonly MonitorDisplayModel[];
+  /** Monitors eligible for the status bar, and their derived phase. */
+  readonly statusBarMonitors: readonly MonitorId[];
+  readonly statusBarResults: ReadonlyMap<MonitorId, ReaderResult>;
+  readonly statusBarModels: readonly MonitorDisplayModel[];
+  readonly statusBarPhase: ViewPhase;
   readonly locale: string;
   readonly t: (text: string) => string;
 }
@@ -56,8 +62,23 @@ export function emptyViewContext(locale: string, t: (text: string) => string): P
     results: new Map(),
     displayNames: new Map(),
     models: [],
+    statusBarMonitors: [],
+    statusBarResults: new Map(),
+    statusBarModels: [],
+    statusBarPhase: "empty",
     locale,
     t,
+  };
+}
+
+/** Project the canonical view onto the status-bar zone only. */
+export function statusBarView(view: ProviderViewContext): ProviderViewContext {
+  return {
+    ...view,
+    phase: view.statusBarPhase,
+    activeMonitors: view.statusBarMonitors,
+    results: view.statusBarResults,
+    models: view.statusBarModels,
   };
 }
 
@@ -105,7 +126,29 @@ export function viewContextFor(
     displayNames.set(id, monitor?.displayName || monitor?.provider || id);
   }
 
-  return { phase, activeMonitors, results, displayNames, models, locale, t };
+  const statusBarMonitors = activeMonitors.filter((id) => monitors.get(id)?.visibility === "both");
+  const statusBarResults = new Map<MonitorId, ReaderResult>();
+  for (const id of statusBarMonitors) {
+    const result = results.get(id);
+    if (result) statusBarResults.set(id, result);
+  }
+  const statusBarIds = new Set(statusBarMonitors);
+  const statusBarModels = models.filter((model) => statusBarIds.has(model.monitorId));
+  const statusBarPhase = resolveViewPhase(statusBarMonitors, statusBarResults);
+
+  return {
+    phase,
+    activeMonitors,
+    results,
+    displayNames,
+    models,
+    statusBarMonitors,
+    statusBarResults,
+    statusBarModels,
+    statusBarPhase,
+    locale,
+    t,
+  };
 }
 
 function monitorProvider(

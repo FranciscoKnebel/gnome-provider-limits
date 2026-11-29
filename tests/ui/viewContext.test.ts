@@ -1,6 +1,11 @@
 import type Gio from "gi://Gio";
 
-import { asMonitorId, defaultValuesFor, type MonitorConfig } from "../../src/helpers/monitors.js";
+import {
+  asMonitorId,
+  defaultValuesFor,
+  type MonitorConfig,
+  type MonitorVisibility,
+} from "../../src/helpers/monitors.js";
 import { FieldStatus, ReaderStatus, type ReaderResult } from "../../src/readers/base.js";
 import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
 import { emptyViewContext, resolveViewPhase, viewContextFor } from "../../src/ui/viewContext.js";
@@ -13,11 +18,16 @@ function settingsWithOrder(order: readonly string[]): Gio.Settings {
   } as Gio.Settings;
 }
 
-function monitor(id: string, provider: "google" | "codex" = "google"): MonitorConfig {
+function monitor(
+  id: string,
+  provider: "google" | "codex" = "google",
+  visibility: MonitorVisibility = "both",
+): MonitorConfig {
   return {
     id: asMonitorId(id),
     ...defaultValuesFor(provider),
     provider,
+    visibility,
     displayName: `Monitor ${id}`,
     shortDisplayName: id,
     statusFields: ["used_percent_session"],
@@ -77,6 +87,49 @@ describe("view context", () => {
     expect(view.models.map((model) => model.provider)).toEqual(["google", "google"]);
     expect(view.displayNames.get("m1")).toBe("Monitor m1");
     expect(view.displayNames.get("m2")).toBe("Monitor m2");
+  });
+
+  it("keeps panel-only monitors in the panel but out of the status bar", () => {
+    const monitors = new Map([
+      ["m1", monitor("m1")],
+      ["m2", monitor("m2", "google", "panel-only")],
+    ]);
+    const results = new Map([
+      ["m1", result("m1")],
+      ["m2", result("m2")],
+    ]);
+    const view = viewContextFor(
+      settingsWithOrder(["m1", "m2"]),
+      monitors,
+      new Map(),
+      results,
+      PROVIDER_FIELDS,
+      "en",
+      (text) => text,
+    );
+
+    expect(view.activeMonitors).toEqual(["m1", "m2"]);
+    expect(view.models.map((model) => model.monitorId)).toEqual(["m1", "m2"]);
+    expect(view.statusBarMonitors).toEqual(["m1"]);
+    expect(view.statusBarModels.map((model) => model.monitorId)).toEqual(["m1"]);
+    expect(view.statusBarResults.has("m2")).toBeFalse();
+    expect(view.statusBarPhase).toBe("ready");
+  });
+
+  it("reports an empty status bar when every monitor is panel-only", () => {
+    const view = viewContextFor(
+      settingsWithOrder(["m1"]),
+      new Map([["m1", monitor("m1", "google", "panel-only")]]),
+      new Map(),
+      new Map([["m1", result("m1")]]),
+      PROVIDER_FIELDS,
+      "en",
+      (text) => text,
+    );
+
+    expect(view.phase).toBe("ready");
+    expect(view.statusBarMonitors).toEqual([]);
+    expect(view.statusBarPhase).toBe("empty");
   });
 
   it("excludes disabled results and fills names for active monitors without a model", () => {

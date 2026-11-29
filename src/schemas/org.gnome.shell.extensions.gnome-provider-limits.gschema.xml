@@ -321,6 +321,15 @@
       <summary>State directory</summary>
       <description>Per-monitor local state directory, such as CODEX_HOME or CLAUDE_CONFIG_DIR. Empty uses provider defaults.</description>
     </key>
+    <key name="visibility" type="s">
+      <choices>
+        <choice value="both"/>
+        <choice value="panel-only"/>
+      </choices>
+      <default>'both'</default>
+      <summary>Monitor visibility</summary>
+      <description>Where this monitor appears: 'both' (status bar and panel) or 'panel-only' (expanded panel only).</description>
+    </key>
     <key name="status-fields" type="as">
       <default>[]</default>
       <summary>Monitor status bar fields</summary>

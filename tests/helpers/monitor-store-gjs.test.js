@@ -117,6 +117,18 @@ export async function run() {
     store.destroy();
   });
 
+  await test("visibility persists on a monitor instance", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings);
+    const id = store.add("google");
+
+    store.settingsFor(id).set_string("visibility", "panel-only");
+    assertEqual(store.list()[0].visibility, "panel-only", "visibility should round-trip");
+    store.destroy();
+  });
+
   await test("watch dispatches changes by monitor id and key", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);

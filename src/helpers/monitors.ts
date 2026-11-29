@@ -25,10 +25,14 @@ export function monitorPath(id: MonitorId): string {
   return `${MONITOR_BASE_PATH}${id}/`;
 }
 
+/** Where a monitor is rendered. Panel-only monitors never occupy status bar space. */
+export type MonitorVisibility = "both" | "panel-only";
+
 /** All values of one monitor instance, as plain data with no GSettings object. */
 export interface MonitorValues {
   readonly provider: ProviderName;
   readonly enabled: boolean;
+  readonly visibility: MonitorVisibility;
   readonly displayName: string;
   readonly shortDisplayName: string;
   readonly authPath: string;
@@ -65,6 +69,7 @@ export function legacyToMonitorValues(
   return {
     provider,
     enabled: legacy.enabled,
+    visibility: "both",
     displayName: legacy.displayName || provider,
     shortDisplayName: legacy.shortDisplayName || provider,
     authPath,
@@ -143,6 +148,10 @@ export function monitorAuthPath(monitor: MonitorConfig, home: string): string | 
   return authPath.trim() ? authPath : null;
 }
 
+export function appearsInStatusBar(monitor: MonitorConfig): boolean {
+  return monitor.visibility === "both";
+}
+
 /** Monitors without an explicit source mirror the provider's default account. */
 export function hasExplicitSource(monitor: MonitorConfig): boolean {
   return Boolean(monitor.authPath.trim() || monitor.stateDir.trim());
@@ -164,6 +173,7 @@ export function defaultValuesFor(provider: ProviderName): MonitorValues {
   return {
     provider,
     enabled: true,
+    visibility: "both",
     displayName: provider,
     shortDisplayName: provider,
     authPath: "",

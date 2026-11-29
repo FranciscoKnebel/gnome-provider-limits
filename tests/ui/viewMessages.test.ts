@@ -48,6 +48,10 @@ function view(phase: ViewPhase): ProviderViewContext {
     results: new Map(),
     displayNames: new Map(),
     models: [],
+    statusBarMonitors: [],
+    statusBarResults: new Map(),
+    statusBarModels: [],
+    statusBarPhase: "empty",
     locale: "en",
     t: (text: string) => text,
   };

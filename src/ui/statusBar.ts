@@ -7,7 +7,7 @@ import { gettext as _ } from "../helpers/gettext.js";
 import type { StatusBarSectionRenderer } from "./statusBarRenderer.js";
 import { resolveStatusBarStyle, type StatusBarStyle } from "./styleCatalog.js";
 import { STYLE_REGISTRY } from "./styles.js";
-import type { ProviderViewContext } from "./viewContext.js";
+import { statusBarView, type ProviderViewContext } from "./viewContext.js";
 
 export const StatusBarWidget = GObject.registerClass(
   class StatusBarWidget extends St.BoxLayout {
@@ -35,7 +35,7 @@ export const StatusBarWidget = GObject.registerClass(
         this._style = spec.id;
       }
 
-      this._renderer?.render(view);
+      this._renderer?.render(statusBarView(view));
     }
   },
 );

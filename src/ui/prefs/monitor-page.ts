@@ -378,6 +378,31 @@ export const MonitorExpanderRow = GObject.registerClass(
         this.add_row(cliRow);
       }
 
+      const visibilityRow = new Adw.ComboRow({
+        title: _("Visibility"),
+        model: Gtk.StringList.new([_("Status bar and panel"), _("Panel only")]),
+      });
+      let syncingVisibility = false;
+      const syncVisibility = () => {
+        if (syncingVisibility) return;
+        syncingVisibility = true;
+        try {
+          visibilityRow.selected = this._settings.get_string("visibility") === "panel-only" ? 1 : 0;
+        } finally {
+          syncingVisibility = false;
+        }
+      };
+      visibilityRow.connect("notify::selected", () => {
+        if (syncingVisibility) return;
+        const value = visibilityRow.selected === 1 ? "panel-only" : "both";
+        if (this._settings.get_string("visibility") !== value) {
+          this._settings.set_string("visibility", value);
+        }
+      });
+      this._signalIds.push(this._settings.connect("changed::visibility", syncVisibility));
+      syncVisibility();
+      this.add_row(visibilityRow);
+
       this.add_row(
         buildFieldMatrixGroup(this._settings, available, locale, this._destroyCallbacks),
       );

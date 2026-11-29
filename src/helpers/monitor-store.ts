@@ -20,6 +20,7 @@ import { isProviderName } from "./provider-settings.js";
 const MONITOR_KEYS = [
   "provider",
   "enabled",
+  "visibility",
   "display-name",
   "display-name-short",
   "auth-path",
@@ -36,6 +37,7 @@ function readValues(settings: Gio.Settings): MonitorValues {
   return {
     provider: isProviderName(provider) ? provider : "codex",
     enabled: settings.get_boolean("enabled"),
+    visibility: settings.get_string("visibility") === "panel-only" ? "panel-only" : "both",
     displayName: settings.get_string("display-name"),
     shortDisplayName: settings.get_string("display-name-short"),
     authPath: settings.get_string("auth-path"),
@@ -49,6 +51,7 @@ function readValues(settings: Gio.Settings): MonitorValues {
 function writeValues(settings: Gio.Settings, values: MonitorValues): void {
   settings.set_string("provider", values.provider);
   settings.set_boolean("enabled", values.enabled);
+  settings.set_string("visibility", values.visibility);
   settings.set_string("display-name", values.displayName);
   settings.set_string("display-name-short", values.shortDisplayName);
   settings.set_string("auth-path", values.authPath);

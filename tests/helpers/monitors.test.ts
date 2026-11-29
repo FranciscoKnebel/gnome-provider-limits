@@ -1,6 +1,7 @@
 import {
   MONITOR_BASE_PATH,
   MONITOR_SCHEMA_ID,
+  appearsInStatusBar,
   asMonitorId,
   cliPathFor,
   defaultValuesFor,
@@ -32,6 +33,18 @@ const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
   id: asMonitorId("monitor-1"),
   ...defaultValuesFor("codex"),
   ...overrides,
+});
+
+describe("monitor visibility", () => {
+  it("defaults new and migrated monitors to both zones", () => {
+    expect(defaultValuesFor("google").visibility).toBe("both");
+    expect(legacyToMonitorValues("google", legacy()).visibility).toBe("both");
+  });
+
+  it("only treats both-zone monitors as status-bar candidates", () => {
+    expect(appearsInStatusBar(config())).toBeTrue();
+    expect(appearsInStatusBar(config({ visibility: "panel-only" }))).toBeFalse();
+  });
 });
 
 describe("monitor identity", () => {

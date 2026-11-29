@@ -115,6 +115,10 @@ test("the view snapshot exposes one consistent set of monitor settings", () => {
     "models",
     "phase",
     "results",
+    "statusBarModels",
+    "statusBarMonitors",
+    "statusBarPhase",
+    "statusBarResults",
     "t",
   ]);
 

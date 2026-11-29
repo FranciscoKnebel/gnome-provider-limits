@@ -24,6 +24,7 @@ const PROVIDER_KEY_SUFFIXES = [
 const MONITOR_KEYS = [
   "provider",
   "enabled",
+  "visibility",
   "display-name",
   "display-name-short",
   "auth-path",

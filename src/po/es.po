@@ -699,3 +699,14 @@ msgstr "Activa, configura y reordena monitores. Expande uno para editar su orige
 msgid "No monitors configured."
 msgstr "No hay monitores configurados."
 
+
+#: src/ui/prefs/monitor-page.ts
+msgid "Visibility"
+msgstr "Visibilidad"
+
+msgid "Status bar and panel"
+msgstr "Barra de estado y panel"
+
+msgid "Panel only"
+msgstr "Solo en el panel"
+

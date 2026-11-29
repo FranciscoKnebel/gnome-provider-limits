@@ -209,6 +209,27 @@ export async function run() {
     });
   }
 
+  // Test 3b: Visibility combo reflects and writes the monitor setting
+  try {
+    const settings = new MockSettings({ visibility: "panel-only" });
+    const row = new MonitorExpanderRow(settings, "codex", "Codex", "CX", "codex");
+    const combo = findWidget(row, (widget) => widget instanceof Adw.ComboRow);
+    assertNotNull(combo, "visibility combo should exist");
+    assertEqual(combo.selected, 1, "panel-only should be selected from settings");
+
+    combo.selected = 0;
+    assertEqual(settings.get_string("visibility"), "both", "selection should update settings");
+    settings.set_string("visibility", "panel-only");
+    assertEqual(combo.selected, 1, "selection should follow external setting changes");
+    results.push({ name: "Visibility combo binds to monitor settings", passed: true });
+  } catch (e) {
+    results.push({
+      name: "Visibility combo binds to monitor settings",
+      passed: false,
+      error: String(e),
+    });
+  }
+
   // Test 4: MockSettings.set_strv emits changed:: signal
   try {
     const settings = new MockSettings({
