@@ -1,0 +1,101 @@
+import type Gio from "gi://Gio";
+
+import { asMonitorId, defaultValuesFor, type MonitorConfig } from "../../src/helpers/monitors.js";
+import { FieldStatus, ReaderStatus, type ReaderResult } from "../../src/readers/base.js";
+import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
+import { emptyViewContext, resolveViewPhase, viewContextFor } from "../../src/ui/viewContext.js";
+
+function settingsWithOrder(order: readonly string[]): Gio.Settings {
+  // Minimal test double: viewContextFor only reads monitor-order from settings.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return {
+    get_strv: (key: string) => (key === "monitor-order" ? [...order] : []),
+  } as Gio.Settings;
+}
+
+function monitor(id: string, provider: "google" | "codex" = "google"): MonitorConfig {
+  return {
+    id: asMonitorId(id),
+    ...defaultValuesFor(provider),
+    provider,
+    displayName: `Monitor ${id}`,
+    shortDisplayName: id,
+    statusFields: ["used_percent_session"],
+    panelFields: ["used_percent_weekly"],
+  };
+}
+
+function result(id: string, provider: "google" | "codex" = "google"): ReaderResult {
+  return {
+    monitorId: asMonitorId(id),
+    provider,
+    status: ReaderStatus.OK,
+    fields: [
+      { name: "used_percent_session", value: 10, status: FieldStatus.OK },
+      { name: "used_percent_weekly", value: 20, status: FieldStatus.OK },
+    ],
+    lastUpdated: Date.now(),
+    fromCache: false,
+  };
+}
+
+describe("view context", () => {
+  it("resolves phase from active monitors and results", () => {
+    expect(resolveViewPhase([], new Map())).toBe("empty");
+    expect(resolveViewPhase(["m1"], new Map())).toBe("loading");
+    expect(resolveViewPhase(["m1"], new Map([["m1", result("m1")]]))).toBe("ready");
+  });
+
+  it("exposes a genuine empty context", () => {
+    const view = emptyViewContext("en", (text) => text);
+    expect(view.phase).toBe("empty");
+    expect(view.models).toEqual([]);
+    expect(view.displayNames.size).toBe(0);
+  });
+
+  it("keeps two monitors of the same provider as distinct models", () => {
+    const monitors = new Map([
+      ["m1", monitor("m1")],
+      ["m2", monitor("m2")],
+    ]);
+    const results = new Map([
+      ["m1", result("m1")],
+      ["m2", result("m2")],
+    ]);
+    const view = viewContextFor(
+      settingsWithOrder(["m2", "m1"]),
+      monitors,
+      new Map(),
+      results,
+      PROVIDER_FIELDS,
+      "en",
+      (text) => text,
+    );
+
+    expect(view.activeMonitors).toEqual(["m2", "m1"]);
+    expect(view.models.map((model) => model.monitorId)).toEqual(["m2", "m1"]);
+    expect(view.models.map((model) => model.provider)).toEqual(["google", "google"]);
+    expect(view.displayNames.get("m1")).toBe("Monitor m1");
+    expect(view.displayNames.get("m2")).toBe("Monitor m2");
+  });
+
+  it("excludes disabled results and fills names for active monitors without a model", () => {
+    const disabled: ReaderResult = { ...result("m1"), status: ReaderStatus.DISABLED };
+    const view = viewContextFor(
+      settingsWithOrder(["m1", "m2"]),
+      new Map([
+        ["m1", monitor("m1")],
+        ["m2", monitor("m2")],
+      ]),
+      new Map(),
+      new Map([["m1", disabled]]),
+      PROVIDER_FIELDS,
+      "en",
+      (text) => text,
+    );
+
+    expect(view.activeMonitors).toEqual(["m2"]);
+    expect(view.displayNames.has("m1")).toBeFalse();
+    expect(view.displayNames.get("m2")).toBe("Monitor m2");
+  });
+});

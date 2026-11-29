@@ -1,6 +1,5 @@
-import type Gio from "gi://Gio";
-
 import type { ProviderName } from "../constants.js";
+import type { MonitorConfig, MonitorId } from "../helpers/monitors.js";
 import type { FieldName } from "./fields.js";
 
 export const LAST_GOOD_MAX_AGE_MS = 30 * 60 * 1000;
@@ -47,7 +46,7 @@ export interface PercentFieldNames<P extends ProviderName> {
 }
 
 /** Full typed names for a percent pair plus its companion reset timestamp. */
-export interface WindowFieldNames<P extends ProviderName> extends PercentFieldNames<P> {
+export interface WindowFieldNames<P extends ProviderName> extends PercentFieldNames<ProviderName> {
   readonly reset: FieldName<P>;
 }
 
@@ -59,6 +58,7 @@ export interface FieldResult<T = unknown, TName extends string = string> {
 }
 
 export interface ReaderResult {
+  readonly monitorId?: MonitorId;
   readonly provider: ProviderName;
   readonly status: ReaderStatus;
   readonly fields: readonly FieldResult[];
@@ -93,20 +93,21 @@ export function fieldStatusDegrades(status: FieldStatus): boolean {
   return status === FieldStatus.UNAVAILABLE || status === FieldStatus.ERROR;
 }
 
-export abstract class BaseReader<P extends ProviderName = ProviderName> {
+export abstract class BaseReader {
   protected _lastGood: ReaderResult | null = null;
 
-  constructor(
-    protected readonly settings: Gio.Settings,
-    protected readonly providerName: P,
-  ) {}
+  constructor(protected readonly monitor: MonitorConfig) {}
+
+  protected get providerName(): ProviderName {
+    return this.monitor.provider;
+  }
 
   abstract read(options?: ReadOptions): Promise<ReaderResult>;
 
   destroy(): void {}
 
   /** OK requires a renderable value; null, undefined and non-finite numbers become UNAVAILABLE. */
-  protected _makeField<T, Name extends FieldName<P>>(
+  protected _makeField<T, Name extends FieldName>(
     name: Name,
     value: T | null | undefined,
     status: FieldStatus,
@@ -122,7 +123,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
   }
 
   protected _makePercentFieldPair(
-    names: PercentFieldNames<P>,
+    names: PercentFieldNames<ProviderName>,
     usedPct: number | null | undefined,
     status: FieldStatus,
   ): [FieldResult, FieldResult] {
@@ -135,7 +136,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
   }
 
   protected _makeAbsentWindowFields(
-    names: WindowFieldNames<P>,
+    names: WindowFieldNames<ProviderName>,
     status: AbsentFieldStatus,
   ): FieldResult[] {
     return [
@@ -146,7 +147,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
   }
 
   protected _makeWindowFields(
-    names: WindowFieldNames<P>,
+    names: WindowFieldNames<ProviderName>,
     data:
       | {
           used_percent?: number | null | undefined;
@@ -172,6 +173,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
 
   protected _okResult(fields: readonly FieldResult[], pathsTried: readonly string[]): ReaderResult {
     return {
+      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.OK,
       fields,
@@ -187,6 +189,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     lastError?: string,
   ): ReaderResult {
     return {
+      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.PARTIAL,
       fields,
@@ -199,6 +202,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
 
   protected _errorResult(message: string, pathsTried: readonly string[]): ReaderResult {
     return {
+      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.ERROR,
       fields: [],
@@ -234,6 +238,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     }
 
     return {
+      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.PARTIAL,
       fields: lastGood.fields,

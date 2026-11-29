@@ -4,6 +4,7 @@ import GLib from "gi://GLib";
 import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
+import { monitorAuthPath } from "../helpers/monitors.js";
 import {
   expandHomePath,
   resolveGoogleAdcAuthPaths,
@@ -139,7 +140,7 @@ const ABSENT_WINDOW_STATUS: Record<Exclude<GoogleWindow["state"], "present">, Ab
   malformed: FieldStatus.UNAVAILABLE,
 };
 
-export class GoogleReader extends BaseReader<"google"> {
+export class GoogleReader extends BaseReader {
   private _http: HttpClient | null = null;
   private _destroyed = false;
   private _cancellable: Gio.Cancellable | null = null;
@@ -408,7 +409,7 @@ export class GoogleReader extends BaseReader<"google"> {
 
     try {
       const home = GLib.get_home_dir();
-      const customPath = this.settings.get_string("google-cli-path").trim();
+      const customPath = monitorAuthPath(this.monitor, home) ?? "";
       pathsTried.push("auth-file");
 
       const env: Env = {

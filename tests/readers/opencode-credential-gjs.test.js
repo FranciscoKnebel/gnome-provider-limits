@@ -1,7 +1,7 @@
 import GLib from "gi://GLib";
 
 import { assert, assertEqual } from "../helpers/assert.js";
-import { MockSettings } from "../mocks/mock-settings.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 const { OpenCodeReader } = await import("../../dist/readers/opencode.js");
 const { clearSqliteCache } = await import("../../dist/helpers/sqlite.js");
@@ -14,7 +14,7 @@ export async function run() {
   const dir = GLib.dir_make_tmp("provider-limits-credential-XXXXXX");
   const db = `${dir}/opencode.db`;
   const authFile = `${dir}/auth.json`;
-  const reader = new OpenCodeReader(new MockSettings(), "opencode");
+  const reader = new OpenCodeReader(monitorFor("opencode"));
   reader._dataDir = () => dir;
   GLib.unsetenv("OPENCODE_API_KEY");
   try {

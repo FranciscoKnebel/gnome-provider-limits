@@ -376,7 +376,7 @@ describe("matrixPlan", () => {
       const model = context.models[0];
       const facts = model.facts;
       expect(
-        resolveProviderExpanded(model.provider, context.activeProviders.length <= 2, new Map()),
+        resolveProviderExpanded(model.provider, context.activeMonitors.length <= 2, new Map()),
       ).toBeTrue();
       expect(facts.badges.status).toBe("(partial)");
       expect(facts.usage.header.fillRatio).toBe(0.75);
@@ -476,9 +476,9 @@ describe("matrixPlan", () => {
         fieldDefs: { ...PROVIDER_FIELDS, grok: customDefs },
       });
       const noOverrides = new Map<ProviderName, boolean>();
-      const defaultExpanded = collapsedContext.activeProviders.length <= 2;
+      const defaultExpanded = collapsedContext.activeMonitors.length <= 2;
       expect(
-        areAllProvidersExpanded(collapsedContext.activeProviders, defaultExpanded, noOverrides),
+        areAllProvidersExpanded(collapsedContext.activeMonitors, defaultExpanded, noOverrides),
       ).toBeFalse();
       const grokCollapsed = collapsedContext.models.find((model) => model.provider === "grok");
       expect(resolveProviderExpanded("grok", defaultExpanded, noOverrides)).toBeFalse();

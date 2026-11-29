@@ -93,6 +93,7 @@ const { clearChildren } = load("src/helpers/children.ts", "({ clearChildren })")
 
 function overviewModel(provider) {
   return {
+    monitorId: provider,
     provider,
     displayName: provider,
     badgeText: "badge",
@@ -107,6 +108,7 @@ function overviewModel(provider) {
 
 function compactModel(provider) {
   return {
+    monitorId: provider,
     provider,
     displayName: provider,
     facts: {
@@ -149,7 +151,7 @@ function loadOverview() {
       return Clutter.EVENT_STOP;
     },
     getActiveTab: () => activeTab,
-    getEnabledProviders: () => ["codex", "claude"],
+    getEnabledMonitors: () => ["codex", "claude"],
   };
   class StageActor extends Actor {
     constructor(props = {}) {
@@ -184,7 +186,7 @@ function loadOverview() {
     providerDisplayName: (_settings, provider) => provider,
     getAvailableTabs: (enabledProviders) => ["overview", ...enabledProviders],
     buildOverviewRowModel: overviewModel,
-    loadingOverviewRow: (provider, name) => ({ ...overviewModel(provider), displayName: name }),
+    loadingOverviewRow: (monitorId, name) => ({ ...overviewModel(monitorId), displayName: name }),
     applyHealthToneClass: () => {},
     applyToneClass: () => {},
     connectRepaint: () => {},
@@ -206,7 +208,14 @@ test("gauges tab bar restores focus to the same tab after every rebuild", () => 
     displayName: provider,
     facts: { health: { tone: "idle" } },
   }));
-  renderer.syncTabHeader(["codex", "claude"], models);
+  renderer.syncTabHeader(
+    ["codex", "claude"],
+    models,
+    new Map([
+      ["codex", "codex"],
+      ["claude", "claude"],
+    ]),
+  );
 
   assert.deepEqual(
     tabButtons(headerItems).map((button) => button.accessible_name),
@@ -215,13 +224,27 @@ test("gauges tab bar restores focus to the same tab after every rebuild", () => 
 
   const overviewButton = tabButtons(headerItems)[0];
   overviewButton.grab_key_focus();
-  renderer.syncTabHeader(["codex", "claude"], models);
+  renderer.syncTabHeader(
+    ["codex", "claude"],
+    models,
+    new Map([
+      ["codex", "codex"],
+      ["claude", "claude"],
+    ]),
+  );
   assert.notEqual(tabButtons(headerItems)[0], overviewButton, "the tab bar was rebuilt");
   assert.equal(stage.current, tabButtons(headerItems)[0], "focus follows the Overview tab");
 
   renderer.focusTabButton("claude");
   assert.equal(stage.current.accessible_name, "claude");
-  renderer.syncTabHeader(["codex", "claude"], models);
+  renderer.syncTabHeader(
+    ["codex", "claude"],
+    models,
+    new Map([
+      ["codex", "codex"],
+      ["claude", "claude"],
+    ]),
+  );
   assert.equal(stage.current, tabButtons(headerItems)[2], "focus follows the Claude tab");
 
   const event = { get_key_symbol: () => Clutter.KEY_Right };
@@ -232,11 +255,25 @@ test("gauges tab bar restores focus to the same tab after every rebuild", () => 
 test("gauges tab bar does not steal focus from actors outside the tab bar", () => {
   const { stage, host, OverviewRenderer } = loadOverview();
   const renderer = new OverviewRenderer(host);
-  renderer.syncTabHeader(["codex"], []);
+  renderer.syncTabHeader(
+    ["codex"],
+    [],
+    new Map([
+      ["codex", "codex"],
+      ["claude", "claude"],
+    ]),
+  );
 
   const footer = new Actor(stage, { accessible_name: "footer" });
   footer.grab_key_focus();
-  renderer.syncTabHeader(["codex"], []);
+  renderer.syncTabHeader(
+    ["codex"],
+    [],
+    new Map([
+      ["codex", "codex"],
+      ["claude", "claude"],
+    ]),
+  );
   assert.equal(stage.current, footer, "an unfocused tab bar stays unfocused after a rebuild");
 });
 
@@ -275,7 +312,7 @@ function loadCompact() {
       ...matrixPlan,
       PanelStyleSection,
       applyToneClass: () => {},
-      emptyViewContext: () => ({ activeProviders: [], models: [], t: (text) => text }),
+      emptyViewContext: () => ({ activeMonitors: [], models: [], t: (text) => text }),
       addPlaceholderIfNeeded,
       matrixMessages: () => ({}),
     },
@@ -301,7 +338,7 @@ function compactContext() {
   return {
     lastRefreshAt: null,
     view: {
-      activeProviders: ["codex", "claude"],
+      activeMonitors: ["codex", "claude"],
       models: [compactModel("codex"), compactModel("claude")],
       t: (text) => text,
     },

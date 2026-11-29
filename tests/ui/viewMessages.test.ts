@@ -1,4 +1,3 @@
-import { providerRecord } from "../../src/constants.js";
 import type { ProviderViewContext, ViewPhase } from "../../src/ui/viewContext.js";
 import {
   cardsMessages,
@@ -45,9 +44,9 @@ function message(phase: ViewPhase, surface: Surface) {
 function view(phase: ViewPhase): ProviderViewContext {
   return {
     phase,
-    activeProviders: [],
+    activeMonitors: [],
     results: new Map(),
-    displayNames: providerRecord(() => ""),
+    displayNames: new Map(),
     models: [],
     locale: "en",
     t: (text: string) => text,

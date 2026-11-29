@@ -1,5 +1,4 @@
-import type Gio from "gi://Gio";
-
+import { defaultValuesFor } from "../../src/helpers/monitors.js";
 import {
   BaseReader,
   FieldStatus,
@@ -113,10 +112,10 @@ function errorField(name: string): FieldResult {
 
 describe("BaseReader", () => {
   let reader: TestReader;
-  const settings: Gio.Settings = Object.create(null);
+  const monitor = { id: "codex", ...defaultValuesFor("codex") };
 
   beforeEach(() => {
-    reader = new TestReader(settings, "codex");
+    reader = new TestReader(monitor);
   });
 
   describe("constructor", () => {
@@ -124,8 +123,8 @@ describe("BaseReader", () => {
       expect(reader["providerName"]).toBe("codex");
     });
 
-    it("stores settings", () => {
-      expect(reader["settings"]).toBe(settings);
+    it("stores monitor", () => {
+      expect(reader["monitor"]).toBe(monitor);
     });
   });
 
@@ -446,7 +445,7 @@ describe("BaseReader", () => {
   });
 
   describe("type-level field contract", () => {
-    class CodexContractReader extends BaseReader<"codex"> {
+    class CodexContractReader extends BaseReader {
       async read(): Promise<ReaderResult> {
         return this._okResult([], []);
       }
@@ -462,7 +461,7 @@ describe("BaseReader", () => {
     }
 
     it("accepts only names declared in PROVIDER_FIELDS", () => {
-      const contractReader = new CodexContractReader(Object.create(null), "codex");
+      const contractReader = new CodexContractReader(monitor);
       expect(contractReader.declared().name).toBe("used_percent_primary");
     });
   });

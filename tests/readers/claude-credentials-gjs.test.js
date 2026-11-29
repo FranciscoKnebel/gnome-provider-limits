@@ -2,7 +2,7 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { assertEqual } from "../helpers/assert.js";
-import { MockSettings } from "../mocks/mock-settings.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 const { ClaudeReader } = await import("../../dist/readers/claude.js");
 const fixture = (name) =>
@@ -18,7 +18,7 @@ function mockCredentials(raw) {
 }
 
 function readerWithHttp(getJson) {
-  const reader = new ClaudeReader(new MockSettings(), "claude");
+  const reader = new ClaudeReader(monitorFor("claude"));
   reader._http = { getJson, destroy() {} };
   reader._readFromCli = async () => null;
   return reader;

@@ -8,7 +8,7 @@ import {
   OPENCODE_FIELDS,
   PROVIDER_FIELDS,
 } from "../../src/readers/fields.js";
-import type { ProviderDisplayModel } from "../../src/ui/displayModel.js";
+import type { MonitorDisplayModel } from "../../src/ui/displayModel.js";
 import { deriveDisplayModel } from "../../src/ui/displayModel.js";
 import type { DisplayStatus } from "../../src/ui/displayStatus.js";
 import { deriveFieldViews } from "../../src/ui/fieldViews.js";
@@ -35,8 +35,8 @@ function cardFor(options: {
   result: ReaderResult;
   panelFields: readonly string[];
   locale: string;
-}): ProviderDisplayModel {
-  const model = deriveDisplayModel(options.provider, options.result, {
+}): MonitorDisplayModel {
+  const model = deriveDisplayModel(options.provider, options.provider, options.result, {
     fieldDefs: options.fieldDefs,
     statusFields: [],
     panelFields: options.panelFields,
@@ -49,7 +49,7 @@ function cardFor(options: {
   return model;
 }
 
-function resetTextFor(model: ProviderDisplayModel, viewName: string): string | undefined {
+function resetTextFor(model: MonitorDisplayModel, viewName: string): string | undefined {
   const view = model.facts.views.limit.progress.find((candidate) => candidate.name === viewName);
   if (!view) return undefined;
   return progressResetPresentation(view, model.resets.get(view.name), "en", (text) => text)

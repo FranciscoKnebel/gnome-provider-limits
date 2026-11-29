@@ -8,16 +8,12 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import * as PanelMenu from "resource:///org/gnome/shell/ui/panelMenu.js";
 import type * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
-import {
-  DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS,
-  GETTEXT_DOMAIN,
-  PROVIDER_NAMES,
-  type ProviderName,
-} from "./constants.js";
+import { DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS, GETTEXT_DOMAIN } from "./constants.js";
 import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
-import { normalizeProvidersOrder } from "./helpers/provider-settings.js";
+import { MonitorStore } from "./helpers/monitor-store.js";
+import { normalizeMonitorOrder, type MonitorConfig, type MonitorId } from "./helpers/monitors.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
 import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";
@@ -48,8 +44,10 @@ const ProviderLimitsIndicator = GObject.registerClass(
   class ProviderLimitsIndicator extends PanelMenu.Button {
     declare _extension: Extension;
     declare _settings: Gio.Settings;
-    declare _readers: Map<ProviderName, BaseReader>;
-    declare _results: Map<ProviderName, ReaderResult>;
+    declare _store: MonitorStore;
+    declare _monitors: Map<MonitorId, MonitorConfig>;
+    declare _readers: Map<MonitorId, BaseReader>;
+    declare _results: Map<MonitorId, ReaderResult>;
     declare _refreshSourceId: number | null;
     declare _refreshStopSourceId: number | null;
     declare _stableReads: number;
@@ -69,9 +67,12 @@ const ProviderLimitsIndicator = GObject.registerClass(
     _init(extension: Extension) {
       this._extension = extension;
       this._settings = extension.getSettings();
+      this._store = new MonitorStore(this._settings);
+      this._store.migrate();
 
       super._init(0.5, _("Provider Limits"));
 
+      this._monitors = new Map();
       this._readers = new Map();
       this._results = new Map();
       this._refreshSourceId = null;
@@ -119,47 +120,67 @@ const ProviderLimitsIndicator = GObject.registerClass(
       );
       menu.addMenuItem(this._panel);
 
-      this._initReaders();
+      this._reconcileMonitors();
       this._connectSettingsSignals();
       this._restartRefreshTimer();
       void this.refresh();
     }
 
-    private _initReaders(): void {
-      for (const name of PROVIDER_NAMES) {
-        if (!this._settings.get_boolean(`${name}-enabled`)) continue;
+    private _reconcileMonitors(): void {
+      const configs = this._store.list();
+      const next = new Map<MonitorId, MonitorConfig>();
 
-        const reader = this._createReader(name);
-        if (reader) {
-          this._readers.set(name, reader);
+      for (const config of configs) {
+        next.set(config.id, config);
+        this._store.watch(config.id);
+        const reader = this._readers.get(config.id);
+
+        if (!config.enabled) {
+          if (!reader) continue;
+          reader.destroy();
+          this._readers.delete(config.id);
+          this._results.delete(config.id);
+          continue;
         }
+        if (reader) continue;
+
+        const created = this._createReader(config);
+        if (created) this._readers.set(config.id, created);
       }
+
+      for (const [id, reader] of this._readers) {
+        if (next.has(id)) continue;
+        reader.destroy();
+        this._readers.delete(id);
+        this._results.delete(id);
+        this._store.unwatch(id);
+      }
+
+      this._monitors = next;
     }
 
     private _connectSettingsSignals(): void {
       const onRender = () => this._scheduleRender();
 
-      for (const name of PROVIDER_NAMES) {
-        this._settingsChangedIds.push(
-          this._settings.connect(`changed::${name}-enabled`, () =>
-            this._onProviderEnabledChanged(name),
-          ),
-        );
-        this._settingsChangedIds.push(
-          this._settings.connect(`changed::${name}-display-name`, onRender),
-        );
-        this._settingsChangedIds.push(
-          this._settings.connect(`changed::${name}-display-name-short`, onRender),
-        );
-        this._settingsChangedIds.push(
-          this._settings.connect(`changed::${name}-status-fields`, onRender),
-        );
-        this._settingsChangedIds.push(
-          this._settings.connect(`changed::${name}-panel-fields`, onRender),
-        );
-      }
+      this._store.onChange((id, key) => {
+        if (key === "enabled") {
+          this._refreshGeneration++;
+          this._reconcileMonitors();
+          void this.refresh();
+          return;
+        }
+        const config = this._store.list().find((candidate) => candidate.id === id);
+        if (config) this._monitors.set(id, config);
+        onRender();
+      });
 
-      this._settingsChangedIds.push(this._settings.connect(`changed::providers-order`, onRender));
+      this._settingsChangedIds.push(
+        this._settings.connect(`changed::monitor-order`, () => {
+          this._refreshGeneration++;
+          this._reconcileMonitors();
+          void this.refresh();
+        }),
+      );
       for (const key of ["status-bar-style", "panel-style"]) {
         this._settingsChangedIds.push(this._settings.connect(`changed::${key}`, onRender));
       }
@@ -176,45 +197,22 @@ const ProviderLimitsIndicator = GObject.registerClass(
       return configureTranslations(this._extension.path, this._settings.get_string("language"));
     }
 
-    private _onProviderEnabledChanged(name: ProviderName): void {
-      this._refreshGeneration++;
-      const enabled = this._settings.get_boolean(`${name}-enabled`);
-
-      if (enabled) {
-        if (this._readers.has(name)) return;
-
-        const reader = this._createReader(name);
-        if (reader) {
-          this._readers.set(name, reader);
-          void this.refresh();
-        }
-      } else {
-        const reader = this._readers.get(name);
-        if (!reader) return;
-
-        reader.destroy();
-        this._readers.delete(name);
-        this._results.delete(name);
-        this._render();
-      }
-    }
-
-    private _createReader(name: ProviderName): BaseReader {
-      switch (name) {
+    private _createReader(monitor: MonitorConfig): BaseReader {
+      switch (monitor.provider) {
         case "codex":
-          return new CodexReader(this._settings, "codex");
+          return new CodexReader(monitor);
         case "claude":
-          return new ClaudeReader(this._settings, "claude");
+          return new ClaudeReader(monitor);
         case "opencode":
-          return new OpenCodeReader(this._settings, "opencode");
+          return new OpenCodeReader(monitor);
         case "grok":
-          return new GrokReader(this._settings, "grok");
+          return new GrokReader(monitor);
         case "cursor":
-          return new CursorReader(this._settings, "cursor");
+          return new CursorReader(monitor);
         case "google":
-          return new GoogleReader(this._settings, "google");
+          return new GoogleReader(monitor);
         default:
-          return assertNever(name);
+          return assertNever(monitor.provider);
       }
     }
 
@@ -230,31 +228,35 @@ const ProviderLimitsIndicator = GObject.registerClass(
       this._panel.setRunning(true);
 
       try {
-        const order = normalizeProvidersOrder(this._settings.get_strv("providers-order"));
+        const ids = normalizeMonitorOrder(this._settings.get_strv("monitor-order"), [
+          ...this._monitors.keys(),
+        ]);
         const previousResults = this._results;
 
-        const entries = order
-          .map((name) => ({ name, reader: this._readers.get(name) }))
-          .filter((e): e is { name: ProviderName; reader: BaseReader } => !!e.reader);
+        const entries = ids
+          .map((id) => ({ id, reader: this._readers.get(id) }))
+          .filter((e): e is { id: MonitorId; reader: BaseReader } => !!e.reader);
 
         const settled = await Promise.allSettled(
           entries.map((e) => e.reader.read({ force: options?.force ?? false })),
         );
 
         let anyChanged = false;
-        const nextResults = new Map<ProviderName, ReaderResult>();
+        const nextResults = new Map<MonitorId, ReaderResult>();
 
         for (const [i, result] of settled.entries()) {
           const entry = entries[i];
           if (!entry) continue;
-          const name = entry.name;
+          const { id } = entry;
+          const monitor = this._monitors.get(id);
 
-          if (!this._readers.has(name)) continue;
+          if (!monitor || !this._readers.has(id)) continue;
 
           if (result.status === "rejected") {
-            logError(`reader ${name} failed`, result.reason);
-            nextResults.set(name, {
-              provider: name,
+            logError(`reader ${monitor.provider} failed`, result.reason);
+            nextResults.set(id, {
+              monitorId: id,
+              provider: monitor.provider,
               status: ReaderStatus.ERROR,
               fields: [],
               lastUpdated: Date.now(),
@@ -263,14 +265,14 @@ const ProviderLimitsIndicator = GObject.registerClass(
               pathsTried: [],
               fromCache: false,
             });
-            const prev = previousResults.get(name);
+            const prev = previousResults.get(id);
             if (!prev || prev.status !== ReaderStatus.ERROR) anyChanged = true;
             continue;
           }
 
-          nextResults.set(name, result.value);
+          nextResults.set(id, result.value);
 
-          const prev = previousResults.get(name);
+          const prev = previousResults.get(id);
           if (!prev || !readerResultsEqual(prev, result.value)) {
             anyChanged = true;
           }
@@ -334,6 +336,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
       if (this._destroyed) return;
       const view = viewContextFor(
         this._settings,
+        this._monitors,
         this._readers,
         this._results,
         PROVIDER_FIELDS,
@@ -410,6 +413,8 @@ const ProviderLimitsIndicator = GObject.registerClass(
       }
       this._readers.clear();
       this._results.clear();
+      this._monitors.clear();
+      this._store.destroy();
 
       super.destroy();
     }

@@ -43,7 +43,7 @@ function panelModel(
   panelFields: readonly string[],
   locale = "en",
 ) {
-  const model = deriveDisplayModel(result.provider, result, {
+  const model = deriveDisplayModel(result.provider, result.provider, result, {
     fieldDefs,
     statusFields: [],
     panelFields,
@@ -66,7 +66,7 @@ function overviewRowFor(options: {
   locale: string;
 }) {
   if (!options.result) return loadingOverviewRow(options.provider, options.displayName);
-  const model = deriveDisplayModel(options.provider, options.result, {
+  const model = deriveDisplayModel(options.provider, options.provider, options.result, {
     fieldDefs: options.fieldsDefs,
     statusFields: options.statusFieldNames,
     panelFields: options.panelFieldNames,
@@ -267,7 +267,7 @@ describe("meterFromViews", () => {
         fields: [],
         lastError: "Auth expired",
       };
-      const model = deriveDisplayModel("codex", result, {
+      const model = deriveDisplayModel("codex", "codex", result, {
         fieldDefs: CODEX_FIELDS,
         statusFields: [],
         panelFields: [],

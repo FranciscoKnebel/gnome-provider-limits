@@ -1,11 +1,11 @@
 import Clutter from "gi://Clutter";
 import St from "gi://St";
 
-import type { ProviderDisplayModel } from "./displayModel.js";
+import type { MonitorDisplayModel } from "./displayModel.js";
 import { applyStatusAttentionClass, applyToneClass, type StatusAttention } from "./tone.js";
 
 /** The shared value labels for one provider's status fields. */
-export function statusValueLabels(model: ProviderDisplayModel): St.Label[] {
+export function statusValueLabels(model: MonitorDisplayModel): St.Label[] {
   return model.statusViews.map((view) => {
     const valueLabel = new St.Label({
       text: view.valueText,
@@ -25,7 +25,7 @@ export interface StatusSegmentMetrics {
   readonly afterName: readonly St.Widget[];
 }
 
-export type StatusMetricFactory = (model: ProviderDisplayModel) => StatusSegmentMetrics;
+export type StatusMetricFactory = (model: MonitorDisplayModel) => StatusSegmentMetrics;
 
 export interface StatusSegmentStyle {
   readonly segmentClass: string;
@@ -38,7 +38,7 @@ export interface StatusSegmentStyle {
 
 /** Builds one provider segment: container, provider label and style-specific metrics. */
 export function buildStatusSegment(
-  model: ProviderDisplayModel,
+  model: MonitorDisplayModel,
   style: StatusSegmentStyle,
   buildMetricWidget: StatusMetricFactory,
 ): St.BoxLayout {

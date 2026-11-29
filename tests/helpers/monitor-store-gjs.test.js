@@ -1,0 +1,136 @@
+import Gio from "gi://Gio";
+import GLib from "gi://GLib";
+
+import { assertDeepEqual, assertEqual, assertNotNull } from "./assert.js";
+
+const ROOT = GLib.path_get_dirname(
+  GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
+);
+
+const url = (relative) => GLib.Uri.resolve_relative(import.meta.url, relative, GLib.UriFlags.NONE);
+
+function resetMain(settings) {
+  for (const key of settings.list_keys()) settings.reset(key);
+}
+
+export async function run() {
+  const results = [];
+  const test = async (name, body) => {
+    try {
+      await body();
+      results.push({ name, passed: true });
+    } catch (error) {
+      results.push({ name, passed: false, error: String(error) });
+    }
+  };
+
+  GLib.setenv("GSETTINGS_BACKEND", "memory", true);
+  GLib.setenv("GSETTINGS_SCHEMA_DIR", `${ROOT}/src/schemas`, true);
+
+  const { SCHEMA_ID } = await import(url("../../dist/constants.js"));
+  const { MONITOR_SCHEMA_ID, MONITOR_BASE_PATH } = await import(
+    url("../../dist/helpers/monitors.js")
+  );
+  const { MonitorStore } = await import(url("../../dist/helpers/monitor-store.js"));
+
+  const resetMonitors = () => {
+    for (const provider of ["codex", "claude", "opencode", "grok", "cursor", "google"]) {
+      const monitor = new Gio.Settings({
+        schema_id: MONITOR_SCHEMA_ID,
+        path: `${MONITOR_BASE_PATH}legacy-${provider}/`,
+      });
+      for (const key of monitor.list_keys()) monitor.reset(key);
+    }
+  };
+
+  await test("migration creates one monitor per enabled provider", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    resetMonitors();
+    settings.set_boolean("codex-enabled", true);
+    settings.set_boolean("claude-enabled", false);
+    settings.set_boolean("opencode-enabled", false);
+    settings.set_boolean("grok-enabled", false);
+    settings.set_boolean("cursor-enabled", false);
+    settings.set_boolean("google-enabled", true);
+    settings.set_string("google-cli-path", "/tmp/google-auth.json");
+    settings.set_strv("providers-order", ["google", "codex"]);
+
+    const store = new MonitorStore(settings);
+    store.migrate();
+
+    assertEqual(settings.get_int("settings-version"), 1, "version should be bumped");
+    const monitors = store.list();
+    assertEqual(monitors.length, 2, "two monitors should be created");
+    assertEqual(monitors[0].id, "legacy-google", "first monitor follows legacy order");
+    assertEqual(monitors[0].provider, "google", "provider should be google");
+    assertEqual(monitors[0].authPath, "/tmp/google-auth.json", "auth path should be migrated");
+    assertEqual(monitors[1].id, "legacy-codex", "second monitor is codex");
+
+    const google = store.settingsFor(monitors[0].id);
+    assertEqual(
+      google.settings_schema.get_id(),
+      MONITOR_SCHEMA_ID,
+      "relocatable schema should be used",
+    );
+    assertEqual(
+      google.path,
+      `${MONITOR_BASE_PATH}legacy-google/`,
+      "path should include the monitor id",
+    );
+    store.destroy();
+  });
+
+  await test("migration is idempotent", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    resetMonitors();
+    settings.set_boolean("codex-enabled", true);
+    const first = new MonitorStore(settings);
+    first.migrate();
+    const before = first.list().map((monitor) => monitor.id);
+    first.destroy();
+
+    const second = new MonitorStore(settings);
+    second.migrate();
+    assertDeepEqual(
+      second.list().map((monitor) => monitor.id),
+      before,
+      "ids should be unchanged",
+    );
+    second.destroy();
+  });
+
+  await test("adding and removing a monitor updates monitor-order", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings);
+
+    const id = store.add("google");
+    assertNotNull(id, "new monitor id should exist");
+    assertDeepEqual(settings.get_strv("monitor-order"), [id], "monitor order should include id");
+    assertEqual(store.list()[0].provider, "google", "new monitor keeps the chosen provider");
+
+    store.remove(id);
+    assertDeepEqual(settings.get_strv("monitor-order"), [], "monitor order should be empty");
+    store.destroy();
+  });
+
+  await test("watch dispatches changes by monitor id and key", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings);
+    const id = store.add("codex");
+    const seen = [];
+    store.onChange((changedId, key) => seen.push([changedId, key]));
+    store.watch(id);
+
+    store.settingsFor(id).set_string("display-name", "Work");
+    assertDeepEqual(seen, [[id, "display-name"]], "change should carry id and key");
+    store.destroy();
+  });
+
+  return results;
+}

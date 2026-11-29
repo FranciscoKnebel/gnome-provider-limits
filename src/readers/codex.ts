@@ -3,6 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
+import { monitorEnv } from "../helpers/monitors.js";
 import { resolveCodexHome } from "../helpers/paths.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
@@ -29,7 +30,7 @@ function isCodexLogRow(value: unknown): value is CodexLogRow {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export class CodexReader extends BaseReader<"codex"> {
+export class CodexReader extends BaseReader {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;
@@ -99,7 +100,9 @@ export class CodexReader extends BaseReader<"codex"> {
   }
 
   private _codexHome(): string {
-    return resolveCodexHome({ CODEX_HOME: GLib.getenv("CODEX_HOME") }, GLib.get_home_dir());
+    const home = GLib.get_home_dir();
+    const env = monitorEnv(this.monitor, { CODEX_HOME: GLib.getenv("CODEX_HOME") }, home);
+    return resolveCodexHome(env, home);
   }
 
   private async _readAuth(

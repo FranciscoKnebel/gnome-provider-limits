@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { resolveOpenCodeDataDir } from "../helpers/paths.js";
+import { hasExplicitSource, monitorAuthPath, monitorDataDir } from "../helpers/monitors.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
 import { BaseReader, FieldStatus } from "./base.js";
@@ -52,7 +52,7 @@ function asDbRow(row: Record<string, unknown> | null): OpenCodeDbRow | null {
   };
 }
 
-export class OpenCodeReader extends BaseReader<"opencode"> {
+export class OpenCodeReader extends BaseReader {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;
@@ -118,7 +118,8 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
   }
 
   private _dataDir(): string {
-    return resolveOpenCodeDataDir(
+    return monitorDataDir(
+      this.monitor,
       { XDG_DATA_HOME: GLib.getenv("XDG_DATA_HOME") },
       GLib.get_home_dir(),
     );
@@ -135,8 +136,10 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
     const authFileToken = await this._readV1Credential(cancellable);
     if (authFileToken) credentials.push({ source: "v1-auth-file", token: authFileToken });
 
-    const environmentToken = GLib.getenv("OPENCODE_API_KEY")?.trim();
-    if (environmentToken) credentials.push({ source: "environment", token: environmentToken });
+    if (!hasExplicitSource(this.monitor)) {
+      const environmentToken = GLib.getenv("OPENCODE_API_KEY")?.trim();
+      if (environmentToken) credentials.push({ source: "environment", token: environmentToken });
+    }
 
     return credentials;
   }
@@ -160,7 +163,10 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
 
   private async _readV1Credential(cancellable: Gio.Cancellable | null): Promise<string | null> {
     try {
-      const file = Gio.File.new_for_path(GLib.build_filenamev([this._dataDir(), "auth.json"]));
+      const authPath = monitorAuthPath(this.monitor, GLib.get_home_dir());
+      const file = Gio.File.new_for_path(
+        authPath ?? GLib.build_filenamev([this._dataDir(), "auth.json"]),
+      );
       const [contents] = await file.load_contents_async(cancellable);
       return parseOpenCodeAuthKey(new TextDecoder().decode(contents));
     } catch {

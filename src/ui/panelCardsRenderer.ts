@@ -1,7 +1,7 @@
 import Clutter from "gi://Clutter";
 import St from "gi://St";
 
-import type { ProviderDisplayModel } from "./displayModel.js";
+import type { MonitorDisplayModel } from "./displayModel.js";
 import { createErrorLabel } from "./errorLabel.js";
 import type { FieldView } from "./fieldViews.js";
 import {
@@ -55,7 +55,7 @@ export class CardsPanelSection extends PanelStyleSection {
     }
   }
 
-  private _addCard(model: ProviderDisplayModel, locale: string, t: Translate): void {
+  private _addCard(model: MonitorDisplayModel, locale: string, t: Translate): void {
     const facts = model.facts;
     const displayName = model.displayName;
     const badgeText = facts.badges.cardText;
@@ -163,7 +163,7 @@ export class CardsPanelSection extends PanelStyleSection {
   private _buildProgressRow(
     parent: St.BoxLayout,
     view: FieldView,
-    resets: ProviderDisplayModel["resets"],
+    resets: MonitorDisplayModel["resets"],
     locale: string,
     t: Translate,
   ): void {

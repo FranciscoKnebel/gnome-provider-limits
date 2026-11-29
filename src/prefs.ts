@@ -4,8 +4,9 @@ import GLib from "gi://GLib";
 import { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 
 import { configureTranslations } from "./helpers/gettext.js";
+import { MonitorStore } from "./helpers/monitor-store.js";
 import { ProviderLimitsPreferencesPage, type LanguageEntry } from "./ui/prefs/main-page.js";
-import { ProvidersPage } from "./ui/prefs/provider-page.js";
+import { MonitorsPage } from "./ui/prefs/monitor-page.js";
 import { isDisposablePage } from "./ui/prefs/shared.js";
 
 interface PreferencesWindowState {
@@ -82,9 +83,11 @@ export default class ProviderLimitsPreferences extends ExtensionPreferences {
     window.add(mainPage);
     state.pages.push(mainPage);
 
-    const providersPage = new ProvidersPage(settings);
-    window.add(providersPage);
-    state.pages.push(providersPage);
+    const store = new MonitorStore(settings);
+    store.migrate();
+    const monitorsPage = new MonitorsPage(settings, store, settings.get_string("language"));
+    window.add(monitorsPage);
+    state.pages.push(monitorsPage);
   }
 
   override async fillPreferencesWindow(window: Adw.PreferencesWindow): Promise<void> {

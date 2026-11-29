@@ -1,16 +1,13 @@
 import type Gio from "gi://Gio";
 
-import { providerRecord, type ProviderName } from "../constants.js";
-import {
-  providerDisplayName,
-  providerDisplayNameShort,
-  resolveActiveProviders,
-} from "../helpers/provider-settings.js";
+import type { ProviderName } from "../constants.js";
+import { normalizeMonitorOrder, type MonitorConfig, type MonitorId } from "../helpers/monitors.js";
 import type { BaseReader, FieldDef, ReaderResult } from "../readers/base.js";
+import { ReaderStatus } from "../readers/base.js";
 import {
   deriveDisplayModel,
   type DisplayModelOptions,
-  type ProviderDisplayModel,
+  type MonitorDisplayModel,
 } from "./displayModel.js";
 
 export type ViewPhase = "empty" | "loading" | "ready";
@@ -18,69 +15,104 @@ export type ViewPhase = "empty" | "loading" | "ready";
 /** The one immutable snapshot passed to every plan builder and renderer. */
 export interface ProviderViewContext {
   readonly phase: ViewPhase;
-  readonly activeProviders: readonly ProviderName[];
-  readonly results: ReadonlyMap<ProviderName, ReaderResult>;
-  readonly displayNames: Readonly<Record<ProviderName, string>>;
-  readonly models: readonly ProviderDisplayModel[];
+  readonly activeMonitors: readonly MonitorId[];
+  readonly results: ReadonlyMap<MonitorId, ReaderResult>;
+  readonly displayNames: ReadonlyMap<MonitorId, string>;
+  readonly models: readonly MonitorDisplayModel[];
   readonly locale: string;
   readonly t: (text: string) => string;
 }
 
 /** Empty when nothing is enabled, loading until results arrive, ready otherwise. */
 export function resolveViewPhase(
-  activeProviders: readonly ProviderName[],
-  results: ReadonlyMap<ProviderName, ReaderResult>,
+  activeMonitors: readonly MonitorId[],
+  results: ReadonlyMap<MonitorId, ReaderResult>,
 ): ViewPhase {
-  if (activeProviders.length === 0) return "empty";
+  if (activeMonitors.length === 0) return "empty";
   if (results.size === 0) return "loading";
   return "ready";
 }
 
-const EMPTY_DISPLAY_NAMES: Readonly<Record<ProviderName, string>> = providerRecord(() => "");
+/** Active monitors keep the canonical order from GSettings. */
+export function resolveActiveMonitors(
+  settings: Gio.Settings,
+  monitors: ReadonlyMap<MonitorId, MonitorConfig>,
+  readers: ReadonlyMap<MonitorId, BaseReader>,
+  results: ReadonlyMap<MonitorId, ReaderResult>,
+): MonitorId[] {
+  const ids = normalizeMonitorOrder(settings.get_strv("monitor-order"), [...monitors.keys()]);
+  return ids.filter((id) => {
+    const result = results.get(id);
+    if (result) return result.status !== ReaderStatus.DISABLED;
+    return readers.has(id) || monitors.get(id)?.enabled === true;
+  });
+}
 
 /** A genuine empty-phase snapshot for renderers before their first real render. */
 export function emptyViewContext(locale: string, t: (text: string) => string): ProviderViewContext {
   return {
     phase: "empty",
-    activeProviders: [],
+    activeMonitors: [],
     results: new Map(),
-    displayNames: EMPTY_DISPLAY_NAMES,
+    displayNames: new Map(),
     models: [],
     locale,
     t,
   };
 }
 
-/** Build the one canonical context from settings, readers and fresh results. */
+/** Build the one canonical context from settings, monitors and fresh results. */
 export function viewContextFor(
   settings: Gio.Settings,
-  readers: ReadonlyMap<ProviderName, BaseReader>,
-  results: ReadonlyMap<ProviderName, ReaderResult>,
+  monitors: ReadonlyMap<MonitorId, MonitorConfig>,
+  readers: ReadonlyMap<MonitorId, BaseReader>,
+  results: ReadonlyMap<MonitorId, ReaderResult>,
   fieldDefs: Readonly<Record<ProviderName, readonly FieldDef[]>>,
   locale: string,
   t: (text: string) => string,
 ): ProviderViewContext {
-  const activeProviders = resolveActiveProviders(settings, readers, results);
-  const displayNames = providerRecord((name) => providerDisplayName(settings, name));
-  const phase = resolveViewPhase(activeProviders, results);
+  const activeMonitors = resolveActiveMonitors(settings, monitors, readers, results);
+  const displayNames = new Map<MonitorId, string>();
+  const phase = resolveViewPhase(activeMonitors, results);
 
-  const optionsFor = (provider: ProviderName): DisplayModelOptions => ({
-    fieldDefs: fieldDefs[provider],
-    statusFields: settings.get_strv(`${provider}-status-fields`),
-    panelFields: settings.get_strv(`${provider}-panel-fields`),
-    displayName: displayNames[provider],
-    shortDisplayName: providerDisplayNameShort(settings, provider),
-    locale,
-    t,
-  });
+  const optionsFor = (id: MonitorId): DisplayModelOptions | null => {
+    const monitor = monitors.get(id);
+    if (!monitor) return null;
+    displayNames.set(id, monitor.displayName || monitor.provider);
+    return {
+      fieldDefs: fieldDefs[monitor.provider],
+      statusFields: monitor.statusFields,
+      panelFields: monitor.panelFields,
+      displayName: monitor.displayName || monitor.provider,
+      shortDisplayName: monitor.shortDisplayName || monitor.provider,
+      locale,
+      t,
+    };
+  };
 
-  const models: ProviderDisplayModel[] = [];
-  for (const provider of activeProviders) {
-    const result = results.get(provider);
-    if (!result) continue;
-    const model = deriveDisplayModel(provider, result, optionsFor(provider));
+  const models: MonitorDisplayModel[] = [];
+  for (const id of activeMonitors) {
+    const result = results.get(id);
+    const options = optionsFor(id);
+    if (!result || !options) continue;
+    const model = deriveDisplayModel(id, monitorProvider(monitors, id), result, options);
     if (model) models.push(model);
   }
 
-  return { phase, activeProviders, results, displayNames, models, locale, t };
+  for (const id of activeMonitors) {
+    if (displayNames.has(id)) continue;
+    const monitor = monitors.get(id);
+    displayNames.set(id, monitor?.displayName || monitor?.provider || id);
+  }
+
+  return { phase, activeMonitors, results, displayNames, models, locale, t };
+}
+
+function monitorProvider(
+  monitors: ReadonlyMap<MonitorId, MonitorConfig>,
+  id: MonitorId,
+): ProviderName {
+  const provider = monitors.get(id)?.provider;
+  if (!provider) throw new Error(`Unknown monitor: ${id}`);
+  return provider;
 }

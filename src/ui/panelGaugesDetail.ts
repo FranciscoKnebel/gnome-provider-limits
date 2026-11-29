@@ -5,7 +5,7 @@ import type * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { gettext as _ } from "../helpers/gettext.js";
 import { connectRepaint, drawRadialGauge } from "./cairoDrawing.js";
 import { chunkGauges, chunkPairs, computeGaugeGeometry } from "./cockpitModel.js";
-import { type Diagnostic, type ProviderDisplayModel } from "./displayModel.js";
+import { type Diagnostic, type MonitorDisplayModel } from "./displayModel.js";
 import { createErrorLabel } from "./errorLabel.js";
 import type { FieldView } from "./fieldViews.js";
 import type { RadialGaugeGeometry } from "./gaugeTypes.js";
@@ -21,7 +21,7 @@ export interface DetailHost {
 }
 
 interface DetailRenderContext {
-  readonly model: ProviderDisplayModel;
+  readonly model: MonitorDisplayModel;
   readonly locale: string;
 }
 

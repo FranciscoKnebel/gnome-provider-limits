@@ -3,7 +3,7 @@ import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import {
   deriveDisplayModel,
   type DisplayModelOptions,
-  type ProviderDisplayModel,
+  type MonitorDisplayModel,
 } from "../../src/ui/displayModel.js";
 import type { ProviderViewContext, ViewPhase } from "../../src/ui/viewContext.js";
 
@@ -33,19 +33,19 @@ export function viewContextFromFixture(input: ViewFixtureInput): ProviderViewCon
     t: input.t,
   });
 
-  const models: ProviderDisplayModel[] = [];
+  const models: MonitorDisplayModel[] = [];
   for (const provider of input.activeProviders) {
     const result = input.results.get(provider);
     if (!result) continue;
-    const model = deriveDisplayModel(provider, result, optionsFor(provider));
+    const model = deriveDisplayModel(provider, provider, result, optionsFor(provider));
     if (model) models.push(model);
   }
 
   return {
     phase: input.phase,
-    activeProviders: input.activeProviders,
+    activeMonitors: input.activeProviders,
     results: input.results,
-    displayNames: input.displayNames,
+    displayNames: new Map(Object.entries(input.displayNames)),
     models,
     locale: input.locale,
     t: input.t,

@@ -4,14 +4,13 @@ import St from "gi://St";
 import { ensureActorVisibleInScrollView } from "resource:///org/gnome/shell/misc/animationUtils.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
-import type { ProviderName } from "../constants.js";
 import { clearChildren } from "../helpers/children.js";
 import { bindActivation } from "../helpers/keyboard.js";
-import { providerDisplayName } from "../helpers/provider-settings.js";
+import type { MonitorId } from "../helpers/monitors.js";
 import { connectRepaint, drawMiniCapsule } from "./cairoDrawing.js";
 import { buildOverviewRowModel, getAvailableTabs, loadingOverviewRow } from "./cockpitModel.js";
 import type { CockpitTab, OverviewBadgeKind, OverviewRowModel } from "./cockpitModel.js";
-import type { ProviderDisplayModel } from "./displayModel.js";
+import type { MonitorDisplayModel } from "./displayModel.js";
 import type { PanelShell } from "./panelShell.js";
 import { applyHealthToneClass, applyToneClass } from "./tone.js";
 
@@ -33,12 +32,13 @@ export interface OverviewHost {
   selectTab(tab: CockpitTab, focusTabButton?: boolean): void;
   handleArrowNavigation(event: Clutter.Event): boolean;
   getActiveTab(): CockpitTab;
-  getEnabledProviders(): readonly ProviderName[];
+  getEnabledMonitors(): readonly MonitorId[];
 }
 
 interface TabBarContext {
-  readonly enabledProviders: readonly ProviderName[];
-  readonly models: readonly ProviderDisplayModel[];
+  readonly enabledMonitors: readonly MonitorId[];
+  readonly models: readonly MonitorDisplayModel[];
+  readonly displayNames: ReadonlyMap<MonitorId, string>;
   readonly activeTab: CockpitTab;
 }
 
@@ -57,15 +57,15 @@ class TabBarRenderer {
     clearChildren(this.bar, (child) => child.destroy());
     this._buttons.clear();
 
-    const modelsByProvider = new Map(context.models.map((model) => [model.provider, model]));
-    const tabs = getAvailableTabs(context.enabledProviders);
+    const modelsByMonitor = new Map(context.models.map((model) => [model.monitorId, model]));
+    const tabs = getAvailableTabs(context.enabledMonitors);
     this.headerRow.visible = tabs.length > 0;
 
     for (const tab of tabs) {
       const isOverview = tab === "overview";
       const labelText = isOverview
         ? this.host.t("Overview")
-        : providerDisplayName(this.host.settings, tab);
+        : (context.displayNames.get(tab) ?? tab);
 
       const content = new St.BoxLayout({
         style_class: "pl-tab-button-content",
@@ -78,7 +78,7 @@ class TabBarRenderer {
           style_class: "pl-health-dot",
           y_align: Clutter.ActorAlign.CENTER,
         });
-        const tabModel = modelsByProvider.get(tab);
+        const tabModel = modelsByMonitor.get(tab);
         applyHealthToneClass(healthDot, tabModel ? tabModel.facts.health.tone : "idle");
         content.add_child(healthDot);
       }
@@ -118,36 +118,36 @@ class TabBarRenderer {
 }
 
 interface OverviewRowsContext {
-  readonly models: readonly ProviderDisplayModel[];
-  readonly enabledProviders: readonly ProviderName[];
-  readonly displayNames: Readonly<Record<ProviderName, string>>;
+  readonly models: readonly MonitorDisplayModel[];
+  readonly enabledMonitors: readonly MonitorId[];
+  readonly displayNames: ReadonlyMap<MonitorId, string>;
 }
 
 /** Rebuilds the overview body rows and their mini bars from canonical models. */
 class OverviewRowsRenderer {
-  private readonly _rows = new Map<ProviderName, PopupMenu.PopupBaseMenuItem>();
-  private _focusedProvider: ProviderName | null = null;
+  private readonly _rows = new Map<MonitorId, PopupMenu.PopupBaseMenuItem>();
+  private _focusedMonitor: MonitorId | null = null;
 
   constructor(private readonly host: OverviewHost) {}
 
   render(context: OverviewRowsContext): void {
-    const focusedProvider =
-      [...this._rows].find(([, item]) => item.has_key_focus())?.[0] ?? this._focusedProvider;
+    const focusedMonitor =
+      [...this._rows].find(([, item]) => item.has_key_focus())?.[0] ?? this._focusedMonitor;
     this._rows.clear();
 
-    const byProvider = new Map(context.models.map((model) => [model.provider, model]));
-    for (const provider of context.enabledProviders) {
-      const model = byProvider.get(provider);
+    const byMonitor = new Map(context.models.map((model) => [model.monitorId, model]));
+    for (const monitorId of context.enabledMonitors) {
+      const model = byMonitor.get(monitorId);
       const row = this._addRow(
         model
           ? buildOverviewRowModel(model)
-          : loadingOverviewRow(provider, context.displayNames[provider]),
+          : loadingOverviewRow(monitorId, context.displayNames.get(monitorId) ?? monitorId),
       );
-      this._rows.set(provider, row);
+      this._rows.set(monitorId, row);
     }
 
-    if (focusedProvider !== null) {
-      this._rows.get(focusedProvider)?.grab_key_focus?.();
+    if (focusedMonitor !== null) {
+      this._rows.get(focusedMonitor)?.grab_key_focus?.();
     }
   }
 
@@ -164,12 +164,12 @@ class OverviewRowsRenderer {
       ensureActorVisibleInScrollView(this.host.shell.scrollView, item),
     );
     item.connect("key-focus-in", () => {
-      this._focusedProvider = model.provider;
+      this._focusedMonitor = model.monitorId;
     });
     item.connect("key-focus-out", () => {
-      if (this._focusedProvider === model.provider) this._focusedProvider = null;
+      if (this._focusedMonitor === model.monitorId) this._focusedMonitor = null;
     });
-    bindActivation(item, () => this.host.selectTab(model.provider, true), {
+    bindActivation(item, () => this.host.selectTab(model.monitorId, true), {
       pointerSignals: ["button-release-event"],
       onOtherKey: (event) => this.host.handleArrowNavigation(event),
     });
@@ -291,12 +291,14 @@ export class OverviewRenderer {
   }
 
   syncTabHeader(
-    enabledProviders: readonly ProviderName[],
-    models: readonly ProviderDisplayModel[],
+    enabledMonitors: readonly MonitorId[],
+    models: readonly MonitorDisplayModel[],
+    displayNames: ReadonlyMap<MonitorId, string>,
   ): void {
     this._tabRenderer.render({
-      enabledProviders,
+      enabledMonitors,
       models,
+      displayNames,
       activeTab: this._host.getActiveTab(),
     });
   }

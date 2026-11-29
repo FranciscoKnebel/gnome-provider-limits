@@ -649,3 +649,53 @@ msgstr "Aktive Felder mit den Pfeilschaltflächen oder durch Ziehen neu anordnen
 
 msgid "No fields selected."
 msgstr "Keine Felder ausgewählt."
+
+#: src/ui/prefs/monitor-page.ts
+msgid "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login."
+msgstr "Verzeichnis mit auth.json und logs_2.sqlite. Anmelden mit CODEX_HOME=DIR codex login."
+
+msgid "Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login."
+msgstr "Verzeichnis mit .credentials.json. Anmelden mit CLAUDE_CONFIG_DIR=DIR claude login."
+
+msgid "Directory with opencode.db and auth.json for this account."
+msgstr "Verzeichnis mit opencode.db und auth.json für dieses Konto."
+
+msgid "Move monitor up"
+msgstr "Monitor nach oben verschieben"
+
+msgid "Move monitor down"
+msgstr "Monitor nach unten verschieben"
+
+msgid "Remove monitor"
+msgstr "Monitor entfernen"
+
+msgid "Use a different file for each monitor of the same provider."
+msgstr "Für jeden Monitor desselben Anbieters eine andere Datei verwenden."
+
+msgid "State directory"
+msgstr "Statusverzeichnis"
+
+msgid "Monitors"
+msgstr "Monitore"
+
+msgid "Add monitor"
+msgstr "Monitor hinzufügen"
+
+msgid "Configure another account of the same provider."
+msgstr "Ein weiteres Konto desselben Anbieters konfigurieren."
+
+msgid "Add"
+msgstr "Hinzufügen"
+
+msgid "Provider"
+msgstr "Anbieter"
+
+msgid "Active monitors"
+msgstr "Aktive Monitore"
+
+msgid "Enable, configure, and reorder monitors. Expand one to edit its source and fields."
+msgstr "Monitore aktivieren, konfigurieren und neu anordnen. Einen aufklappen, um Quelle und Felder zu bearbeiten."
+
+msgid "No monitors configured."
+msgstr "Keine Monitore konfiguriert."
+

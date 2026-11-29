@@ -29,6 +29,7 @@ class Button extends Actor {}
 
 function providerModel(provider) {
   return {
+    monitorId: provider,
     provider,
     displayName: provider,
     facts: {
@@ -86,7 +87,7 @@ function loadCompact() {
     applyQuietToneClass: () => {},
     applyToneClass: () => {},
     emptyViewContext: () => ({
-      activeProviders: [],
+      activeMonitors: [],
       models: [],
       t: (text) => text,
     }),
@@ -131,7 +132,7 @@ test("compact panel uses the active-provider default for every expand control", 
   const context = {
     lastRefreshAt: null,
     view: {
-      activeProviders: ["codex", "claude", "opencode"],
+      activeMonitors: ["codex", "claude", "opencode"],
       models: [providerModel("codex"), providerModel("claude")],
       t: (text) => text,
     },

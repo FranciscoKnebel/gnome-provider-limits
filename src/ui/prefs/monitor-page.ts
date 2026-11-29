@@ -4,15 +4,11 @@ import GLib from "gi://GLib";
 import GObject from "gi://GObject";
 import Gtk from "gi://Gtk?version=4.0";
 
-import { AUTH_FILE_PROVIDERS, type ProviderName } from "../../constants.js";
+import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
-import {
-  isProviderName,
-  normalizeProvidersOrder,
-  providerDisplayName,
-  providerDisplayNameShort,
-} from "../../helpers/provider-settings.js";
+import type { MonitorStore } from "../../helpers/monitor-store.js";
+import { asMonitorId, isValidMonitorId } from "../../helpers/monitors.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
 import type { FieldDef, FieldType } from "../../readers/base.js";
 import { PROVIDER_FIELDS } from "../../readers/fields.js";
@@ -51,22 +47,31 @@ function formatPreview(def: FieldDef, zone: "status" | "panel", locale: string):
   });
 }
 
-interface MatrixRowTogglePair {
-  fieldName: string;
-  topBarToggle: Gtk.ToggleButton;
-  panelToggle: Gtk.ToggleButton;
+function stateDirectoryHint(provider: ProviderName): string {
+  switch (provider) {
+    case "codex":
+      return _(
+        "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login.",
+      );
+    case "claude":
+      return _("Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login.");
+    case "opencode":
+      return _("Directory with opencode.db and auth.json for this account.");
+    case "grok":
+    case "cursor":
+    case "google":
+      return "";
+    default:
+      return "";
+  }
 }
 
 function buildFieldMatrixGroup(
   settings: Gio.Settings,
-  provider: ProviderName,
+  available: readonly FieldDef[],
   locale: string,
   destroyCallbacks: (() => void)[],
 ): Adw.PreferencesGroup {
-  const statusKey = `${provider}-status-fields`;
-  const panelKey = `${provider}-panel-fields`;
-  const available = PROVIDER_FIELDS[provider];
-
   const group = new Adw.PreferencesGroup({
     title: _("Field Matrix"),
     description: _("Toggle which fields appear in the status bar and panel."),
@@ -75,8 +80,8 @@ function buildFieldMatrixGroup(
   const resetButton = new Gtk.Button({ label: _("Reset defaults"), valign: Gtk.Align.CENTER });
   resetButton.add_css_class("flat");
   resetButton.connect("clicked", () => {
-    settings.reset(statusKey);
-    settings.reset(panelKey);
+    settings.reset("status-fields");
+    settings.reset("panel-fields");
   });
   group.set_header_suffix(resetButton);
 
@@ -87,7 +92,11 @@ function buildFieldMatrixGroup(
   });
   listBox.add_css_class("boxed-list");
 
-  const pairs: MatrixRowTogglePair[] = [];
+  const pairs: {
+    fieldName: string;
+    topBarToggle: Gtk.ToggleButton;
+    panelToggle: Gtk.ToggleButton;
+  }[] = [];
   let syncing = false;
 
   const setFieldInZone = (key: string, fieldName: string, enabled: boolean) => {
@@ -112,11 +121,11 @@ function buildFieldMatrixGroup(
     const panelToggle = new Gtk.ToggleButton({ label: _("Panel"), valign: Gtk.Align.CENTER });
     topBarToggle.connect("toggled", (button: Gtk.ToggleButton) => {
       if (syncing) return;
-      setFieldInZone(statusKey, def.name, button.active);
+      setFieldInZone("status-fields", def.name, button.active);
     });
     panelToggle.connect("toggled", (button: Gtk.ToggleButton) => {
       if (syncing) return;
-      setFieldInZone(panelKey, def.name, button.active);
+      setFieldInZone("panel-fields", def.name, button.active);
     });
     controls.append(topBarToggle);
     controls.append(panelToggle);
@@ -129,8 +138,8 @@ function buildFieldMatrixGroup(
     if (syncing) return;
     syncing = true;
     try {
-      const statusValues: readonly string[] = settings.get_strv(statusKey);
-      const panelValues: readonly string[] = settings.get_strv(panelKey);
+      const statusValues: readonly string[] = settings.get_strv("status-fields");
+      const panelValues: readonly string[] = settings.get_strv("panel-fields");
       for (const pair of pairs) {
         pair.topBarToggle.active = statusValues.includes(pair.fieldName);
         pair.panelToggle.active = panelValues.includes(pair.fieldName);
@@ -139,8 +148,8 @@ function buildFieldMatrixGroup(
       syncing = false;
     }
   };
-  const statusChangedId = settings.connect(`changed::${statusKey}`, sync);
-  const panelChangedId = settings.connect(`changed::${panelKey}`, sync);
+  const statusChangedId = settings.connect("changed::status-fields", sync);
+  const panelChangedId = settings.connect("changed::panel-fields", sync);
   destroyCallbacks.push(() => {
     settings.disconnect(statusChangedId);
     settings.disconnect(panelChangedId);
@@ -152,15 +161,13 @@ function buildFieldMatrixGroup(
 
 function buildFieldOrderGroup(
   settings: Gio.Settings,
-  provider: ProviderName,
-  suffix: "status-fields" | "panel-fields",
+  key: "status-fields" | "panel-fields",
   title: string,
+  available: readonly FieldDef[],
   locale: string,
   destroyCallbacks: (() => void)[],
 ): Adw.PreferencesGroup {
-  const key = `${provider}-${suffix}`;
-  const zone = suffix === "status-fields" ? "status" : "panel";
-  const available = PROVIDER_FIELDS[provider];
+  const zone = key === "status-fields" ? "status" : "panel";
 
   const group = new Adw.PreferencesGroup({
     title,
@@ -223,10 +230,11 @@ function buildFieldOrderGroup(
   return group;
 }
 
-export const ProviderExpanderRow = GObject.registerClass(
-  class ProviderExpanderRow extends Adw.ExpanderRow {
+export const MonitorExpanderRow = GObject.registerClass(
+  class MonitorExpanderRow extends Adw.ExpanderRow {
     declare _settings: Gio.Settings;
     declare _provider: ProviderName;
+    declare _language: string;
     declare _signalIds: number[];
     declare _destroyCallbacks: (() => void)[];
     declare _bindings: SettingsBinding[];
@@ -234,47 +242,50 @@ export const ProviderExpanderRow = GObject.registerClass(
     override _init(
       settings: Gio.Settings,
       provider: ProviderName,
+      displayName: string,
+      shortDisplayName: string,
+      monitorId: string,
       index?: number,
       totalCount?: number,
       onMove?: (offset: -1 | 1) => void,
+      onRemove?: () => void,
+      language = "",
     ) {
       super._init({
-        title: providerDisplayName(settings, provider),
-        subtitle: providerDisplayNameShort(settings, provider),
+        title: displayName || provider,
+        subtitle: shortDisplayName || provider,
         show_enable_switch: true,
       });
 
       this._settings = settings;
       this._provider = provider;
+      this._language = language;
       this._signalIds = [];
       this._destroyCallbacks = [];
       this._bindings = [];
 
-      bindSetting(this._settings, `${provider}-enabled`, this, "enable-expansion", this._bindings);
+      bindSetting(this._settings, "enabled", this, "enable-expansion", this._bindings);
 
       this._signalIds.push(
-        settings.connect(`changed::${provider}-display-name`, () => {
-          const nextTitle = providerDisplayName(settings, provider);
-          if (this.title !== nextTitle) this.title = nextTitle;
+        settings.connect("changed::display-name", () => {
+          const next = settings.get_string("display-name");
+          if (this.title !== next) this.title = next || provider;
         }),
-      );
-      this._signalIds.push(
-        settings.connect(`changed::${provider}-display-name-short`, () => {
-          const nextSub = providerDisplayNameShort(settings, provider);
-          if (this.subtitle !== nextSub) this.subtitle = nextSub;
+        settings.connect("changed::display-name-short", () => {
+          const next = settings.get_string("display-name-short");
+          if (this.subtitle !== next) this.subtitle = next || provider;
         }),
       );
 
       const dragHandle = new Gtk.Image({ icon_name: "list-drag-handle-symbolic" });
       this.add_prefix(dragHandle);
-      setupDragSource(this, provider);
-      setupDropTarget(this, settings, "providers-order", provider);
+      setupDragSource(this, monitorId);
 
       if (onMove && index !== undefined && totalCount !== undefined) {
         const upButton = new Gtk.Button({
           icon_name: "go-up-symbolic",
           valign: Gtk.Align.CENTER,
-          tooltip_text: _("Move provider up"),
+          tooltip_text: _("Move monitor up"),
           sensitive: index > 0,
         });
         upButton.add_css_class("flat");
@@ -284,7 +295,7 @@ export const ProviderExpanderRow = GObject.registerClass(
         const downButton = new Gtk.Button({
           icon_name: "go-down-symbolic",
           valign: Gtk.Align.CENTER,
-          tooltip_text: _("Move provider down"),
+          tooltip_text: _("Move monitor down"),
           sensitive: index < totalCount - 1,
         });
         downButton.add_css_class("flat");
@@ -292,77 +303,90 @@ export const ProviderExpanderRow = GObject.registerClass(
         this.add_suffix(downButton);
       }
 
+      if (onRemove) {
+        const removeButton = new Gtk.Button({
+          icon_name: "user-trash-symbolic",
+          valign: Gtk.Align.CENTER,
+          tooltip_text: _("Remove monitor"),
+        });
+        removeButton.add_css_class("flat");
+        removeButton.connect("clicked", () => onRemove());
+        this.add_suffix(removeButton);
+      }
+
       this._buildContent();
       this.connect("destroy", () => this.cleanup());
     }
 
     cleanup(): void {
-      for (const id of this._signalIds) {
-        this._settings.disconnect(id);
-      }
+      for (const id of this._signalIds) this._settings.disconnect(id);
       this._signalIds = [];
-
       for (const destroy of this._destroyCallbacks) destroy();
       this._destroyCallbacks = [];
-
       unbindSettings(this._bindings);
     }
 
     private _buildContent(): void {
-      const locale = resolveLocale(
-        this._settings.get_string("language"),
-        GLib.getenv("LC_MESSAGES"),
-        GLib.getenv("LANG"),
-      );
+      const locale = resolveLocale(this._language, GLib.getenv("LC_MESSAGES"), GLib.getenv("LANG"));
+      const available = PROVIDER_FIELDS[this._provider];
 
       const displayNameRow = new Adw.EntryRow({
         title: _("Display name"),
-        text: this._settings.get_string(`${this._provider}-display-name`) ?? "",
+        text: this._settings.get_string("display-name") ?? "",
       });
-      bindSetting(
-        this._settings,
-        `${this._provider}-display-name`,
-        displayNameRow,
-        "text",
-        this._bindings,
-      );
+      bindSetting(this._settings, "display-name", displayNameRow, "text", this._bindings);
       this.add_row(displayNameRow);
 
       const shortNameRow = new Adw.EntryRow({
         title: _("Short display name"),
-        text: this._settings.get_string(`${this._provider}-display-name-short`) ?? "",
+        text: this._settings.get_string("display-name-short") ?? "",
       });
-      bindSetting(
-        this._settings,
-        `${this._provider}-display-name-short`,
-        shortNameRow,
-        "text",
-        this._bindings,
-      );
+      bindSetting(this._settings, "display-name-short", shortNameRow, "text", this._bindings);
       this.add_row(shortNameRow);
 
-      const pathKey = `${this._provider}-cli-path`;
-      const isAuthFile = AUTH_FILE_PROVIDERS.has(this._provider);
-      const cliRow = new Adw.EntryRow({
-        title: isAuthFile ? _("Authentication file") : _("CLI path"),
-        text: this._settings.get_string(pathKey) ?? "",
-      });
-      bindSetting(this._settings, pathKey, cliRow, "text", this._bindings);
-      this.add_row(cliRow);
+      if (this._provider === "google" || this._provider === "grok" || this._provider === "cursor") {
+        const authRow = new Adw.EntryRow({
+          title: _("Authentication file"),
+          text: this._settings.get_string("auth-path") ?? "",
+        });
+        authRow.add_suffix(
+          new Gtk.Label({
+            label: _("Use a different file for each monitor of the same provider."),
+            wrap: true,
+          }),
+        );
+        bindSetting(this._settings, "auth-path", authRow, "text", this._bindings);
+        this.add_row(authRow);
+      } else {
+        const stateRow = new Adw.EntryRow({
+          title: _("State directory"),
+          text: this._settings.get_string("state-dir") ?? "",
+        });
+        stateRow.add_suffix(
+          new Gtk.Label({ label: stateDirectoryHint(this._provider), wrap: true }),
+        );
+        bindSetting(this._settings, "state-dir", stateRow, "text", this._bindings);
+        this.add_row(stateRow);
+      }
 
-      const matrixGroup = buildFieldMatrixGroup(
-        this._settings,
-        this._provider,
-        locale,
-        this._destroyCallbacks,
+      if (this._provider === "claude") {
+        const cliRow = new Adw.EntryRow({
+          title: _("CLI path"),
+          text: this._settings.get_string("cli-path") ?? "",
+        });
+        bindSetting(this._settings, "cli-path", cliRow, "text", this._bindings);
+        this.add_row(cliRow);
+      }
+
+      this.add_row(
+        buildFieldMatrixGroup(this._settings, available, locale, this._destroyCallbacks),
       );
-      this.add_row(matrixGroup);
       this.add_row(
         buildFieldOrderGroup(
           this._settings,
-          this._provider,
           "status-fields",
           _("Status bar fields"),
+          available,
           locale,
           this._destroyCallbacks,
         ),
@@ -370,9 +394,9 @@ export const ProviderExpanderRow = GObject.registerClass(
       this.add_row(
         buildFieldOrderGroup(
           this._settings,
-          this._provider,
           "panel-fields",
           _("Panel fields"),
+          available,
           locale,
           this._destroyCallbacks,
         ),
@@ -381,50 +405,87 @@ export const ProviderExpanderRow = GObject.registerClass(
   },
 );
 
-export const ProvidersPage = GObject.registerClass(
-  class ProvidersPage extends Adw.PreferencesPage {
+export const MonitorsPage = GObject.registerClass(
+  class MonitorsPage extends Adw.PreferencesPage {
     declare _settings: Gio.Settings;
+    declare _store: MonitorStore;
+    declare _language: string;
     declare _destroyCallbacks: (() => void)[];
 
-    override _init(settings: Gio.Settings) {
+    override _init(settings: Gio.Settings, store: MonitorStore, language: string) {
       super._init({
-        title: _("Providers"),
+        title: _("Monitors"),
         icon_name: "preferences-system-symbolic",
       });
 
       this._settings = settings;
+      this._store = store;
+      this._language = language;
       this._destroyCallbacks = [];
 
+      const addGroup = new Adw.PreferencesGroup({
+        title: _("Add monitor"),
+        description: _("Configure another account of the same provider."),
+      });
+      const providerDropDown = new Gtk.DropDown({
+        model: Gtk.StringList.new([...PROVIDER_NAMES]),
+      });
+      const addButton = new Gtk.Button({ label: _("Add"), valign: Gtk.Align.CENTER });
+      addButton.add_css_class("suggested-action");
+      addButton.connect("clicked", () => {
+        const selected = providerDropDown.get_selected();
+        const provider = PROVIDER_NAMES[selected] ?? "codex";
+        this._store.add(provider);
+      });
+      const addRow = new Adw.ActionRow({
+        title: _("Provider"),
+        activatable: false,
+      });
+      addRow.add_suffix(providerDropDown);
+      addRow.add_suffix(addButton);
+      addGroup.add(addRow);
+      this.add(addGroup);
+
       const group = new Adw.PreferencesGroup({
-        title: _("Active Providers"),
+        title: _("Active monitors"),
         description: _(
-          "Enable, configure, and reorder AI coding providers. Expand any provider to edit credentials and the field matrix.",
+          "Enable, configure, and reorder monitors. Expand one to edit its source and fields.",
         ),
       });
-
       const { listBox, destroy } = buildReorderableList(
         this._settings,
-        "providers-order",
-        (name, context) => {
-          if (!isProviderName(name)) return null;
-          return new ProviderExpanderRow(
-            this._settings,
-            name,
+        "monitor-order",
+        (id, context) => {
+          if (!isValidMonitorId(id)) return null;
+          const monitorId = asMonitorId(id);
+          const monitor = this._store.list().find((candidate) => candidate.id === monitorId);
+          if (!monitor) return null;
+          return new MonitorExpanderRow(
+            this._store.settingsFor(monitorId),
+            monitor.provider,
+            monitor.displayName,
+            monitor.shortDisplayName,
+            id,
             context.index,
             context.visibleValues.length,
             (offset) => {
-              const current = this._settings.get_strv("providers-order");
-              const reordered = moveAdjacentValue(current, context.visibleValues, name, offset);
-              if (reordered) this._settings.set_strv("providers-order", reordered);
+              const current = this._settings.get_strv("monitor-order");
+              const reordered = moveAdjacentValue(current, context.visibleValues, id, offset);
+              if (reordered) this._settings.set_strv("monitor-order", reordered);
             },
+            () => this._store.remove(monitorId),
+            this._language,
           );
         },
         {
-          normalizeValues: (values) => normalizeProvidersOrder(values),
-          isRenderable: (value): value is ProviderName => isProviderName(value),
+          normalizeValues: (values) =>
+            values
+              .filter(isValidMonitorId)
+              .filter((value, index, all) => all.indexOf(value) === index),
+          isRenderable: isValidMonitorId,
+          emptyText: _("No monitors configured."),
         },
       );
-
       this._destroyCallbacks.push(destroy);
       group.add(listBox);
       this.add(group);

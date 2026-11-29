@@ -1,17 +1,20 @@
 import type { ProviderName } from "../constants.js";
+import type { MonitorId } from "../helpers/monitors.js";
 import { GAUGE_END_ANGLE, emptyMeter, gaugeArc } from "./cairoDrawing.js";
-import { type ProviderDisplayModel } from "./displayModel.js";
+import { type MonitorDisplayModel } from "./displayModel.js";
 import type { FieldTone } from "./fieldRows.js";
 import type { FieldView } from "./fieldViews.js";
 import type { GaugeSpec, GaugeTone, RadialGaugeGeometry } from "./gaugeTypes.js";
 import type { Presentation } from "./providerHealth.js";
 
-export type CockpitTab = "overview" | ProviderName;
+/** Tab identity is a MonitorId; "overview" is the reserved synthetic id. */
+export type CockpitTab = MonitorId;
 
 export type OverviewBadgeKind = Presentation["overviewBadge"];
 
 export interface OverviewRowModel {
-  readonly provider: ProviderName;
+  readonly monitorId: MonitorId;
+  readonly provider: ProviderName | null;
   readonly displayName: string;
   readonly badgeKind: OverviewBadgeKind;
   readonly badgeText: string;
@@ -54,9 +57,10 @@ export function chunkPairs<T>(items: readonly T[]): T[][] {
   return rows;
 }
 
-export function loadingOverviewRow(provider: ProviderName, displayName: string): OverviewRowModel {
+export function loadingOverviewRow(monitorId: MonitorId, displayName: string): OverviewRowModel {
   return {
-    provider,
+    monitorId,
+    provider: null,
     displayName,
     badgeKind: "loading",
     badgeText: "…",
@@ -68,8 +72,8 @@ export function loadingOverviewRow(provider: ProviderName, displayName: string):
   };
 }
 
-export function buildOverviewRowModel(model: ProviderDisplayModel): OverviewRowModel {
-  const { provider, displayName } = model;
+export function buildOverviewRowModel(model: MonitorDisplayModel): OverviewRowModel {
+  const { monitorId, provider, displayName } = model;
   const facts = model.facts;
   const badgeKind: OverviewBadgeKind = facts.badges.overview;
   const badgeText = facts.badges.overviewText;
@@ -79,6 +83,7 @@ export function buildOverviewRowModel(model: ProviderDisplayModel): OverviewRowM
     const errSummary =
       facts.diagnostic.kind === "error" ? facts.diagnostic.calloutText : facts.badges.overviewText;
     return {
+      monitorId,
       provider,
       displayName,
       badgeKind,
@@ -100,6 +105,7 @@ export function buildOverviewRowModel(model: ProviderDisplayModel): OverviewRowM
   if (secondaryText !== null) summaryParts.push(secondaryText);
 
   return {
+    monitorId,
     provider,
     displayName,
     badgeKind,
@@ -114,25 +120,25 @@ export function buildOverviewRowModel(model: ProviderDisplayModel): OverviewRowM
 
 export function resolveActiveTab(
   current: CockpitTab,
-  enabledProviders: readonly ProviderName[],
+  enabledMonitors: readonly MonitorId[],
 ): CockpitTab {
   if (current === "overview") return "overview";
-  if (enabledProviders.includes(current)) return current;
+  if (enabledMonitors.includes(current)) return current;
   return "overview";
 }
 
-export function getAvailableTabs(enabledProviders: readonly ProviderName[]): CockpitTab[] {
-  return ["overview", ...enabledProviders];
+export function getAvailableTabs(enabledMonitors: readonly MonitorId[]): CockpitTab[] {
+  return ["overview", ...enabledMonitors];
 }
 
 export function cycleTab(
   current: CockpitTab,
-  enabledProviders: readonly ProviderName[],
+  enabledMonitors: readonly MonitorId[],
   direction: -1 | 1,
 ): CockpitTab {
-  const tabs = getAvailableTabs(enabledProviders);
+  const tabs = getAvailableTabs(enabledMonitors);
   if (tabs.length <= 1) return "overview";
-  const resolved = resolveActiveTab(current, enabledProviders);
+  const resolved = resolveActiveTab(current, enabledMonitors);
   const idx = tabs.indexOf(resolved);
   const nextIdx = (idx + direction + tabs.length) % tabs.length;
   return tabs[nextIdx] ?? "overview";

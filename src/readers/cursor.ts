@@ -5,7 +5,8 @@ import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { readCursorKeyringCredential } from "../helpers/keyring.js";
 import { logWarn } from "../helpers/log.js";
-import { expandHomePath, resolveCursorAuthPaths } from "../helpers/paths.js";
+import { monitorAuthPath } from "../helpers/monitors.js";
+import { resolveCursorAuthPaths } from "../helpers/paths.js";
 import { BaseReader, FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
 import {
   CURSOR_BACKEND_URL,
@@ -46,7 +47,7 @@ function hasErrorMatches(
   );
 }
 
-export class CursorReader extends BaseReader<"cursor"> {
+export class CursorReader extends BaseReader {
   private _http: HttpClient | null = null;
   private _destroyed = false;
   private _cancellable: Gio.Cancellable | null = null;
@@ -101,13 +102,13 @@ export class CursorReader extends BaseReader<"cursor"> {
     pathsTried: string[],
   ): Promise<CursorAuth | null> {
     const home = GLib.get_home_dir();
-    const customPath = this.settings.get_string("cursor-cli-path").trim();
+    const customPath = monitorAuthPath(this.monitor, home);
     pathsTried.push("auth-file");
 
     let storedInOsKeyring = false;
 
     if (customPath) {
-      const file = await this._readAuthFile(expandHomePath(customPath, home), cancellable, true);
+      const file = await this._readAuthFile(customPath, cancellable, true);
       if (cancellable.is_cancelled()) return null;
       if (!file) return null;
       if (file.auth) return file.auth;
