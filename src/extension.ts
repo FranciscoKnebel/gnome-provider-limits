@@ -12,8 +12,12 @@ import { DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS, GETTEXT_DOMAIN } from "./consta
 import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
+import {
+  READER_REBUILD_KEYS,
+  type AnyMonitorConfig,
+  type MonitorId,
+} from "./helpers/monitor-identity.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
-import { READER_REBUILD_KEYS, type AnyMonitorConfig, type MonitorId } from "./helpers/monitors.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
 import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";

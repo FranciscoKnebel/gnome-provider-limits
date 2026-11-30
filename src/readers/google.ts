@@ -4,7 +4,7 @@ import GLib from "gi://GLib";
 import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorSource } from "../helpers/monitors.js";
+import { monitorSource } from "../helpers/monitor-source.js";
 import {
   resolveGoogleAdcAuthPaths,
   resolveGooglePrimaryAuthPaths,

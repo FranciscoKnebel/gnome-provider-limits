@@ -1,4 +1,4 @@
-import type { MonitorId } from "../helpers/monitors.js";
+import type { MonitorId } from "../helpers/monitor-identity.js";
 import { GAUGE_END_ANGLE, emptyMeter, gaugeArc } from "./cairoDrawing.js";
 import { type MonitorDisplayModel } from "./displayModel.js";
 import type { FieldTone } from "./fieldRows.js";

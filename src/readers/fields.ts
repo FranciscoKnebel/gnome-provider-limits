@@ -3,6 +3,101 @@ import type { FieldDef } from "./base.js";
 
 export type { FieldCategory } from "./base.js";
 
+interface ProviderDefaults {
+  readonly displayName: string;
+  readonly shortDisplayName: string;
+  readonly statusFields: readonly string[];
+  readonly panelFields: readonly string[];
+}
+
+/** Single source of truth for default display names and default field zones. */
+export const PROVIDER_DEFAULTS: Record<ProviderName, ProviderDefaults> = {
+  codex: {
+    displayName: "Codex",
+    shortDisplayName: "codex",
+    statusFields: ["used_percent_primary", "reset_at_primary"],
+    panelFields: [
+      "used_percent_secondary",
+      "reset_at_secondary",
+      "window_minutes_primary",
+      "window_minutes_secondary",
+      "limit_reached",
+      "plan_type",
+      "reset_credits_available",
+      "reset_credits_expire_at",
+    ],
+  },
+  claude: {
+    displayName: "Claude",
+    shortDisplayName: "claude",
+    statusFields: ["used_percent_session", "reset_at_session"],
+    panelFields: [
+      "used_percent_weekly",
+      "reset_at_weekly",
+      "used_percent_sonnet",
+      "used_percent_opus",
+      "has_extra_usage_enabled",
+      "extra_usage_disabled_reason",
+    ],
+  },
+  opencode: {
+    displayName: "OpenCode Go",
+    shortDisplayName: "opc",
+    statusFields: ["used_percent_rolling", "reset_at_rolling"],
+    panelFields: [
+      "used_percent_weekly",
+      "reset_at_weekly",
+      "used_percent_monthly",
+      "reset_at_monthly",
+      "limit_reached",
+      "total_cost",
+      "sessions_count",
+      "usage_source",
+    ],
+  },
+  grok: {
+    displayName: "Grok",
+    shortDisplayName: "grok",
+    statusFields: ["used_percent_credits", "reset_at_credits"],
+    panelFields: [
+      "remaining_percent_credits",
+      "prepaid_balance",
+      "unified_billing",
+      "plan_type",
+      "usage_source",
+    ],
+  },
+  cursor: {
+    displayName: "Cursor",
+    shortDisplayName: "cursor",
+    statusFields: ["used_percent_credits", "reset_at_credits"],
+    panelFields: [
+      "remaining_percent_credits",
+      "used_percent_auto",
+      "used_percent_api",
+      "remaining_credits",
+      "spend_limit_used",
+      "limit_reached",
+      "plan_type",
+      "usage_source",
+    ],
+  },
+  google: {
+    displayName: "Google",
+    shortDisplayName: "google",
+    statusFields: ["used_percent_session", "reset_at_session"],
+    panelFields: [
+      "used_percent_weekly",
+      "reset_at_weekly",
+      "used_percent_3p_session",
+      "used_percent_3p_weekly",
+      "limit_reached",
+      "plan_type",
+      "usage_source",
+    ],
+  },
+};
+
 export const CODEX_FIELDS = [
   {
     name: "used_percent_primary",

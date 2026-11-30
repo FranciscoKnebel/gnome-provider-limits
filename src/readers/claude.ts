@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorEnv } from "../helpers/monitors.js";
+import { monitorEnv } from "../helpers/monitor-source.js";
 import { resolveClaudeConfigDir } from "../helpers/paths.js";
 import { runSubprocess } from "../helpers/subprocess.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";

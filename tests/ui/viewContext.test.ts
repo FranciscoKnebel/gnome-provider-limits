@@ -2,7 +2,7 @@ import {
   defaultValuesFor,
   type MonitorConfig,
   type MonitorVisibility,
-} from "../../src/helpers/monitors.js";
+} from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus, type ReaderResult } from "../../src/readers/base.js";
 import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
 import {

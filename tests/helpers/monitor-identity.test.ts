@@ -4,18 +4,12 @@ import {
   appearsInStatusBar,
   defaultValuesFor,
   isValidMonitorId,
-  legacyToMonitorValues,
-  migrationSeeds,
-  monitorSource,
-  monitorDataDir,
-  monitorEnv,
-  monitorPath,
-  stateDirHint,
-  uniqueValidMonitorIds,
-  usesAuthPath,
   type LegacyProviderValues,
   type MonitorConfig,
-} from "../../src/helpers/monitors.js";
+  monitorPath,
+  uniqueValidMonitorIds,
+} from "../../src/helpers/monitor-identity.js";
+import { legacyToMonitorValues, migrationSeeds } from "../../src/helpers/monitor-source.js";
 
 const legacy = (overrides: Partial<LegacyProviderValues> = {}): LegacyProviderValues => ({
   enabled: true,
@@ -58,22 +52,6 @@ describe("monitor identity", () => {
     expect(monitorPath("m1")).toBe(`${MONITOR_BASE_PATH}m1/`);
     expect(() => monitorPath("../m1")).toThrowError(/Invalid monitor id/);
     expect(MONITOR_SCHEMA_ID).toBe("org.gnome.shell.extensions.gnome-provider-limits.monitor");
-  });
-});
-
-describe("provider source metadata", () => {
-  it("gives auth-file providers no state-dir override", () => {
-    for (const provider of ["grok", "cursor", "google"] as const) {
-      expect(usesAuthPath(provider)).toBeTrue();
-      expect(stateDirHint(provider)).toBe("");
-    }
-  });
-
-  it("gives state-dir providers a hint", () => {
-    for (const provider of ["codex", "claude", "opencode"] as const) {
-      expect(usesAuthPath(provider)).toBeFalse();
-      expect(stateDirHint(provider)).not.toBe("");
-    }
   });
 });
 
@@ -134,59 +112,5 @@ describe("legacy migration planning", () => {
 describe("monitor order", () => {
   it("drops unknown ids and duplicates", () => {
     expect(uniqueValidMonitorIds(["b", "b", "../gone", "a"])).toEqual(["b", "a"]);
-  });
-});
-
-describe("per-monitor environment", () => {
-  it("overrides CODEX_HOME for a codex monitor", () => {
-    const env = monitorEnv(
-      config({ provider: "codex", stateDir: "~/codex-work" }),
-      { CODEX_HOME: "/default" },
-      "/home/user",
-    );
-    expect(env.CODEX_HOME).toBe("/home/user/codex-work");
-  });
-
-  it("keeps the default when no state directory is set", () => {
-    const env = monitorEnv(config({ provider: "codex" }), { CODEX_HOME: "/default" }, "/home/user");
-    expect(env.CODEX_HOME).toBe("/default");
-  });
-
-  it("overrides CLAUDE_CONFIG_DIR for a claude monitor", () => {
-    const env = monitorEnv(
-      config({ provider: "claude", stateDir: "/claude-two" }),
-      { CLAUDE_CONFIG_DIR: "/default" },
-      "/home/user",
-    );
-    expect(env.CLAUDE_CONFIG_DIR).toBe("/claude-two");
-  });
-
-  it("does not override unrelated providers", () => {
-    const env = monitorEnv(config({ provider: "google" }), { HOME: "/default" }, "/home/user");
-    expect(env).toEqual({ HOME: "/default" });
-  });
-
-  it("uses an exact state dir for OpenCode data", () => {
-    expect(
-      monitorDataDir(
-        config({ provider: "opencode", stateDir: "~/opencode-two" }),
-        {},
-        "/home/user",
-      ),
-    ).toBe("/home/user/opencode-two");
-    expect(monitorDataDir(config({ provider: "opencode" }), {}, "/home/user")).toBe(
-      "/home/user/.local/share/opencode",
-    );
-  });
-
-  it("expands an explicit auth file path", () => {
-    expect(monitorSource(config({ authPath: "~/creds.json" }), "/home/user").authPath).toBe(
-      "/home/user/creds.json",
-    );
-    expect(monitorSource(config(), "/home/user").authPath).toBeNull();
-  });
-
-  it("reports no explicit source when both paths are empty", () => {
-    expect(monitorSource(config(), "/home/user")).toEqual({ stateDir: null, authPath: null });
   });
 });

@@ -5,7 +5,7 @@ import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { readCursorKeyringCredential } from "../helpers/keyring.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorSource } from "../helpers/monitors.js";
+import { monitorSource } from "../helpers/monitor-source.js";
 import { resolveCursorAuthPaths } from "../helpers/paths.js";
 import { BaseReader, FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
 import {

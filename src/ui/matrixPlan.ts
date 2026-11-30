@@ -1,4 +1,4 @@
-import type { MonitorId } from "../helpers/monitors.js";
+import type { MonitorId } from "../helpers/monitor-identity.js";
 import { clampFillRatio } from "./fieldRows.js";
 
 const FILLED_SEGMENT = "▰";

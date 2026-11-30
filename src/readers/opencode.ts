@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorDataDir, monitorSource } from "../helpers/monitors.js";
+import { monitorDataDir, monitorSource } from "../helpers/monitor-source.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
 import { BaseReader, FieldStatus } from "./base.js";

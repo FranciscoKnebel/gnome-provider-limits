@@ -1,4 +1,4 @@
-import { defaultValuesFor } from "../../src/helpers/monitors.js";
+import { defaultValuesFor } from "../../src/helpers/monitor-identity.js";
 import {
   BaseReader,
   FieldStatus,

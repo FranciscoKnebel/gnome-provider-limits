@@ -7,16 +7,15 @@ import Gtk from "gi://Gtk?version=4.0";
 import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
-import type { MonitorStore } from "../../helpers/monitor-store.js";
 import {
   defaultValuesFor,
   isValidMonitorId,
-  stateDirHint,
   type MonitorId,
   uniqueValidMonitorIds,
-  usesAuthPath,
   type MonitorConfig,
-} from "../../helpers/monitors.js";
+} from "../../helpers/monitor-identity.js";
+import { usesAuthPath } from "../../helpers/monitor-source.js";
+import type { MonitorStore } from "../../helpers/monitor-store.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
 import type { FieldDef, FieldType } from "../../readers/base.js";
 import { PROVIDER_FIELDS } from "../../readers/fields.js";
@@ -56,7 +55,22 @@ function formatPreview(def: FieldDef, zone: "status" | "panel", locale: string):
 }
 
 function stateDirectoryHint(provider: ProviderName): string {
-  return _(stateDirHint(provider));
+  switch (provider) {
+    case "codex":
+      return _(
+        "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login.",
+      );
+    case "claude":
+      return _("Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login.");
+    case "opencode":
+      return _("Directory with opencode.db and auth.json for this account.");
+    case "grok":
+    case "cursor":
+    case "google":
+      return "";
+    default:
+      return "";
+  }
 }
 
 function buildFieldMatrixGroup(

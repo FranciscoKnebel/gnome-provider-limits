@@ -1,7 +1,7 @@
 import Clutter from "gi://Clutter";
 
 import { gettext as _ } from "../helpers/gettext.js";
-import type { MonitorId } from "../helpers/monitors.js";
+import type { MonitorId } from "../helpers/monitor-identity.js";
 import type { ReaderResult } from "../readers/base.js";
 import { cycleTab, resolveActiveTab } from "./cockpitModel.js";
 import type { CockpitTab } from "./cockpitModel.js";

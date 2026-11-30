@@ -4,7 +4,7 @@ import {
   type MonitorConfig,
   type MonitorId,
   type MonitorVisibility,
-} from "../helpers/monitors.js";
+} from "../helpers/monitor-identity.js";
 import type { BaseReader, FieldDef, ReaderResult } from "../readers/base.js";
 import { ReaderStatus } from "../readers/base.js";
 import {

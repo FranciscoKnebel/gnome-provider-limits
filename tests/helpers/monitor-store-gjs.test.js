@@ -29,7 +29,7 @@ export async function run() {
 
   const { SCHEMA_ID } = await import(url("../../dist/constants.js"));
   const { MONITOR_SCHEMA_ID, MONITOR_BASE_PATH } = await import(
-    url("../../dist/helpers/monitors.js")
+    url("../../dist/helpers/monitor-identity.js")
   );
   const { MonitorStore } = await import(url("../../dist/helpers/monitor-store.js"));
 

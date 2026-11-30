@@ -4,7 +4,7 @@ import GLib from "gi://GLib";
 import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { resolveAuthFilePath } from "../helpers/monitors.js";
+import { resolveAuthFilePath } from "../helpers/monitor-source.js";
 import { BaseReader, FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
 import { type GrokUsage, normalizeGrokUsagePayload, parseGrokAuth } from "./grokParser.js";
 

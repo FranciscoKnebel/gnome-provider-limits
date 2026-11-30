@@ -6,15 +6,14 @@ import {
   MONITOR_KEYS,
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
-  legacyToMonitorValues,
-  migrationSeeds,
-  monitorPath,
   type LegacyProviderValues,
   type MonitorConfig,
   type MonitorId,
   type MonitorValues,
+  monitorPath,
   uniqueValidMonitorIds,
-} from "./monitors.js";
+} from "./monitor-identity.js";
+import { legacyToMonitorValues, migrationSeeds } from "./monitor-source.js";
 import { isProviderName } from "./provider-settings.js";
 
 export type MonitorChangeHandler = (id: MonitorId, key: string) => void;

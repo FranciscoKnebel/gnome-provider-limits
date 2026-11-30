@@ -1,5 +1,5 @@
 import type { ProviderName } from "../constants.js";
-import type { MonitorConfig } from "../helpers/monitors.js";
+import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import type { FieldName } from "./fields.js";
 
 export const LAST_GOOD_MAX_AGE_MS = 30 * 60 * 1000;
