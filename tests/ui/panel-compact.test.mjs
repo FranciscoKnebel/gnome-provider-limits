@@ -59,7 +59,7 @@ function PanelStyleSection(shell) {
 function loadCompact() {
   const matrixPlan = load(
     "src/ui/matrixPlan.ts",
-    "({ areAllProvidersExpanded, formatSegmentedBar, resolveProviderExpanded, toggleAllProvidersExpanded })",
+    "({ areAllMonitorsExpanded, formatSegmentedBar, resolveMonitorExpanded, toggleAllMonitorsExpanded })",
     { clampFillRatio },
   );
   const { addPlaceholderIfNeeded } = load("src/ui/panelShell.ts", "({ addPlaceholderIfNeeded })", {

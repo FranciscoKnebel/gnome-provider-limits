@@ -11,7 +11,7 @@ import type { MonitorStore } from "../../helpers/monitor-store.js";
 import {
   defaultValuesFor,
   isValidMonitorId,
-  PROVIDER_META,
+  stateDirHint,
   type MonitorId,
   uniqueValidMonitorIds,
   usesAuthPath,
@@ -56,7 +56,7 @@ function formatPreview(def: FieldDef, zone: "status" | "panel", locale: string):
 }
 
 function stateDirectoryHint(provider: ProviderName): string {
-  return _(PROVIDER_META[provider].hint);
+  return _(stateDirHint(provider));
 }
 
 function buildFieldMatrixGroup(

@@ -290,7 +290,7 @@ function loadCompact() {
   });
   const matrixPlan = load(
     "src/ui/matrixPlan.ts",
-    "({ areAllProvidersExpanded, formatSegmentedBar, resolveProviderExpanded, toggleAllProvidersExpanded })",
+    "({ areAllMonitorsExpanded, formatSegmentedBar, resolveMonitorExpanded, toggleAllMonitorsExpanded })",
     {
       clampFillRatio: (value) => Math.min(1, Math.max(0, value ?? 0)),
     },

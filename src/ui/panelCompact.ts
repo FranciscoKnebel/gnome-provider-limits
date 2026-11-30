@@ -10,10 +10,10 @@ import { createErrorLabel } from "./errorLabel.js";
 import { clampFillRatio } from "./fieldRows.js";
 import type { FieldView, UsageFacts } from "./fieldViews.js";
 import {
-  areAllProvidersExpanded,
+  areAllMonitorsExpanded,
   formatSegmentedBar,
-  resolveProviderExpanded,
-  toggleAllProvidersExpanded,
+  resolveMonitorExpanded,
+  toggleAllMonitorsExpanded,
 } from "./matrixPlan.js";
 import {
   addPlaceholderIfNeeded,
@@ -80,7 +80,7 @@ export class CompactPanelSection extends PanelStyleSection {
     if (!addPlaceholderIfNeeded(this.shell, context.view, matrixMessages)) {
       const models = context.view.models;
       models.forEach((model, index) => {
-        const expanded = resolveProviderExpanded(
+        const expanded = resolveMonitorExpanded(
           model.monitorId,
           this._defaultExpanded,
           this._expandedOverrides,
@@ -97,8 +97,8 @@ export class CompactPanelSection extends PanelStyleSection {
     }
   }
 
-  private _toggleProvider(monitorId: MonitorId, forceState?: boolean): void {
-    const current = resolveProviderExpanded(
+  private _toggleMonitor(monitorId: MonitorId, forceState?: boolean): void {
+    const current = resolveMonitorExpanded(
       monitorId,
       this._defaultExpanded,
       this._expandedOverrides,
@@ -112,7 +112,7 @@ export class CompactPanelSection extends PanelStyleSection {
   private _toggleAllProviders(): void {
     const monitors = this._lastView.models.map((model) => model.monitorId);
     if (monitors.length === 0) return;
-    this._expandedOverrides = toggleAllProvidersExpanded(
+    this._expandedOverrides = toggleAllMonitorsExpanded(
       monitors,
       this._defaultExpanded,
       this._expandedOverrides,
@@ -122,7 +122,7 @@ export class CompactPanelSection extends PanelStyleSection {
 
   private _syncToolbar(): void {
     const monitors = this._lastView.activeMonitors;
-    const allExpanded = areAllProvidersExpanded(
+    const allExpanded = areAllMonitorsExpanded(
       monitors,
       this._defaultExpanded,
       this._expandedOverrides,
@@ -165,16 +165,16 @@ export class CompactPanelSection extends PanelStyleSection {
       headerRow.add_style_class_name("provider-limits-matrix-group-divided");
     }
     headerRow.accessible_name = headerAccessibleName;
-    bindActivation(headerRow, () => this._toggleProvider(model.monitorId), {
+    bindActivation(headerRow, () => this._toggleMonitor(model.monitorId), {
       pointerSignals: ["button-release-event"],
       onOtherKey: (event) => {
         const symbol = event.get_key_symbol();
         if (symbol === Clutter.KEY_Left) {
-          this._toggleProvider(model.monitorId, false);
+          this._toggleMonitor(model.monitorId, false);
           return Clutter.EVENT_STOP;
         }
         if (symbol === Clutter.KEY_Right) {
-          this._toggleProvider(model.monitorId, true);
+          this._toggleMonitor(model.monitorId, true);
           return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;

@@ -10,7 +10,9 @@ import {
   monitorDataDir,
   monitorEnv,
   monitorPath,
+  stateDirHint,
   uniqueValidMonitorIds,
+  usesAuthPath,
   type LegacyProviderValues,
   type MonitorConfig,
 } from "../../src/helpers/monitors.js";
@@ -56,6 +58,22 @@ describe("monitor identity", () => {
     expect(monitorPath("m1")).toBe(`${MONITOR_BASE_PATH}m1/`);
     expect(() => monitorPath("../m1")).toThrowError(/Invalid monitor id/);
     expect(MONITOR_SCHEMA_ID).toBe("org.gnome.shell.extensions.gnome-provider-limits.monitor");
+  });
+});
+
+describe("provider source metadata", () => {
+  it("gives auth-file providers no state-dir override", () => {
+    for (const provider of ["grok", "cursor", "google"] as const) {
+      expect(usesAuthPath(provider)).toBeTrue();
+      expect(stateDirHint(provider)).toBe("");
+    }
+  });
+
+  it("gives state-dir providers a hint", () => {
+    for (const provider of ["codex", "claude", "opencode"] as const) {
+      expect(usesAuthPath(provider)).toBeFalse();
+      expect(stateDirHint(provider)).not.toBe("");
+    }
   });
 });
 

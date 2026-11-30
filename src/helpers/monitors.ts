@@ -1,4 +1,4 @@
-import { AUTH_FILE_PROVIDERS, SCHEMA_ID, type ProviderName } from "../constants.js";
+import { SCHEMA_ID, type ProviderName } from "../constants.js";
 import { expandHomePath, resolveOpenCodeDataDir, type Env } from "./paths.js";
 import { normalizeProvidersOrder } from "./provider-settings.js";
 
@@ -163,32 +163,39 @@ const PROVIDER_DEFAULTS: Record<ProviderName, ProviderDefaults> = {
   },
 };
 
-export interface ProviderSourceMeta {
-  readonly envKey: string | null;
-  readonly hint: string;
-}
+export type ProviderSourceMeta =
+  | { readonly kind: "auth-file" }
+  | { readonly kind: "state-dir"; readonly envKey: string | null; readonly hint: string };
 
-/** Env overrides and UI hints for providers with a local state directory. */
+/** Single typed owner of how each provider locates a local account. */
 export const PROVIDER_META: Record<ProviderName, ProviderSourceMeta> = {
   codex: {
+    kind: "state-dir",
     envKey: "CODEX_HOME",
     hint: "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login.",
   },
   claude: {
+    kind: "state-dir",
     envKey: "CLAUDE_CONFIG_DIR",
     hint: "Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login.",
   },
   opencode: {
+    kind: "state-dir",
     envKey: null,
     hint: "Directory with opencode.db and auth.json for this account.",
   },
-  grok: { envKey: null, hint: "" },
-  cursor: { envKey: null, hint: "" },
-  google: { envKey: null, hint: "" },
+  grok: { kind: "auth-file" },
+  cursor: { kind: "auth-file" },
+  google: { kind: "auth-file" },
 };
 
 export function usesAuthPath(provider: ProviderName): boolean {
-  return AUTH_FILE_PROVIDERS.has(provider);
+  return PROVIDER_META[provider].kind === "auth-file";
+}
+
+export function stateDirHint(provider: ProviderName): string {
+  const meta = PROVIDER_META[provider];
+  return meta.kind === "state-dir" ? meta.hint : "";
 }
 
 export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorValues<P> {
@@ -269,10 +276,10 @@ export function monitorSource(monitor: MonitorConfig, home: string): MonitorSour
 
 /** Environment overrides that make a monitor read a different local account. */
 export function monitorEnv(monitor: MonitorConfig, base: Env, home: string): Env {
-  const envKey = PROVIDER_META[monitor.provider].envKey;
+  const meta = PROVIDER_META[monitor.provider];
   const stateDir = monitorSource(monitor, home).stateDir;
-  if (!envKey || !stateDir) return { ...base };
-  return { ...base, [envKey]: stateDir };
+  if (meta.kind !== "state-dir" || !meta.envKey || !stateDir) return { ...base };
+  return { ...base, [meta.envKey]: stateDir };
 }
 
 /** Exact state directory for OpenCode, overriding XDG_DATA_HOME resolution. */

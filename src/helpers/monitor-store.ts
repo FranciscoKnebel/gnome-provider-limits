@@ -117,13 +117,12 @@ export class MonitorStore {
   }
 
   remove(id: MonitorId): void {
+    this._setOrder(this._settings.get_strv("monitor-order").filter((value) => value !== id));
     this.unwatch(id);
     const instance = this._instances.get(id);
-    if (instance) {
-      for (const key of MONITOR_KEYS) instance.reset(key);
-      this._instances.delete(id);
-    }
-    this._setOrder(this._settings.get_strv("monitor-order").filter((value) => value !== id));
+    if (!instance) return;
+    for (const key of MONITOR_KEYS) instance.reset(key);
+    this._instances.delete(id);
   }
 
   onChange(handler: MonitorChangeHandler | null): void {
