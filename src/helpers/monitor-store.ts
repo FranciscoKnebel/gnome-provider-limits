@@ -6,7 +6,7 @@ import {
   MONITOR_KEYS,
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
-  defaultValuesFor,
+  legacyToMonitorValues,
   migrationSeeds,
   monitorPath,
   type LegacyProviderValues,
@@ -69,17 +69,19 @@ export class MonitorStore {
     for (const [id, values] of seeds) {
       writeValues(this._open(id), values);
     }
-    this._settings.set_strv(
-      "monitor-order",
-      seeds.map(([id]) => id),
-    );
+    this._setOrder(seeds.map(([id]) => id));
     this._settings.set_int("settings-version", SETTINGS_VERSION);
   }
 
   normalizeOrder(): void {
-    const raw = this._settings.get_strv("monitor-order");
-    const ids = uniqueValidMonitorIds(raw);
-    if (ids.length !== raw.length || ids.some((id, index) => id !== raw[index])) {
+    this._setOrder(this._settings.get_strv("monitor-order"));
+  }
+
+  /** Every write of monitor-order goes through here, so reads never need repair. */
+  private _setOrder(values: readonly MonitorId[]): void {
+    const ids = uniqueValidMonitorIds(values);
+    const current = this._settings.get_strv("monitor-order");
+    if (ids.length !== current.length || ids.some((id, index) => id !== current[index])) {
       this._settings.set_strv("monitor-order", ids);
     }
   }
@@ -108,8 +110,9 @@ export class MonitorStore {
 
   add(provider: ProviderName): MonitorId {
     const id = GLib.uuid_string_random();
-    writeValues(this._open(id), defaultValuesFor(provider));
-    this._settings.set_strv("monitor-order", [...this._settings.get_strv("monitor-order"), id]);
+    const values = legacyToMonitorValues(provider, this._readLegacy(provider));
+    writeValues(this._open(id), { ...values, enabled: true, visibility: "both" });
+    this._setOrder([...this._settings.get_strv("monitor-order"), id]);
     return id;
   }
 
@@ -120,10 +123,7 @@ export class MonitorStore {
       for (const key of MONITOR_KEYS) instance.reset(key);
       this._instances.delete(id);
     }
-    this._settings.set_strv(
-      "monitor-order",
-      this._settings.get_strv("monitor-order").filter((value) => value !== id),
-    );
+    this._setOrder(this._settings.get_strv("monitor-order").filter((value) => value !== id));
   }
 
   onChange(handler: MonitorChangeHandler | null): void {

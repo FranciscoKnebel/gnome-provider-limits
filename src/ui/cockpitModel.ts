@@ -1,4 +1,3 @@
-import type { ProviderName } from "../constants.js";
 import type { MonitorId } from "../helpers/monitors.js";
 import { GAUGE_END_ANGLE, emptyMeter, gaugeArc } from "./cairoDrawing.js";
 import { type MonitorDisplayModel } from "./displayModel.js";
@@ -14,7 +13,6 @@ export type OverviewBadgeKind = Presentation["overviewBadge"];
 
 export interface OverviewRowModel {
   readonly monitorId: MonitorId;
-  readonly provider: ProviderName | null;
   readonly displayName: string;
   readonly badgeKind: OverviewBadgeKind;
   readonly badgeText: string;
@@ -60,7 +58,6 @@ export function chunkPairs<T>(items: readonly T[]): T[][] {
 export function loadingOverviewRow(monitorId: MonitorId, displayName: string): OverviewRowModel {
   return {
     monitorId,
-    provider: null,
     displayName,
     badgeKind: "loading",
     badgeText: "…",
@@ -73,7 +70,7 @@ export function loadingOverviewRow(monitorId: MonitorId, displayName: string): O
 }
 
 export function buildOverviewRowModel(model: MonitorDisplayModel): OverviewRowModel {
-  const { monitorId, provider, displayName } = model;
+  const { monitorId, displayName } = model;
   const facts = model.facts;
   const badgeKind: OverviewBadgeKind = facts.badges.overview;
   const badgeText = facts.badges.overviewText;
@@ -84,7 +81,6 @@ export function buildOverviewRowModel(model: MonitorDisplayModel): OverviewRowMo
       facts.diagnostic.kind === "error" ? facts.diagnostic.calloutText : facts.badges.overviewText;
     return {
       monitorId,
-      provider,
       displayName,
       badgeKind,
       badgeText,
@@ -106,7 +102,6 @@ export function buildOverviewRowModel(model: MonitorDisplayModel): OverviewRowMo
 
   return {
     monitorId,
-    provider,
     displayName,
     badgeKind,
     badgeText,

@@ -13,12 +13,7 @@ import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
-import {
-  monitorForProvider,
-  READER_SOURCE_KEYS,
-  type MonitorConfig,
-  type MonitorId,
-} from "./helpers/monitors.js";
+import { READER_SOURCE_KEYS, type AnyMonitorConfig, type MonitorId } from "./helpers/monitors.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
 import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";
@@ -37,10 +32,6 @@ const PROVIDER_LIMITS_UUID = "gnome-provider-limits@franciscoknebel.com";
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
 
-function assertNever(value: never): never {
-  throw new Error(`Unexpected provider: ${String(value)}`);
-}
-
 function isRealMenu(menu: PanelMenu.Button["menu"]): menu is PopupMenu.PopupMenu {
   return "addMenuItem" in menu;
 }
@@ -50,7 +41,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
     declare _extension: Extension;
     declare _settings: Gio.Settings;
     declare _store: MonitorStore;
-    declare _monitors: Map<MonitorId, MonitorConfig>;
+    declare _monitors: Map<MonitorId, AnyMonitorConfig>;
     declare _readers: Map<MonitorId, BaseReader>;
     declare _results: Map<MonitorId, ReaderResult>;
     declare _refreshSourceId: number | null;
@@ -140,7 +131,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
 
     private _reconcileMonitors(): void {
       const configs = this._store.list();
-      const next = new Map<MonitorId, MonitorConfig>();
+      const next = new Map<MonitorId, AnyMonitorConfig>();
 
       for (const config of configs) {
         next.set(config.id, config);
@@ -199,23 +190,22 @@ const ProviderLimitsIndicator = GObject.registerClass(
       return configureTranslations(this._extension.path, this._settings.get_string("language"));
     }
 
-    private _createReader(monitor: MonitorConfig): BaseReader {
+    private _createReader(monitor: AnyMonitorConfig): BaseReader {
       switch (monitor.provider) {
         case "codex":
-          return new CodexReader(monitorForProvider(monitor, "codex"));
+          return new CodexReader(monitor);
         case "claude":
-          return new ClaudeReader(monitorForProvider(monitor, "claude"));
+          return new ClaudeReader(monitor);
         case "opencode":
-          return new OpenCodeReader(monitorForProvider(monitor, "opencode"));
+          return new OpenCodeReader(monitor);
         case "grok":
-          return new GrokReader(monitorForProvider(monitor, "grok"));
+          return new GrokReader(monitor);
         case "cursor":
-          return new CursorReader(monitorForProvider(monitor, "cursor"));
+          return new CursorReader(monitor);
         case "google":
-          return new GoogleReader(monitorForProvider(monitor, "google"));
-        default:
-          return assertNever(monitor.provider);
+          return new GoogleReader(monitor);
       }
+      throw new Error("Unexpected monitor provider");
     }
 
     async refresh(options?: { force?: boolean }): Promise<void> {

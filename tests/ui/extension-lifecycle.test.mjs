@@ -20,11 +20,19 @@ function indicator() {
     },
     Extension: StubExtension,
     GLib: glib,
-    normalizeMonitorOrder: (values, known) => values.filter((value) => known.includes(value)),
+    READER_SOURCE_KEYS: new Set(["provider", "auth-path", "cli-path", "state-dir"]),
     MonitorStore: class {
+      migrate() {}
+      normalizeOrder() {}
       onChange() {}
       list() {
         return [];
+      }
+      get() {
+        return null;
+      }
+      settingsFor() {
+        return null;
       }
       watch() {}
       unwatch() {}

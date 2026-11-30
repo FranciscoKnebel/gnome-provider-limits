@@ -1,4 +1,4 @@
-import { SCHEMA_ID, type ProviderName } from "../constants.js";
+import { AUTH_FILE_PROVIDERS, SCHEMA_ID, type ProviderName } from "../constants.js";
 import { expandHomePath, resolveOpenCodeDataDir, type Env } from "./paths.js";
 import { normalizeProvidersOrder } from "./provider-settings.js";
 
@@ -52,9 +52,16 @@ export interface MonitorValues<P extends ProviderName = ProviderName> {
   readonly panelFields: readonly string[];
 }
 
-export interface MonitorConfig<P extends ProviderName = ProviderName> extends MonitorValues<P> {
+interface MonitorConfigBase extends Omit<MonitorValues, "provider"> {
   readonly id: MonitorId;
 }
+
+export type MonitorConfig<P extends ProviderName = ProviderName> = MonitorConfigBase & {
+  readonly provider: P;
+};
+
+/** Discriminated union so a switch narrows to the matching reader constructor. */
+export type AnyMonitorConfig = { [P in ProviderName]: MonitorConfig<P> }[ProviderName];
 
 export type LegacyProviderValues = Pick<
   MonitorValues,
@@ -157,39 +164,31 @@ const PROVIDER_DEFAULTS: Record<ProviderName, ProviderDefaults> = {
 };
 
 export interface ProviderSourceMeta {
-  readonly source: "auth-file" | "state-dir";
   readonly envKey: string | null;
   readonly hint: string;
-  readonly cli: boolean;
 }
 
-/** One place describing how each provider finds a local account. */
+/** Env overrides and UI hints for providers with a local state directory. */
 export const PROVIDER_META: Record<ProviderName, ProviderSourceMeta> = {
   codex: {
-    source: "state-dir",
     envKey: "CODEX_HOME",
     hint: "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login.",
-    cli: false,
   },
   claude: {
-    source: "state-dir",
     envKey: "CLAUDE_CONFIG_DIR",
     hint: "Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login.",
-    cli: true,
   },
   opencode: {
-    source: "state-dir",
     envKey: null,
     hint: "Directory with opencode.db and auth.json for this account.",
-    cli: false,
   },
-  grok: { source: "auth-file", envKey: null, hint: "", cli: false },
-  cursor: { source: "auth-file", envKey: null, hint: "", cli: false },
-  google: { source: "auth-file", envKey: null, hint: "", cli: false },
+  grok: { envKey: null, hint: "" },
+  cursor: { envKey: null, hint: "" },
+  google: { envKey: null, hint: "" },
 };
 
 export function usesAuthPath(provider: ProviderName): boolean {
-  return PROVIDER_META[provider].source === "auth-file";
+  return AUTH_FILE_PROVIDERS.has(provider);
 }
 
 export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorValues<P> {
@@ -255,23 +254,6 @@ export function uniqueValidMonitorIds(values: readonly string[]): MonitorId[] {
 
 /** Config keys that define a reader's source and therefore require a rebuild. */
 export const READER_SOURCE_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir"]);
-
-function isMonitorFor<P extends ProviderName>(
-  monitor: MonitorConfig,
-  provider: P,
-): monitor is MonitorConfig & { readonly provider: P } {
-  return monitor.provider === provider;
-}
-
-export function monitorForProvider<P extends ProviderName>(
-  monitor: MonitorConfig,
-  provider: P,
-): MonitorConfig<P> {
-  if (!isMonitorFor(monitor, provider)) {
-    throw new Error(`Monitor ${monitor.id} belongs to ${monitor.provider}, not ${provider}`);
-  }
-  return monitor;
-}
 
 /** Expanded, decoded source paths. Empty values mean "use the provider default". */
 export interface MonitorSource {

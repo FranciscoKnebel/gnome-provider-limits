@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROVIDER_NAMES, SCHEMA_ID } from "../src/constants.js";
-import { MONITOR_KEYS } from "../src/helpers/monitors.js";
+import { defaultValuesFor, MONITOR_KEYS } from "../src/helpers/monitors.js";
 
 const SRC_DIR = fileURLToPath(new URL("../../src", import.meta.url));
 const SCHEMA_PATH = fileURLToPath(
@@ -138,5 +138,29 @@ describe("GSettings schema keys", () => {
     expect(missing)
       .withContext(`allowlisted keys missing from the schema: ${missing.join(", ")}`)
       .toEqual([]);
+  });
+
+  it("keeps legacy field defaults in parity with PROVIDER_DEFAULTS", () => {
+    const defaultsFor = (key: string): string[] => {
+      const match = xml.match(
+        new RegExp(`<key name="${key}"[^>]*>\\s*<default>(\\[[^\\]]*\\])</default>`),
+      );
+      if (!match?.[1]) throw new Error(`missing default for ${key}`);
+      const parsed: unknown = JSON.parse(match[1].replace(/'/g, '"'));
+      if (!Array.isArray(parsed) || parsed.some((value) => typeof value !== "string")) {
+        throw new Error(`invalid default array for ${key}`);
+      }
+      return parsed;
+    };
+
+    for (const provider of PROVIDER_NAMES) {
+      const values = defaultValuesFor(provider);
+      expect(defaultsFor(`${provider}-status-fields`))
+        .withContext(`${provider} status fields`)
+        .toEqual([...values.statusFields]);
+      expect(defaultsFor(`${provider}-panel-fields`))
+        .withContext(`${provider} panel fields`)
+        .toEqual([...values.panelFields]);
+    }
   });
 });
