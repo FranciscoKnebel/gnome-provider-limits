@@ -22,7 +22,7 @@ import {
   type PanelShell,
 } from "./panelShell.js";
 import { applyToneClass } from "./tone.js";
-import { emptyViewContext, type ProviderViewContext } from "./viewContext.js";
+import { emptyViewContext, type MonitorViewContext } from "./viewContext.js";
 import { matrixMessages } from "./viewMessages.js";
 
 export interface ExpandAllControl {
@@ -52,7 +52,7 @@ export function createExpandAllControl(): ExpandAllControl {
 /** Rebuilds the compact panel body from the canonical models and their facts. */
 export class CompactPanelSection extends PanelStyleSection {
   private _lastRefreshAt: number | null = null;
-  private _lastView: ProviderViewContext;
+  private _lastView: MonitorViewContext;
   private _defaultExpanded = false;
   private _expandedOverrides: Map<MonitorId, boolean> = new Map();
   private readonly _headerRows = new Map<MonitorId, ReturnType<PanelShell["addStaticRow"]>>();

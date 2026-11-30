@@ -4,12 +4,12 @@ import St from "gi://St";
 import { ReaderStatus } from "../readers/base.js";
 import { StatusBarRenderer } from "./statusBarRenderer.js";
 import { buildStatusSegment } from "./statusBarSegments.js";
-import type { ProviderViewContext } from "./viewContext.js";
+import type { MonitorViewContext } from "./viewContext.js";
 import { statusCompactMessages } from "./viewMessages.js";
 
 /** Rebuilds the compact status bar from one freshly derived view. */
 export class CompactStatusBarRenderer extends StatusBarRenderer {
-  protected override renderView(context: ProviderViewContext): void {
+  protected override renderView(context: MonitorViewContext): void {
     if (
       this.renderPlaceholderFor(context, statusCompactMessages, (message) => {
         const label = new St.Label({

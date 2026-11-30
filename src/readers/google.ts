@@ -6,7 +6,6 @@ import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
 import { monitorSource } from "../helpers/monitors.js";
 import {
-  expandHomePath,
   resolveGoogleAdcAuthPaths,
   resolveGooglePrimaryAuthPaths,
   type Env,
@@ -533,7 +532,7 @@ export class GoogleReader extends BaseReader<"google"> {
       };
 
       if (customPath) {
-        await tryCandidatePaths([expandHomePath(customPath, home)], true);
+        await tryCandidatePaths([customPath], true);
       } else {
         let done = await tryCandidatePaths(resolveGooglePrimaryAuthPaths(env, home), false);
         if (!done && !cancellable.is_cancelled()) {

@@ -16,7 +16,7 @@ import {
 export type ViewPhase = "empty" | "loading" | "ready";
 
 /** The one immutable snapshot passed to every plan builder and renderer. */
-export interface ProviderViewContext {
+export interface MonitorViewContext {
   readonly phase: ViewPhase;
   readonly activeMonitors: readonly MonitorId[];
   readonly results: ReadonlyMap<MonitorId, ReaderResult>;
@@ -53,7 +53,7 @@ export function resolveActiveMonitors(
 }
 
 /** A genuine empty-phase snapshot for renderers before their first real render. */
-export function emptyViewContext(locale: string, t: (text: string) => string): ProviderViewContext {
+export function emptyViewContext(locale: string, t: (text: string) => string): MonitorViewContext {
   return {
     phase: "empty",
     activeMonitors: [],
@@ -67,7 +67,7 @@ export function emptyViewContext(locale: string, t: (text: string) => string): P
 }
 
 /** Project the canonical view onto the status-bar zone only. */
-export function statusBarView(view: ProviderViewContext): ProviderViewContext {
+export function statusBarView(view: MonitorViewContext): MonitorViewContext {
   const activeMonitors = view.activeMonitors.filter((id) => {
     const visibility = view.visibility.get(id);
     return visibility !== undefined && appearsInStatusBar(visibility);
@@ -92,7 +92,7 @@ export function viewContextFor(
   fieldDefs: Readonly<Record<ProviderName, readonly FieldDef[]>>,
   locale: string,
   t: (text: string) => string,
-): ProviderViewContext {
+): MonitorViewContext {
   const activeMonitors = resolveActiveMonitors(monitors, readers, results);
   const activeIds = new Set(activeMonitors);
   const displayNames = new Map<MonitorId, string>();

@@ -525,6 +525,7 @@ export const MonitorsPage = GObject.registerClass(
     cleanup(): void {
       for (const destroy of this._destroyCallbacks) destroy();
       this._destroyCallbacks = [];
+      this._store.destroy();
     }
   },
 );

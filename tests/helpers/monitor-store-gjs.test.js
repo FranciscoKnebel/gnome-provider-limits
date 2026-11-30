@@ -117,6 +117,25 @@ export async function run() {
     store.destroy();
   });
 
+  await test("schema rejects invalid provider and visibility values", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings);
+    const id = store.add("google");
+    const monitor = store.settingsFor(id);
+
+    monitor.set_string("provider", "unknown-provider");
+    assertEqual(monitor.get_string("provider"), "google", "invalid provider is ignored");
+    monitor.set_string("visibility", "hidden");
+    assertEqual(
+      monitor.get_string("visibility"),
+      "both",
+      "invalid visibility falls back to default",
+    );
+    store.destroy();
+  });
+
   await test("visibility persists on a monitor instance", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);

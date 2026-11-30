@@ -15,7 +15,7 @@ import {
   type PanelRenderContext,
   type PanelShell,
 } from "./panelShell.js";
-import { emptyViewContext, type ProviderViewContext, type ViewPhase } from "./viewContext.js";
+import { emptyViewContext, type MonitorViewContext, type ViewPhase } from "./viewContext.js";
 import { cockpitMessages } from "./viewMessages.js";
 
 type BodyState =
@@ -75,7 +75,7 @@ export class GaugesPanelSection extends PanelStyleSection {
     this._overview.syncTabHeader(enabledMonitors, context.view.models, context.view.displayNames);
 
     const nextState = this._resolveBodyState(context.view.phase, results);
-    const view: ProviderViewContext =
+    const view: MonitorViewContext =
       nextState.kind === "empty" ? { ...context.view, phase: nextState.phase } : context.view;
     if (addPlaceholderIfNeeded(this.shell, view, cockpitMessages)) return;
 

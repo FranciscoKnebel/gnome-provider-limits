@@ -22,7 +22,7 @@ import {
 import { applyHealthToneClass, applyToneClass, type HealthTone } from "../../src/ui/tone.js";
 import {
   resolveViewPhase,
-  type ProviderViewContext,
+  type MonitorViewContext,
   type ViewPhase,
 } from "../../src/ui/viewContext.js";
 import { cardsMessages, cardsRunningMessages, phaseResult } from "../../src/ui/viewMessages.js";
@@ -82,7 +82,7 @@ function statusFieldsFor(provider: ProviderName): readonly string[] {
       : [];
 }
 
-function modelIdentity(models: ProviderViewContext["models"]): string[] {
+function modelIdentity(models: MonitorViewContext["models"]): string[] {
   return models.map((model) =>
     JSON.stringify([
       model.provider,
@@ -111,7 +111,7 @@ function statusResults(value: number): Map<ProviderName, ReaderResult> {
 function segmentsContext(
   results: ReadonlyMap<ProviderName, ReaderResult>,
   statusFields: (provider: ProviderName) => readonly string[],
-): ProviderViewContext {
+): MonitorViewContext {
   const order: readonly ProviderName[] = ["codex", "claude", "opencode", "grok"];
   const input: ViewFixtureInput = {
     results,
@@ -135,7 +135,7 @@ function panelContext(options: {
   displayName?: (provider: ProviderName) => string;
   fieldDefs?: Readonly<Record<ProviderName, readonly FieldDef[]>>;
   phase?: ViewPhase;
-}): ProviderViewContext {
+}): MonitorViewContext {
   const name = (provider: ProviderName) => options.displayName?.(provider) ?? provider;
   const input: ViewFixtureInput = {
     results: options.results,

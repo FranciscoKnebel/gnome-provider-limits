@@ -5,7 +5,7 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { PanelShell, type PanelStyleSection } from "./panelShell.js";
 import { resolvePanelStyle, type PanelStyle } from "./styleCatalog.js";
 import { STYLE_REGISTRY, type PanelStyleSpec } from "./styles.js";
-import type { ProviderViewContext } from "./viewContext.js";
+import type { MonitorViewContext } from "./viewContext.js";
 
 export type { PanelStyle } from "./styleCatalog.js";
 export type { PanelStyleSection } from "./panelShell.js";
@@ -71,7 +71,7 @@ export class PanelWidget extends PopupMenu.PopupMenuSection {
     return section;
   }
 
-  render(view: ProviderViewContext, lastRefreshAt: number | null): void {
+  render(view: MonitorViewContext, lastRefreshAt: number | null): void {
     const section = this._ensureSection();
     section.render({ lastRefreshAt, view });
     section.shell.setLastRefreshAt(lastRefreshAt, view.locale);

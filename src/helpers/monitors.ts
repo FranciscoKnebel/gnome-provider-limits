@@ -260,7 +260,13 @@ export function uniqueValidMonitorIds(values: readonly string[]): MonitorId[] {
 }
 
 /** Config keys that define a reader's source and therefore require a rebuild. */
-export const READER_SOURCE_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir"]);
+export const READER_REBUILD_KEYS = new Set([
+  "provider",
+  "auth-path",
+  "cli-path",
+  "state-dir",
+  "enabled",
+]);
 
 /** Expanded, decoded source paths. Empty values mean "use the provider default". */
 export interface MonitorSource {
@@ -285,6 +291,19 @@ export function monitorEnv(monitor: MonitorConfig, base: Env, home: string): Env
 /** Exact state directory for OpenCode, overriding XDG_DATA_HOME resolution. */
 export function monitorDataDir(monitor: MonitorConfig, base: Env, home: string): string {
   return monitorSource(monitor, home).stateDir ?? resolveOpenCodeDataDir(base, home);
+}
+
+/** Final auth-file path: explicit monitor source, then env override, then default. */
+export function resolveAuthFilePath(
+  monitor: MonitorConfig,
+  home: string,
+  envPath: string | null,
+  fallback: string,
+): string {
+  const explicit = monitorSource(monitor, home).authPath;
+  if (explicit) return explicit;
+  const fromEnv = envPath?.trim() ? expandHomePath(envPath.trim(), home) : "";
+  return fromEnv || fallback;
 }
 
 export function appearsInStatusBar(visibility: MonitorVisibility): boolean {

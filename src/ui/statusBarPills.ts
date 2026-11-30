@@ -5,12 +5,12 @@ import { ReaderStatus } from "../readers/base.js";
 import { StatusBarRenderer } from "./statusBarRenderer.js";
 import { buildStatusSegment, statusValueLabels } from "./statusBarSegments.js";
 import { applyHealthToneClass } from "./tone.js";
-import type { ProviderViewContext } from "./viewContext.js";
+import type { MonitorViewContext } from "./viewContext.js";
 import { pillsMessages } from "./viewMessages.js";
 
 /** Rebuilds the status bar pills from one freshly derived view. */
 export class PillsStatusBarRenderer extends StatusBarRenderer {
-  protected override renderView(context: ProviderViewContext): void {
+  protected override renderView(context: MonitorViewContext): void {
     if (
       this.renderPlaceholderFor(context, pillsMessages, (message) => {
         const loadingPill = new St.BoxLayout({

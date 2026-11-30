@@ -1,4 +1,4 @@
-import type { ProviderViewContext, ViewPhase } from "../../src/ui/viewContext.js";
+import type { MonitorViewContext, ViewPhase } from "../../src/ui/viewContext.js";
 import {
   cardsMessages,
   cardsRunningMessages,
@@ -41,7 +41,7 @@ function message(phase: ViewPhase, surface: Surface) {
   return messagesFor(surface)(phase, (text) => text);
 }
 
-function view(phase: ViewPhase): ProviderViewContext {
+function view(phase: ViewPhase): MonitorViewContext {
   return {
     phase,
     activeMonitors: [],

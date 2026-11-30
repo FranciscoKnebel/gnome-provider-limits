@@ -27,7 +27,7 @@ function indicator(onChangeCapture) {
     },
     Extension: StubExtension,
     GLib: glib,
-    READER_SOURCE_KEYS: new Set(["provider", "auth-path", "cli-path", "state-dir"]),
+    READER_REBUILD_KEYS: new Set(["provider", "auth-path", "cli-path", "state-dir", "enabled"]),
     MonitorStore: class {
       migrate() {}
       normalizeOrder() {}

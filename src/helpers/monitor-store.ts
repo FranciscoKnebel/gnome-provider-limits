@@ -19,12 +19,15 @@ import { isProviderName } from "./provider-settings.js";
 
 export type MonitorChangeHandler = (id: MonitorId, key: string) => void;
 
-function readValues(settings: Gio.Settings): MonitorValues {
+function readValues(settings: Gio.Settings): MonitorValues | null {
   const provider = settings.get_string("provider");
+  if (!isProviderName(provider)) return null;
+  const visibility = settings.get_string("visibility");
+  if (visibility !== "both" && visibility !== "panel-only") return null;
   return {
-    provider: isProviderName(provider) ? provider : "codex",
+    provider,
     enabled: settings.get_boolean("enabled"),
-    visibility: settings.get_string("visibility") === "panel-only" ? "panel-only" : "both",
+    visibility,
     displayName: settings.get_string("display-name"),
     shortDisplayName: settings.get_string("display-name-short"),
     authPath: settings.get_string("auth-path"),
@@ -90,7 +93,8 @@ export class MonitorStore {
   list(): MonitorConfig[] {
     const configs: MonitorConfig[] = [];
     for (const id of uniqueValidMonitorIds(this._settings.get_strv("monitor-order"))) {
-      configs.push(this._read(id));
+      const config = this._read(id);
+      if (config) configs.push(config);
     }
     return configs;
   }
@@ -100,8 +104,9 @@ export class MonitorStore {
     return ids.includes(id) ? this._read(id) : null;
   }
 
-  private _read(id: MonitorId): MonitorConfig {
-    return { id, ...readValues(this._open(id)) };
+  private _read(id: MonitorId): MonitorConfig | null {
+    const values = readValues(this._open(id));
+    return values ? { id, ...values } : null;
   }
 
   settingsFor(id: MonitorId): Gio.Settings {

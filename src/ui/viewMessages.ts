@@ -1,4 +1,4 @@
-import type { ProviderViewContext, ViewPhase } from "./viewContext.js";
+import type { MonitorViewContext, ViewPhase } from "./viewContext.js";
 
 export type Translate = (text: string) => string;
 
@@ -92,7 +92,7 @@ function hasNothingToShow(message: EmptyPresentation): boolean {
 }
 
 /** The one phase-to-placeholder decision shared by every surface. */
-export function phaseResult(view: ProviderViewContext, messages: PhaseMessages): PhaseResult {
+export function phaseResult(view: MonitorViewContext, messages: PhaseMessages): PhaseResult {
   const message = messages(view.phase, view.t);
   if (view.phase === "ready" || hasNothingToShow(message)) return { kind: "ready" };
   return { kind: "placeholder", phase: view.phase, message };

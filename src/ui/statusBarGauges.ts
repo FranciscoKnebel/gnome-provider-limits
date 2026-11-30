@@ -4,14 +4,14 @@ import St from "gi://St";
 import { connectRepaint, drawMicroRing } from "./cairoDrawing.js";
 import { StatusBarRenderer } from "./statusBarRenderer.js";
 import { buildStatusSegment, statusValueLabels } from "./statusBarSegments.js";
-import type { ProviderViewContext } from "./viewContext.js";
+import type { MonitorViewContext } from "./viewContext.js";
 import { statusGaugesMessages } from "./viewMessages.js";
 
 const MICRO_GAUGE_SIZE = 14;
 
 /** Rebuilds the micro-gauge status bar from one freshly derived view. */
 export class GaugesStatusBarRenderer extends StatusBarRenderer {
-  protected override renderView(context: ProviderViewContext): void {
+  protected override renderView(context: MonitorViewContext): void {
     if (
       this.renderPlaceholderFor(context, statusGaugesMessages, (message) => {
         const label = new St.Label({

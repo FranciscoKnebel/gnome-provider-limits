@@ -14,7 +14,7 @@ import { deriveSeverity, HEALTH_BY_SEVERITY, worstFieldTone } from "../../src/ui
 import { applyStatusAttentionClass, applyToneClass } from "../../src/ui/tone.js";
 import {
   resolveViewPhase,
-  type ProviderViewContext,
+  type MonitorViewContext,
   type ViewPhase,
 } from "../../src/ui/viewContext.js";
 import { matrixMessages, phaseResult } from "../../src/ui/viewMessages.js";
@@ -59,7 +59,7 @@ const PANEL_FIELDS: Record<ProviderName, readonly string[]> = {
 function segmentsContext(
   results: ReadonlyMap<ProviderName, ReaderResult>,
   statusFields: Readonly<Record<ProviderName, readonly string[]>>,
-): ProviderViewContext {
+): MonitorViewContext {
   const input: ViewFixtureInput = {
     results,
     locale: "en",
@@ -82,7 +82,7 @@ function matrixContext(options: {
   panelFields?: Readonly<Record<ProviderName, readonly string[]>>;
   fieldDefs?: Readonly<Record<ProviderName, readonly FieldDef[]>>;
   phase?: ViewPhase;
-}): ProviderViewContext {
+}): MonitorViewContext {
   const input: ViewFixtureInput = {
     results: options.results,
     fieldDefs: options.fieldDefs ?? PROVIDER_FIELDS,
@@ -106,7 +106,7 @@ function attentionForTones(
   return HEALTH_BY_SEVERITY[deriveSeverity(status, worst, false, false)].attention;
 }
 
-function modelIdentity(models: ProviderViewContext["models"]): string[] {
+function modelIdentity(models: MonitorViewContext["models"]): string[] {
   return models.map((model) =>
     JSON.stringify([
       model.provider,

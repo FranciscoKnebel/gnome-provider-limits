@@ -7,7 +7,7 @@ import { gettext as _ } from "../helpers/gettext.js";
 import type { StatusBarSectionRenderer } from "./statusBarRenderer.js";
 import { resolveStatusBarStyle, type StatusBarStyle } from "./styleCatalog.js";
 import { STYLE_REGISTRY } from "./styles.js";
-import { statusBarView, type ProviderViewContext } from "./viewContext.js";
+import { statusBarView, type MonitorViewContext } from "./viewContext.js";
 
 export const StatusBarWidget = GObject.registerClass(
   class StatusBarWidget extends St.BoxLayout {
@@ -26,7 +26,7 @@ export const StatusBarWidget = GObject.registerClass(
       this.accessible_name = _("Provider Limits");
     }
 
-    render(view: ProviderViewContext): void {
+    render(view: MonitorViewContext): void {
       const style = resolveStatusBarStyle(this._settings.get_string("status-bar-style"));
       if (this._style !== style) {
         this._renderer?.dispose();
