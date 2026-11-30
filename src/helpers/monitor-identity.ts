@@ -1,8 +1,15 @@
 import { SCHEMA_ID, type ProviderName } from "../constants.js";
-import { PROVIDER_DEFAULTS } from "../readers/fields.js";
 
-/** Stable identity of one configured monitor. Never the provider type. */
-export type MonitorId = string;
+declare const monitorIdBrand: unique symbol;
+
+/** Branded identity of one configured monitor. Never a provider or tab id. */
+export type MonitorId = string & { readonly [monitorIdBrand]: true };
+
+export function asMonitorId(value: string): MonitorId {
+  // The brand is applied exactly once at the persistence boundary.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return value as MonitorId;
+}
 
 export const MONITOR_SCHEMA_ID = `${SCHEMA_ID}.monitor`;
 export const MONITOR_BASE_PATH = "/org/gnome/shell/extensions/gnome-provider-limits/monitors/";
@@ -67,31 +74,6 @@ export type LegacyProviderValues = Pick<
   "enabled" | "displayName" | "shortDisplayName" | "cliPath" | "statusFields" | "panelFields"
 >;
 
-export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorValues<P> {
-  const defaults = PROVIDER_DEFAULTS[provider];
-  return {
-    provider,
-    enabled: true,
-    visibility: "both",
-    displayName: defaults.displayName,
-    shortDisplayName: defaults.shortDisplayName,
-    authPath: "",
-    cliPath: "",
-    stateDir: "",
-    statusFields: [...defaults.statusFields],
-    panelFields: [...defaults.panelFields],
-  };
-}
-
-/** Config keys that define a reader's source and therefore require a rebuild. */
-export const READER_REBUILD_KEYS = new Set([
-  "provider",
-  "auth-path",
-  "cli-path",
-  "state-dir",
-  "enabled",
-]);
-
 export function appearsInStatusBar(visibility: MonitorVisibility): boolean {
   return visibility === "both";
 }
@@ -101,9 +83,10 @@ export function uniqueValidMonitorIds(values: readonly string[]): MonitorId[] {
   const ids: MonitorId[] = [];
 
   for (const value of values) {
-    if (!isValidMonitorId(value) || seen.has(value)) continue;
-    seen.add(value);
-    ids.push(value);
+    if (!isValidMonitorId(value) || seen.has(asMonitorId(value))) continue;
+    const id = asMonitorId(value);
+    seen.add(id);
+    ids.push(id);
   }
 
   return ids;

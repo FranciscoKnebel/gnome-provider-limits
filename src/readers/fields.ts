@@ -1,4 +1,5 @@
 import type { ProviderName } from "../constants.js";
+import type { MonitorValues } from "../helpers/monitor-identity.js";
 import type { FieldDef } from "./base.js";
 
 export type { FieldCategory } from "./base.js";
@@ -622,3 +623,19 @@ export const PROVIDER_FIELDS = {
 /** Field names are a type-level union sourced from the declarations above. */
 export type FieldName<P extends ProviderName = ProviderName> =
   (typeof PROVIDER_FIELDS)[P][number]["name"];
+
+export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorValues<P> {
+  const defaults = PROVIDER_DEFAULTS[provider];
+  return {
+    provider,
+    enabled: true,
+    visibility: "both",
+    displayName: defaults.displayName,
+    shortDisplayName: defaults.shortDisplayName,
+    authPath: "",
+    cliPath: "",
+    stateDir: "",
+    statusFields: [...defaults.statusFields],
+    panelFields: [...defaults.panelFields],
+  };
+}

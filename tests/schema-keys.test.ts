@@ -3,7 +3,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROVIDER_NAMES, SCHEMA_ID } from "../src/constants.js";
-import { defaultValuesFor, MONITOR_KEYS } from "../src/helpers/monitor-identity.js";
+import { MONITOR_KEYS } from "../src/helpers/monitor-identity.js";
+import { defaultValuesFor } from "../src/readers/fields.js";
 
 const SRC_DIR = fileURLToPath(new URL("../../src", import.meta.url));
 const SCHEMA_PATH = fileURLToPath(

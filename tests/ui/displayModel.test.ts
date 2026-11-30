@@ -1,4 +1,5 @@
 import { providerRecord } from "../../src/constants.js";
+import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import { CODEX_FIELDS, GOOGLE_FIELDS, PROVIDER_FIELDS } from "../../src/readers/fields.js";
@@ -24,7 +25,7 @@ function configuredModelFor(
   statusFields: readonly string[],
   panelFields: readonly string[],
 ) {
-  const model = deriveDisplayModel("codex", "codex", readerResult, {
+  const model = deriveDisplayModel(mid("codex"), "codex", readerResult, {
     fieldDefs: CODEX_FIELDS,
     statusFields,
     panelFields,
@@ -42,22 +43,27 @@ function diagnosticModelFor(
   panelFields: readonly string[],
   fieldDefs: readonly FieldDef[] = CODEX_FIELDS,
 ) {
-  const model = deriveDisplayModel(readerResult.provider, readerResult.provider, readerResult, {
-    fieldDefs,
-    statusFields: [],
-    panelFields,
-    displayName: readerResult.provider,
-    shortDisplayName: readerResult.provider,
-    locale: "en",
-    t: (text) => text,
-  });
+  const model = deriveDisplayModel(
+    mid(readerResult.provider),
+    readerResult.provider,
+    readerResult,
+    {
+      fieldDefs,
+      statusFields: [],
+      panelFields,
+      displayName: readerResult.provider,
+      shortDisplayName: readerResult.provider,
+      locale: "en",
+      t: (text) => text,
+    },
+  );
   if (!model) throw new Error(`Provider ${readerResult.provider} is disabled`);
   return model;
 }
 
 describe("deriveDisplayModel", () => {
   it("assembles one provider from explicit options with no surrounding context", () => {
-    const model = deriveDisplayModel("codex", "codex", result, {
+    const model = deriveDisplayModel(mid("codex"), "codex", result, {
       fieldDefs: CODEX_FIELDS,
       statusFields: ["used_percent_primary", "reset_at_primary"],
       panelFields: ["plan_type"],
@@ -86,7 +92,7 @@ describe("deriveDisplayModel", () => {
   it("returns nothing for a disabled result, matching the context loop", () => {
     const disabled: ReaderResult = { ...result, status: ReaderStatus.DISABLED };
     expect(
-      deriveDisplayModel("codex", "codex", disabled, {
+      deriveDisplayModel(mid("codex"), "codex", disabled, {
         fieldDefs: CODEX_FIELDS,
         statusFields: [],
         panelFields: [],
@@ -117,7 +123,7 @@ describe("deriveDisplayModel", () => {
 
     const models = viewContextFromFixture(input).models;
     expect(models.map((model) => model.provider)).toEqual(["codex"]);
-    const direct = deriveDisplayModel("codex", "codex", result, {
+    const direct = deriveDisplayModel(mid("codex"), "codex", result, {
       fieldDefs: CODEX_FIELDS,
       statusFields: [],
       panelFields: [],
@@ -240,7 +246,7 @@ describe("deriveDisplayModel applies configured-zone health", () => {
         },
       ],
     };
-    const model = deriveDisplayModel("google", "google", googleResult, {
+    const model = deriveDisplayModel(mid("google"), "google", googleResult, {
       fieldDefs: GOOGLE_FIELDS,
       statusFields: ["used_percent_session", "reset_at_session"],
       panelFields: [
@@ -281,7 +287,7 @@ describe("deriveDisplayModel owns diagnostics and reset pairing", () => {
   });
 
   it("lets a panel percent field claim a reset also used by a status-only field", () => {
-    const model = deriveDisplayModel("codex", "codex", result, {
+    const model = deriveDisplayModel(mid("codex"), "codex", result, {
       fieldDefs: CODEX_FIELDS,
       statusFields: ["used_percent_primary"],
       panelFields: ["reset_at_primary", "remaining_percent_primary"],

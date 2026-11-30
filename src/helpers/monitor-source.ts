@@ -1,6 +1,7 @@
 import type { ProviderName } from "../constants.js";
+import { defaultValuesFor } from "../readers/fields.js";
 import {
-  defaultValuesFor,
+  asMonitorId,
   type LegacyProviderValues,
   type MonitorConfig,
   type MonitorId,
@@ -9,22 +10,25 @@ import {
 import { expandHomePath, resolveOpenCodeDataDir, type Env } from "./paths.js";
 import { normalizeProvidersOrder } from "./provider-settings.js";
 
-export type ProviderSourceMeta =
-  | { readonly kind: "auth-file" }
-  | { readonly kind: "state-dir"; readonly envKey: string | null };
+export interface ProviderSourceMeta {
+  readonly authPath: boolean;
+  readonly stateDir: boolean;
+  readonly cliPath: boolean;
+  readonly envKey: string | null;
+}
 
-/** Single typed owner of how each provider locates a local account. */
+/** Single typed owner of which source paths each provider edits and reads. */
 export const PROVIDER_META: Record<ProviderName, ProviderSourceMeta> = {
-  codex: { kind: "state-dir", envKey: "CODEX_HOME" },
-  claude: { kind: "state-dir", envKey: "CLAUDE_CONFIG_DIR" },
-  opencode: { kind: "state-dir", envKey: null },
-  grok: { kind: "auth-file" },
-  cursor: { kind: "auth-file" },
-  google: { kind: "auth-file" },
+  codex: { authPath: false, stateDir: true, cliPath: false, envKey: "CODEX_HOME" },
+  claude: { authPath: false, stateDir: true, cliPath: true, envKey: "CLAUDE_CONFIG_DIR" },
+  opencode: { authPath: false, stateDir: true, cliPath: false, envKey: null },
+  grok: { authPath: true, stateDir: false, cliPath: false, envKey: null },
+  cursor: { authPath: true, stateDir: false, cliPath: false, envKey: null },
+  google: { authPath: true, stateDir: false, cliPath: false, envKey: null },
 };
 
 export function usesAuthPath(provider: ProviderName): boolean {
-  return PROVIDER_META[provider].kind === "auth-file";
+  return PROVIDER_META[provider].authPath;
 }
 
 /** Legacy key meaning depends on the provider: auth file for three, CLI binary otherwise. */
@@ -52,7 +56,10 @@ export function migrationSeeds(
 ): ReadonlyArray<readonly [MonitorId, MonitorValues]> {
   return normalizeProvidersOrder(order)
     .filter((provider) => legacy[provider].enabled)
-    .map((provider) => [`legacy-${provider}`, legacyToMonitorValues(provider, legacy[provider])]);
+    .map((provider) => [
+      asMonitorId(`legacy-${provider}`),
+      legacyToMonitorValues(provider, legacy[provider]),
+    ]);
 }
 
 /** Expanded, decoded source paths. Empty values mean "use the provider default". */
@@ -71,7 +78,7 @@ export function monitorSource(monitor: MonitorConfig, home: string): MonitorSour
 export function monitorEnv(monitor: MonitorConfig, base: Env, home: string): Env {
   const meta = PROVIDER_META[monitor.provider];
   const stateDir = monitorSource(monitor, home).stateDir;
-  if (meta.kind !== "state-dir" || !meta.envKey || !stateDir) return { ...base };
+  if (!meta.stateDir || !meta.envKey || !stateDir) return { ...base };
   return { ...base, [meta.envKey]: stateDir };
 }
 

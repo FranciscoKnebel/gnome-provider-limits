@@ -1,8 +1,8 @@
 import {
   MONITOR_BASE_PATH,
+  asMonitorId,
   MONITOR_SCHEMA_ID,
   appearsInStatusBar,
-  defaultValuesFor,
   isValidMonitorId,
   type LegacyProviderValues,
   type MonitorConfig,
@@ -10,6 +10,7 @@ import {
   uniqueValidMonitorIds,
 } from "../../src/helpers/monitor-identity.js";
 import { legacyToMonitorValues, migrationSeeds } from "../../src/helpers/monitor-source.js";
+import { defaultValuesFor } from "../../src/readers/fields.js";
 
 const legacy = (overrides: Partial<LegacyProviderValues> = {}): LegacyProviderValues => ({
   enabled: true,
@@ -22,7 +23,7 @@ const legacy = (overrides: Partial<LegacyProviderValues> = {}): LegacyProviderVa
 });
 
 const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
-  id: "monitor-1",
+  id: asMonitorId("monitor-1"),
   ...defaultValuesFor("codex"),
   ...overrides,
 });
@@ -49,8 +50,8 @@ describe("monitor identity", () => {
   });
 
   it("builds the relocatable schema path", () => {
-    expect(monitorPath("m1")).toBe(`${MONITOR_BASE_PATH}m1/`);
-    expect(() => monitorPath("../m1")).toThrowError(/Invalid monitor id/);
+    expect(monitorPath(asMonitorId("m1"))).toBe(`${MONITOR_BASE_PATH}m1/`);
+    expect(() => monitorPath(asMonitorId("../m1"))).toThrowError(/Invalid monitor id/);
     expect(MONITOR_SCHEMA_ID).toBe("org.gnome.shell.extensions.gnome-provider-limits.monitor");
   });
 });
@@ -96,7 +97,11 @@ describe("legacy migration planning", () => {
       ["google", "codex", "claude"],
     );
 
-    expect(seeds.map(([id]) => id)).toEqual(["legacy-google", "legacy-codex", "legacy-opencode"]);
+    expect(seeds.map(([id]) => id)).toEqual([
+      asMonitorId("legacy-google"),
+      asMonitorId("legacy-codex"),
+      asMonitorId("legacy-opencode"),
+    ]);
   });
 
   it("falls back to the provider name for empty display names", () => {
@@ -111,6 +116,9 @@ describe("legacy migration planning", () => {
 
 describe("monitor order", () => {
   it("drops unknown ids and duplicates", () => {
-    expect(uniqueValidMonitorIds(["b", "b", "../gone", "a"])).toEqual(["b", "a"]);
+    expect(uniqueValidMonitorIds(["b", "b", "../gone", "a"])).toEqual([
+      asMonitorId("b"),
+      asMonitorId("a"),
+    ]);
   });
 });

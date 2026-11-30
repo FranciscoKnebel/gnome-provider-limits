@@ -1,4 +1,4 @@
-import { defaultValuesFor, type MonitorConfig } from "../../src/helpers/monitor-identity.js";
+import { asMonitorId, type MonitorConfig } from "../../src/helpers/monitor-identity.js";
 import {
   monitorDataDir,
   monitorEnv,
@@ -6,9 +6,10 @@ import {
   resolveAuthFilePath,
   usesAuthPath,
 } from "../../src/helpers/monitor-source.js";
+import { defaultValuesFor } from "../../src/readers/fields.js";
 
 const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
-  id: "monitor-1",
+  id: asMonitorId("monitor-1"),
   ...defaultValuesFor("codex"),
   ...overrides,
 });

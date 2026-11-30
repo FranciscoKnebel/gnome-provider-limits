@@ -4,6 +4,7 @@ import GLib from "gi://GLib";
 import { providerRecord, type ProviderName } from "../constants.js";
 import {
   MONITOR_KEYS,
+  asMonitorId,
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
   type LegacyProviderValues,
@@ -80,7 +81,7 @@ export class MonitorStore {
   }
 
   /** Every write of monitor-order goes through here, so reads never need repair. */
-  private _setOrder(values: readonly MonitorId[]): void {
+  private _setOrder(values: readonly string[]): void {
     const ids = uniqueValidMonitorIds(values);
     const current = this._settings.get_strv("monitor-order");
     if (ids.length !== current.length || ids.some((id, index) => id !== current[index])) {
@@ -113,7 +114,7 @@ export class MonitorStore {
   }
 
   add(provider: ProviderName): MonitorId {
-    const id = GLib.uuid_string_random();
+    const id = asMonitorId(GLib.uuid_string_random());
     const values = legacyToMonitorValues(provider, this._readLegacy(provider));
     writeValues(this._open(id), { ...values, enabled: true, visibility: "both" });
     this._setOrder([...this._settings.get_strv("monitor-order"), id]);

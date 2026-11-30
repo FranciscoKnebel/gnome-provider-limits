@@ -6,8 +6,7 @@ import type { FieldView } from "./fieldViews.js";
 import type { GaugeSpec, GaugeTone, RadialGaugeGeometry } from "./gaugeTypes.js";
 import type { Presentation } from "./providerHealth.js";
 
-/** Tab identity is a MonitorId; "overview" is the reserved synthetic id. */
-export type CockpitTab = MonitorId;
+export type CockpitTab = "overview" | MonitorId;
 
 export type OverviewBadgeKind = Presentation["overviewBadge"];
 

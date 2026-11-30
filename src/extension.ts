@@ -12,11 +12,7 @@ import { DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS, GETTEXT_DOMAIN } from "./consta
 import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
-import {
-  READER_REBUILD_KEYS,
-  type AnyMonitorConfig,
-  type MonitorId,
-} from "./helpers/monitor-identity.js";
+import { type AnyMonitorConfig, type MonitorId } from "./helpers/monitor-identity.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
@@ -35,6 +31,7 @@ import { viewContextFor } from "./ui/viewContext.js";
 const PROVIDER_LIMITS_UUID = "gnome-provider-limits@franciscoknebel.com";
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
+const READER_REBUILD_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir", "enabled"]);
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected provider: ${String(value)}`);

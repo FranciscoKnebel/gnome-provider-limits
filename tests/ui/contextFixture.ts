@@ -1,4 +1,5 @@
 import type { ProviderName } from "../../src/constants.js";
+import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import {
   deriveDisplayModel,
@@ -37,17 +38,19 @@ export function viewContextFromFixture(input: ViewFixtureInput): MonitorViewCont
   for (const provider of input.activeProviders) {
     const result = input.results.get(provider);
     if (!result) continue;
-    const model = deriveDisplayModel(provider, provider, result, optionsFor(provider));
+    const model = deriveDisplayModel(mid(provider), provider, result, optionsFor(provider));
     if (model) models.push(model);
   }
 
   return {
     phase: input.phase,
-    activeMonitors: input.activeProviders,
-    results: input.results,
-    displayNames: new Map(Object.entries(input.displayNames)),
+    activeMonitors: input.activeProviders.map(mid),
+    results: new Map([...input.results].map(([id, value]) => [mid(id), value])),
+    displayNames: new Map(
+      Object.entries(input.displayNames).map(([id, value]) => [mid(id), value]),
+    ),
     models,
-    visibility: new Map(input.activeProviders.map((provider) => [provider, "both"])),
+    visibility: new Map(input.activeProviders.map((provider) => [mid(provider), "both"])),
     locale: input.locale,
     t: input.t,
   };

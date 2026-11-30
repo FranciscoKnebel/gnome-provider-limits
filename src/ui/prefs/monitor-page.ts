@@ -8,17 +8,17 @@ import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
 import {
-  defaultValuesFor,
+  asMonitorId,
   isValidMonitorId,
   type MonitorId,
   uniqueValidMonitorIds,
   type MonitorConfig,
 } from "../../helpers/monitor-identity.js";
-import { usesAuthPath } from "../../helpers/monitor-source.js";
+import { PROVIDER_META } from "../../helpers/monitor-source.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
 import type { FieldDef, FieldType } from "../../readers/base.js";
-import { PROVIDER_FIELDS } from "../../readers/fields.js";
+import { defaultValuesFor, PROVIDER_FIELDS } from "../../readers/fields.js";
 import { gettext as _ } from "./gettext.js";
 import {
   bindSetting,
@@ -355,7 +355,8 @@ export const MonitorExpanderRow = GObject.registerClass(
       bindSetting(this._settings, "display-name-short", shortNameRow, "text", this._bindings);
       this.add_row(shortNameRow);
 
-      if (usesAuthPath(this._provider)) {
+      const meta = PROVIDER_META[this._provider];
+      if (meta.authPath) {
         const authRow = new Adw.EntryRow({
           title: _("Authentication file"),
           text: this._settings.get_string("auth-path") ?? "",
@@ -368,7 +369,8 @@ export const MonitorExpanderRow = GObject.registerClass(
         );
         bindSetting(this._settings, "auth-path", authRow, "text", this._bindings);
         this.add_row(authRow);
-      } else {
+      }
+      if (meta.stateDir) {
         const stateRow = new Adw.EntryRow({
           title: _("State directory"),
           text: this._settings.get_string("state-dir") ?? "",
@@ -380,7 +382,7 @@ export const MonitorExpanderRow = GObject.registerClass(
         this.add_row(stateRow);
       }
 
-      if (this._provider === "claude") {
+      if (meta.cliPath) {
         const cliRow = new Adw.EntryRow({
           title: _("CLI path"),
           text: this._settings.get_string("cli-path") ?? "",
@@ -499,7 +501,7 @@ export const MonitorsPage = GObject.registerClass(
         this._settings,
         "monitor-order",
         (id, context) => {
-          const monitor = monitors.get(id);
+          const monitor = monitors.get(asMonitorId(id));
           if (!monitor) return null;
           return new MonitorExpanderRow(this._store.settingsFor(monitor.id), {
             monitor,

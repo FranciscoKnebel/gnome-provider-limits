@@ -29,6 +29,7 @@ for (const phase of ["auth", "billing", "settings"])
       },
       GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
       resolveAuthFilePath: (monitor, _home, _envPath, fallback) => monitor.authPath || fallback,
+      resolveGrokAuthPath: (_env, home) => `${home}/.grok/auth.json`,
       monitorSource: (monitor) => ({
         stateDir: monitor.stateDir ?? null,
         authPath: monitor.authPath ?? null,

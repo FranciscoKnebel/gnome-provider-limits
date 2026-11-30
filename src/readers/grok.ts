@@ -5,6 +5,7 @@ import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
 import { resolveAuthFilePath } from "../helpers/monitor-source.js";
+import { resolveGrokAuthPath } from "../helpers/paths.js";
 import { BaseReader, FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
 import { type GrokUsage, normalizeGrokUsagePayload, parseGrokAuth } from "./grokParser.js";
 
@@ -38,8 +39,8 @@ export class GrokReader extends BaseReader<"grok"> {
       const path = resolveAuthFilePath(
         this.monitor,
         homeDir,
-        GLib.getenv("GROK_HOME"),
-        `${homeDir}/.grok/auth.json`,
+        null,
+        resolveGrokAuthPath({ GROK_HOME: GLib.getenv("GROK_HOME") }, homeDir),
       );
       const [contents] = await Gio.File.new_for_path(path).load_contents_async(this._cancellable);
       auth = parseGrokAuth(new TextDecoder().decode(contents));

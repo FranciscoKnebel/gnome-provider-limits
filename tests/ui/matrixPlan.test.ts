@@ -1,4 +1,5 @@
 import { PROVIDER_NAMES, type ProviderName } from "../../src/constants.js";
+import { asMonitorId as mid, type MonitorId } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
@@ -70,7 +71,10 @@ function segmentsContext(
     fieldDefs: PROVIDER_FIELDS,
     activeProviders: PROVIDER_NAMES,
     t: (text) => text,
-    phase: resolveViewPhase(PROVIDER_NAMES, results),
+    phase: resolveViewPhase(
+      PROVIDER_NAMES.map(mid),
+      new Map([...results].map(([id, value]) => [mid(id), value])),
+    ),
   };
   return viewContextFromFixture(input);
 }
@@ -93,7 +97,12 @@ function matrixContext(options: {
     panelFields: options.panelFields ?? PANEL_FIELDS,
     locale: "en",
     t: (text) => text,
-    phase: options.phase ?? resolveViewPhase(options.activeProviders, options.results),
+    phase:
+      options.phase ??
+      resolveViewPhase(
+        options.activeProviders.map(mid),
+        new Map([...options.results].map(([id, value]) => [mid(id), value])),
+      ),
   };
   return viewContextFromFixture(input);
 }
@@ -267,18 +276,18 @@ describe("matrixPlan", () => {
 
   describe("collapsible session helpers", () => {
     it("uses one defaultExpanded value from the canonical active provider count", () => {
-      const emptyOverrides = new Map<string, boolean>();
-      expect(resolveMonitorExpanded("codex", true, emptyOverrides)).toBeTrue();
-      expect(resolveMonitorExpanded("codex", false, emptyOverrides)).toBeFalse();
+      const emptyOverrides = new Map<MonitorId, boolean>();
+      expect(resolveMonitorExpanded(mid("codex"), true, emptyOverrides)).toBeTrue();
+      expect(resolveMonitorExpanded(mid("codex"), false, emptyOverrides)).toBeFalse();
     });
 
     it("respects explicit per-provider overrides and toggles all cleanly", () => {
-      const providers: string[] = ["codex", "claude", "opencode"];
+      const providers: MonitorId[] = ["codex", "claude", "opencode"].map(mid);
       const defaultExpanded = providers.length <= 2;
-      let overrides = new Map<string, boolean>([["codex", true]]);
+      let overrides = new Map<MonitorId, boolean>([[mid("codex"), true]]);
 
-      expect(resolveMonitorExpanded("codex", defaultExpanded, overrides)).toBeTrue();
-      expect(resolveMonitorExpanded("claude", defaultExpanded, overrides)).toBeFalse();
+      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeTrue();
+      expect(resolveMonitorExpanded(mid("claude"), defaultExpanded, overrides)).toBeFalse();
       expect(areAllMonitorsExpanded(providers, defaultExpanded, overrides)).toBeFalse();
       expect(areAllMonitorsExpanded([], defaultExpanded, overrides)).toBeFalse();
 
@@ -290,20 +299,20 @@ describe("matrixPlan", () => {
     });
 
     it("keeps the default stable when results contain fewer models than active providers", () => {
-      const activeProviders: string[] = ["codex", "claude", "opencode"];
-      const resultProviders: string[] = ["codex", "claude"];
+      const activeProviders: MonitorId[] = ["codex", "claude", "opencode"].map(mid);
+      const resultProviders: MonitorId[] = ["codex", "claude"].map(mid);
       const defaultExpanded = activeProviders.length <= 2;
-      let overrides = new Map<string, boolean>();
+      let overrides = new Map<MonitorId, boolean>();
 
       expect(defaultExpanded).toBeFalse();
       expect(resultProviders.length <= 2).toBeTrue();
-      expect(resolveMonitorExpanded("codex", defaultExpanded, overrides)).toBeFalse();
+      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeFalse();
 
       overrides = toggleAllMonitorsExpanded(resultProviders, defaultExpanded, overrides);
-      expect(resolveMonitorExpanded("codex", defaultExpanded, overrides)).toBeTrue();
+      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeTrue();
 
       overrides = toggleAllMonitorsExpanded(resultProviders, defaultExpanded, overrides);
-      expect(resolveMonitorExpanded("codex", defaultExpanded, overrides)).toBeFalse();
+      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeFalse();
     });
   });
 
@@ -376,7 +385,7 @@ describe("matrixPlan", () => {
       const model = context.models[0];
       const facts = model.facts;
       expect(
-        resolveMonitorExpanded(model.provider, context.activeMonitors.length <= 2, new Map()),
+        resolveMonitorExpanded(model.monitorId, context.activeMonitors.length <= 2, new Map()),
       ).toBeTrue();
       expect(facts.badges.status).toBe("(partial)");
       expect(facts.usage.header.fillRatio).toBe(0.75);
@@ -475,21 +484,21 @@ describe("matrixPlan", () => {
         panelFields: { ...PANEL_FIELDS, grok: ["remaining_percent_credits", "limit_reached"] },
         fieldDefs: { ...PROVIDER_FIELDS, grok: customDefs },
       });
-      const noOverrides = new Map<string, boolean>();
+      const noOverrides = new Map<MonitorId, boolean>();
       const defaultExpanded = collapsedContext.activeMonitors.length <= 2;
       expect(
         areAllMonitorsExpanded(collapsedContext.activeMonitors, defaultExpanded, noOverrides),
       ).toBeFalse();
       const grokCollapsed = collapsedContext.models.find((model) => model.provider === "grok");
-      expect(resolveMonitorExpanded("grok", defaultExpanded, noOverrides)).toBeFalse();
+      expect(resolveMonitorExpanded(mid("grok"), defaultExpanded, noOverrides)).toBeFalse();
       expect(grokCollapsed?.facts.usage.header.fillRatio).toBe(1);
       expect(grokCollapsed?.facts.usage.header.tone).toBe("critical");
       expect(grokCollapsed?.facts.usage.header.summaryText).toContain("30%");
 
-      const overrides = new Map<ProviderName, boolean>([
-        ["grok", true],
-        ["codex", true],
-        ["claude", true],
+      const overrides = new Map<MonitorId, boolean>([
+        [mid("grok"), true],
+        [mid("codex"), true],
+        [mid("claude"), true],
       ]);
       const expandedContext = matrixContext({
         activeProviders: ["codex", "claude", "grok"],
@@ -499,7 +508,7 @@ describe("matrixPlan", () => {
         fieldDefs: { ...PROVIDER_FIELDS, grok: customDefs },
       });
       const grokExpanded = expandedContext.models.find((model) => model.provider === "grok");
-      expect(resolveMonitorExpanded("grok", defaultExpanded, overrides)).toBeTrue();
+      expect(resolveMonitorExpanded(mid("grok"), defaultExpanded, overrides)).toBeTrue();
       expect(grokExpanded?.panelViews.filter((view) => view.category !== "telemetry")[1].tone).toBe(
         "critical",
       );

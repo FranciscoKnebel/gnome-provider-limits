@@ -1,4 +1,5 @@
 import { providerRecord, type ProviderName } from "../../src/constants.js";
+import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import {
@@ -36,7 +37,7 @@ function cardFor(options: {
   panelFields: readonly string[];
   locale: string;
 }): MonitorDisplayModel {
-  const model = deriveDisplayModel(options.provider, options.provider, options.result, {
+  const model = deriveDisplayModel(mid(options.provider), options.provider, options.result, {
     fieldDefs: options.fieldDefs,
     statusFields: [],
     panelFields: options.panelFields,
@@ -123,7 +124,10 @@ function segmentsContext(
     fieldDefs: PROVIDER_FIELDS,
     activeProviders: order,
     t: (text) => text,
-    phase: resolveViewPhase(order, results),
+    phase: resolveViewPhase(
+      order.map(mid),
+      new Map([...results].map(([id, value]) => [mid(id), value])),
+    ),
   };
   return viewContextFromFixture(input);
 }
@@ -147,7 +151,12 @@ function panelContext(options: {
     panelFields: providerRecord(options.panelFields),
     locale: "en",
     t: (text) => text,
-    phase: options.phase ?? resolveViewPhase(options.providers, options.results),
+    phase:
+      options.phase ??
+      resolveViewPhase(
+        options.providers.map(mid),
+        new Map([...options.results].map(([id, value]) => [mid(id), value])),
+      ),
   };
   return viewContextFromFixture(input);
 }

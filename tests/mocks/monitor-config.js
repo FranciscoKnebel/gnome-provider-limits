@@ -1,4 +1,4 @@
-import { defaultValuesFor } from "../../dist/helpers/monitor-identity.js";
+import { defaultValuesFor } from "../../dist/readers/fields.js";
 
 /** A plain monitor config for reader tests, with provider-specific overrides. */
 export function monitorFor(provider, overrides = {}) {
