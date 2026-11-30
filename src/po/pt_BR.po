@@ -523,11 +523,11 @@ msgstr "Ao vivo"
 msgid "Unavailable"
 msgstr "Indisponível"
 
-msgid "No providers enabled"
-msgstr "Nenhum provedor habilitado"
+msgid "No monitors configured"
+msgstr "Nenhum monitor configurado"
 
-msgid "Enable a provider in Settings to monitor usage limits."
-msgstr "Habilite um provedor nas configurações para monitorar os limites de uso."
+msgid "Add a monitor in Settings to track usage limits."
+msgstr "Adicione um monitor nas configurações para acompanhar os limites de uso."
 
 msgid "Waiting for provider data…"
 msgstr "Aguardando dados dos provedores…"
@@ -544,8 +544,8 @@ msgstr "Limites"
 msgid "Telemetry"
 msgstr "Telemetria"
 
-msgid "No providers enabled. Open Settings to enable a provider."
-msgstr "Nenhum provedor habilitado. Abra as configurações para habilitar um provedor."
+msgid "No monitors configured. Open Settings to add one."
+msgstr "Nenhum monitor configurado. Abra as configurações para adicionar um."
 
 msgid "Reading provider limits…"
 msgstr "Lendo limites dos provedores…"

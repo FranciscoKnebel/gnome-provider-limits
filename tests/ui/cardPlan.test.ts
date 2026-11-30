@@ -607,7 +607,7 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
         expect(disabled.phase).toBe("empty");
         expect(disabled.message.kind).toBe("title");
         if (disabled.message.kind === "title") {
-          expect(disabled.message.title).toBe("No providers enabled");
+          expect(disabled.message.title).toBe("No monitors configured");
           expect(disabled.message.subtitle).toContain("Settings");
         }
       }

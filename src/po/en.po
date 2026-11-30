@@ -523,11 +523,11 @@ msgstr "Live"
 msgid "Unavailable"
 msgstr "Unavailable"
 
-msgid "No providers enabled"
-msgstr "No providers enabled"
+msgid "No monitors configured"
+msgstr "No monitors configured"
 
-msgid "Enable a provider in Settings to monitor usage limits."
-msgstr "Enable a provider in Settings to monitor usage limits."
+msgid "Add a monitor in Settings to track usage limits."
+msgstr "Add a monitor in Settings to track usage limits."
 
 msgid "Waiting for provider data…"
 msgstr "Waiting for provider data…"
@@ -544,8 +544,8 @@ msgstr "Limits"
 msgid "Telemetry"
 msgstr "Telemetry"
 
-msgid "No providers enabled. Open Settings to enable a provider."
-msgstr "No providers enabled. Open Settings to enable a provider."
+msgid "No monitors configured. Open Settings to add one."
+msgstr "No monitors configured. Open Settings to add one."
 
 msgid "Reading provider limits…"
 msgstr "Reading provider limits…"

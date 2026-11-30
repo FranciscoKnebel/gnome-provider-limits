@@ -32,6 +32,10 @@ const PROVIDER_LIMITS_UUID = "gnome-provider-limits@franciscoknebel.com";
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
 
+function assertNever(value: never): never {
+  throw new Error(`Unexpected provider: ${String(value)}`);
+}
+
 function isRealMenu(menu: PanelMenu.Button["menu"]): menu is PopupMenu.PopupMenu {
   return "addMenuItem" in menu;
 }
@@ -126,7 +130,6 @@ const ProviderLimitsIndicator = GObject.registerClass(
       this._readers.get(id)?.destroy();
       this._readers.delete(id);
       this._results.delete(id);
-      this._store.unwatch(id);
     }
 
     private _reconcileMonitors(): void {
@@ -147,7 +150,9 @@ const ProviderLimitsIndicator = GObject.registerClass(
       }
 
       for (const id of this._readers.keys()) {
-        if (!next.has(id)) this._dropMonitor(id);
+        if (next.has(id)) continue;
+        this._dropMonitor(id);
+        this._store.unwatch(id);
       }
 
       this._monitors = next;
@@ -204,8 +209,9 @@ const ProviderLimitsIndicator = GObject.registerClass(
           return new CursorReader(monitor);
         case "google":
           return new GoogleReader(monitor);
+        default:
+          return assertNever(monitor);
       }
-      throw new Error("Unexpected monitor provider");
     }
 
     async refresh(options?: { force?: boolean }): Promise<void> {

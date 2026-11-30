@@ -32,8 +32,8 @@ function withPlaceholder(accessibleText: string, placeholder = "…"): SpinnerPr
 /** Canonical no-providers copy, shared by every surface that shows an empty state. */
 export function noProvidersPresentation(t: Translate): TitlePresentation {
   return withTitle(
-    t("No providers enabled"),
-    t("Enable a provider in Settings to monitor usage limits."),
+    t("No monitors configured"),
+    t("Add a monitor in Settings to track usage limits."),
   );
 }
 
@@ -57,7 +57,7 @@ export const matrixMessages: PhaseMessages = (phase, t) => {
   if (phase === "ready") return NO_PRESENTATION;
   return withTitle(
     phase === "empty"
-      ? t("No providers enabled. Open Settings to enable a provider.")
+      ? t("No monitors configured. Open Settings to add one.")
       : t("Reading provider limits…"),
   );
 };

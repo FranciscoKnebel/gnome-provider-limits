@@ -318,7 +318,7 @@ describe("matrixPlan", () => {
         expect(empty.phase).toBe("empty");
         expect(empty.message.kind).toBe("title");
         if (empty.message.kind === "title") {
-          expect(empty.message.title).toContain("No providers enabled");
+          expect(empty.message.title).toContain("No monitors configured");
         }
       }
 
