@@ -13,7 +13,12 @@ import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
-import { READER_SOURCE_KEYS, type MonitorConfig, type MonitorId } from "./helpers/monitors.js";
+import {
+  monitorForProvider,
+  READER_SOURCE_KEYS,
+  type MonitorConfig,
+  type MonitorId,
+} from "./helpers/monitors.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
 import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";
@@ -167,7 +172,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
           void this.refresh();
           return;
         }
-        const config = this._store.list().find((candidate) => candidate.id === id);
+        const config = this._store.get(id);
         if (config) this._monitors.set(id, config);
         onRender();
       });
@@ -197,17 +202,17 @@ const ProviderLimitsIndicator = GObject.registerClass(
     private _createReader(monitor: MonitorConfig): BaseReader {
       switch (monitor.provider) {
         case "codex":
-          return new CodexReader(monitor);
+          return new CodexReader(monitorForProvider(monitor, "codex"));
         case "claude":
-          return new ClaudeReader(monitor);
+          return new ClaudeReader(monitorForProvider(monitor, "claude"));
         case "opencode":
-          return new OpenCodeReader(monitor);
+          return new OpenCodeReader(monitorForProvider(monitor, "opencode"));
         case "grok":
-          return new GrokReader(monitor);
+          return new GrokReader(monitorForProvider(monitor, "grok"));
         case "cursor":
-          return new CursorReader(monitor);
+          return new CursorReader(monitorForProvider(monitor, "cursor"));
         case "google":
-          return new GoogleReader(monitor);
+          return new GoogleReader(monitorForProvider(monitor, "google"));
         default:
           return assertNever(monitor.provider);
       }

@@ -7,7 +7,6 @@ import {
   legacyToMonitorValues,
   migrationSeeds,
   monitorSource,
-  monitorCliEnv,
   monitorDataDir,
   monitorEnv,
   monitorPath,
@@ -45,17 +44,32 @@ describe("monitor visibility", () => {
 });
 
 describe("monitor identity", () => {
-  it("accepts safe ids and rejects path separators", () => {
+  it("accepts safe ids and rejects path separators and the overview tab", () => {
     expect(isValidMonitorId("abc-123_XYZ")).toBeTrue();
     expect(isValidMonitorId("../etc")).toBeFalse();
     expect(isValidMonitorId("a/b")).toBeFalse();
     expect(isValidMonitorId("")).toBeFalse();
+    expect(isValidMonitorId("overview")).toBeFalse();
   });
 
   it("builds the relocatable schema path", () => {
     expect(monitorPath("m1")).toBe(`${MONITOR_BASE_PATH}m1/`);
     expect(() => monitorPath("../m1")).toThrowError(/Invalid monitor id/);
     expect(MONITOR_SCHEMA_ID).toBe("org.gnome.shell.extensions.gnome-provider-limits.monitor");
+  });
+});
+
+describe("provider defaults", () => {
+  it("seeds the canonical field zones and names", () => {
+    const defaults = defaultValuesFor("codex");
+    expect(defaults.statusFields).toEqual(["used_percent_primary", "reset_at_primary"]);
+    expect(defaults.panelFields).toContain("plan_type");
+    expect(defaults.displayName).toBe("Codex");
+  });
+
+  it("seeds new monitors without a credential path", () => {
+    expect(legacyToMonitorValues("google", legacy()).authPath).toBe("");
+    expect(defaultValuesFor("google").authPath).toBe("");
   });
 });
 
@@ -156,13 +170,5 @@ describe("per-monitor environment", () => {
 
   it("reports no explicit source when both paths are empty", () => {
     expect(monitorSource(config(), "/home/user")).toEqual({ stateDir: null, authPath: null });
-  });
-
-  it("builds CLI env with the monitor state directory", () => {
-    expect(monitorCliEnv(config(), "/home/user")).toEqual({ LC_ALL: "C" });
-    expect(monitorCliEnv(config({ stateDir: "~/claude-two" }), "/home/user")).toEqual({
-      LC_ALL: "C",
-      CLAUDE_CONFIG_DIR: "/home/user/claude-two",
-    });
   });
 });

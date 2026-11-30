@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorCliEnv, monitorEnv } from "../helpers/monitors.js";
+import { monitorEnv, monitorSource, type MonitorConfig } from "../helpers/monitors.js";
 import { resolveClaudeConfigDir } from "../helpers/paths.js";
 import { runSubprocess } from "../helpers/subprocess.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
@@ -24,6 +24,13 @@ import {
 const CLAUDE_ALL_PATHS_FAILED = "Claude: all paths failed. Run `claude` to refresh credentials.";
 const CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
 const CLI_PROBE_TIMEOUT_SECONDS = 15;
+
+function claudeCliEnv(monitor: MonitorConfig<"claude">, home: string): Record<string, string> {
+  const env: Record<string, string> = { LC_ALL: "C" };
+  const stateDir = monitorSource(monitor, home).stateDir;
+  if (stateDir) env.CLAUDE_CONFIG_DIR = stateDir;
+  return env;
+}
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
@@ -188,7 +195,7 @@ export class ClaudeReader extends BaseReader<"claude"> {
         input: inputLines,
         timeoutSeconds: CLI_PROBE_TIMEOUT_SECONDS,
         cwd: probeDir,
-        env: monitorCliEnv(this.monitor, GLib.get_home_dir()),
+        env: claudeCliEnv(this.monitor, GLib.get_home_dir()),
         cancellable: cancellable ?? undefined,
       });
       return parseClaudeCliOutput(result.stdout);

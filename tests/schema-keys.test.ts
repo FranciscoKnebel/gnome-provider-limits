@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROVIDER_NAMES, SCHEMA_ID } from "../src/constants.js";
+import { MONITOR_KEYS } from "../src/helpers/monitors.js";
 
 const SRC_DIR = fileURLToPath(new URL("../../src", import.meta.url));
 const SCHEMA_PATH = fileURLToPath(
@@ -17,19 +18,6 @@ const PROVIDER_KEY_SUFFIXES = [
   "display-name",
   "display-name-short",
   "cli-path",
-  "status-fields",
-  "panel-fields",
-] as const;
-
-const MONITOR_KEYS = [
-  "provider",
-  "enabled",
-  "visibility",
-  "display-name",
-  "display-name-short",
-  "auth-path",
-  "cli-path",
-  "state-dir",
   "status-fields",
   "panel-fields",
 ] as const;

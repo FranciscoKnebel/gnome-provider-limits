@@ -95,9 +95,9 @@ export function fieldStatusDegrades(status: FieldStatus): boolean {
 export abstract class BaseReader<P extends ProviderName = ProviderName> {
   protected _lastGood: ReaderResult | null = null;
 
-  constructor(protected readonly monitor: MonitorConfig) {}
+  constructor(protected readonly monitor: MonitorConfig<P>) {}
 
-  protected get providerName(): ProviderName {
+  protected get providerName(): P {
     return this.monitor.provider;
   }
 

@@ -55,9 +55,10 @@ Provider, assembled into `PROVIDER_FIELDS` and distilled at the type level into
 `FieldName`. Each entry carries name, label, type, category (limit or
 telemetry), an optional `valueKind` (`used` or `remaining`, for percent fields)
 and an optional `resetField` pairing. The default zone is not part
-of it: the GSettings schema `<default>` arrays (`<provider>-status-fields` and
-`<provider>-panel-fields`) remain the single source of truth for where a Field
-appears by default, and are copied into a Monitor when it is created.
+of it: `PROVIDER_DEFAULTS` in `src/helpers/monitors.ts` is the single source of
+truth for default display names and default field zones. It seeds new Monitors
+and backs the "Reset defaults" action in preferences. The legacy GSettings
+arrays mirror it for downgrade compatibility.
 _Avoid_: Field registry, default zone metadata, duplicate field list.
 
 **Field Status**:
