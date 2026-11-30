@@ -8,7 +8,12 @@ import {
 } from "../../src/helpers/monitors.js";
 import { FieldStatus, ReaderStatus, type ReaderResult } from "../../src/readers/base.js";
 import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
-import { emptyViewContext, resolveViewPhase, viewContextFor } from "../../src/ui/viewContext.js";
+import {
+  emptyViewContext,
+  resolveViewPhase,
+  statusBarView,
+  viewContextFor,
+} from "../../src/ui/viewContext.js";
 
 function settingsWithOrder(order: readonly string[]): Gio.Settings {
   // Minimal test double: viewContextFor only reads monitor-order from settings.
@@ -35,9 +40,8 @@ function monitor(
   };
 }
 
-function result(id: string, provider: "google" | "codex" = "google"): ReaderResult {
+function result(_id: string, provider: "google" | "codex" = "google"): ReaderResult {
   return {
-    monitorId: asMonitorId(id),
     provider,
     status: ReaderStatus.OK,
     fields: [
@@ -110,10 +114,13 @@ describe("view context", () => {
 
     expect(view.activeMonitors).toEqual(["m1", "m2"]);
     expect(view.models.map((model) => model.monitorId)).toEqual(["m1", "m2"]);
-    expect(view.statusBarMonitors).toEqual(["m1"]);
-    expect(view.statusBarModels.map((model) => model.monitorId)).toEqual(["m1"]);
-    expect(view.statusBarResults.has("m2")).toBeFalse();
-    expect(view.statusBarPhase).toBe("ready");
+    expect(view.visibility.get("m2")).toBe("panel-only");
+
+    const bar = statusBarView(view);
+    expect(bar.activeMonitors).toEqual(["m1"]);
+    expect(bar.models.map((model) => model.monitorId)).toEqual(["m1"]);
+    expect(bar.results.has("m2")).toBeFalse();
+    expect(bar.phase).toBe("ready");
   });
 
   it("reports an empty status bar when every monitor is panel-only", () => {
@@ -128,8 +135,10 @@ describe("view context", () => {
     );
 
     expect(view.phase).toBe("ready");
-    expect(view.statusBarMonitors).toEqual([]);
-    expect(view.statusBarPhase).toBe("empty");
+    const bar = statusBarView(view);
+    expect(bar.activeMonitors).toEqual([]);
+    expect(bar.models).toEqual([]);
+    expect(bar.phase).toBe("empty");
   });
 
   it("excludes disabled results and fills names for active monitors without a model", () => {

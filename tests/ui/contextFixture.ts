@@ -47,10 +47,7 @@ export function viewContextFromFixture(input: ViewFixtureInput): ProviderViewCon
     results: input.results,
     displayNames: new Map(Object.entries(input.displayNames)),
     models,
-    statusBarMonitors: input.activeProviders,
-    statusBarResults: input.results,
-    statusBarModels: models,
-    statusBarPhase: input.phase,
+    visibility: new Map(input.activeProviders.map((provider) => [provider, "both"])),
     locale: input.locale,
     t: input.t,
   };

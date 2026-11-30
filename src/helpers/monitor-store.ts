@@ -6,8 +6,8 @@ import {
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
   asMonitorId,
-  defaultValuesFor,
   isValidMonitorId,
+  legacyToMonitorValues,
   migrationSeeds,
   monitorPath,
   type LegacyProviderValues,
@@ -108,14 +108,8 @@ export class MonitorStore {
 
   add(provider: ProviderName): MonitorId {
     const id = asMonitorId(GLib.uuid_string_random());
-    const template = this._readLegacy(provider);
-    writeValues(this._open(id), {
-      ...defaultValuesFor(provider),
-      displayName: template.displayName || provider,
-      shortDisplayName: template.shortDisplayName || provider,
-      statusFields: template.statusFields,
-      panelFields: template.panelFields,
-    });
+    const values = legacyToMonitorValues(provider, this._readLegacy(provider));
+    writeValues(this._open(id), { ...values, enabled: true, visibility: "both" });
     this._settings.set_strv("monitor-order", [...this._settings.get_strv("monitor-order"), id]);
     return id;
   }

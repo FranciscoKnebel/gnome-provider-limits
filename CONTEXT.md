@@ -120,8 +120,9 @@ _Avoid_: Style switch, theme manager, catalog (when referring to the registry).
 Per-monitor configuration that defines which fields to display, in which zone
 (status bar or panel) and in which order, plus which local account is read.
 The legacy `<provider>-*` GSettings keys remain as per-provider templates used
-to seed new Monitors and to support downgrade; runtime code reads the
-relocatable monitor schema instead.
+to seed new Monitors and as the migration source; runtime code reads the
+relocatable monitor schema instead. They are not kept in sync after migration,
+so a downgrade restores only the pre-migration configuration.
 _Avoid_: Profile, preset, provider configuration.
 
 **Limit Field**:

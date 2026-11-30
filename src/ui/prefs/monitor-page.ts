@@ -8,7 +8,7 @@ import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
-import { asMonitorId, isValidMonitorId } from "../../helpers/monitors.js";
+import { asMonitorId, isValidMonitorId, usesAuthPath } from "../../helpers/monitors.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
 import type { FieldDef, FieldType } from "../../readers/base.js";
 import { PROVIDER_FIELDS } from "../../readers/fields.js";
@@ -48,22 +48,13 @@ function formatPreview(def: FieldDef, zone: "status" | "panel", locale: string):
 }
 
 function stateDirectoryHint(provider: ProviderName): string {
-  switch (provider) {
-    case "codex":
-      return _(
-        "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login.",
-      );
-    case "claude":
-      return _("Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login.");
-    case "opencode":
-      return _("Directory with opencode.db and auth.json for this account.");
-    case "grok":
-    case "cursor":
-    case "google":
-      return "";
-    default:
-      return "";
+  if (provider === "codex") {
+    return _("Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login.");
   }
+  if (provider === "claude") {
+    return _("Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login.");
+  }
+  return _("Directory with opencode.db and auth.json for this account.");
 }
 
 function buildFieldMatrixGroup(
@@ -250,6 +241,7 @@ export const MonitorExpanderRow = GObject.registerClass(
       onMove?: (offset: -1 | 1) => void,
       onRemove?: () => void,
       language = "",
+      orderSettings?: Gio.Settings,
     ) {
       super._init({
         title: displayName || provider,
@@ -280,6 +272,7 @@ export const MonitorExpanderRow = GObject.registerClass(
       const dragHandle = new Gtk.Image({ icon_name: "list-drag-handle-symbolic" });
       this.add_prefix(dragHandle);
       setupDragSource(this, monitorId);
+      setupDropTarget(this, orderSettings ?? settings, "monitor-order", monitorId);
 
       if (onMove && index !== undefined && totalCount !== undefined) {
         const upButton = new Gtk.Button({
@@ -344,7 +337,7 @@ export const MonitorExpanderRow = GObject.registerClass(
       bindSetting(this._settings, "display-name-short", shortNameRow, "text", this._bindings);
       this.add_row(shortNameRow);
 
-      if (this._provider === "google" || this._provider === "grok" || this._provider === "cursor") {
+      if (usesAuthPath(this._provider)) {
         const authRow = new Adw.EntryRow({
           title: _("Authentication file"),
           text: this._settings.get_string("auth-path") ?? "",
@@ -500,6 +493,7 @@ export const MonitorsPage = GObject.registerClass(
             },
             () => this._store.remove(monitorId),
             this._language,
+            this._settings,
           );
         },
         {

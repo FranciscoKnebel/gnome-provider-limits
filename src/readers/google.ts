@@ -140,7 +140,7 @@ const ABSENT_WINDOW_STATUS: Record<Exclude<GoogleWindow["state"], "present">, Ab
   malformed: FieldStatus.UNAVAILABLE,
 };
 
-export class GoogleReader extends BaseReader {
+export class GoogleReader extends BaseReader<"google"> {
   private _http: HttpClient | null = null;
   private _destroyed = false;
   private _cancellable: Gio.Cancellable | null = null;

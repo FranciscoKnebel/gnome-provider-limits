@@ -52,7 +52,7 @@ function asDbRow(row: Record<string, unknown> | null): OpenCodeDbRow | null {
   };
 }
 
-export class OpenCodeReader extends BaseReader {
+export class OpenCodeReader extends BaseReader<"opencode"> {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;

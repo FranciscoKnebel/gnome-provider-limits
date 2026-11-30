@@ -29,8 +29,8 @@ export function monitorPath(id: MonitorId): string {
 export type MonitorVisibility = "both" | "panel-only";
 
 /** All values of one monitor instance, as plain data with no GSettings object. */
-export interface MonitorValues {
-  readonly provider: ProviderName;
+export interface MonitorValues<P extends ProviderName = ProviderName> {
+  readonly provider: P;
   readonly enabled: boolean;
   readonly visibility: MonitorVisibility;
   readonly displayName: string;
@@ -42,7 +42,7 @@ export interface MonitorValues {
   readonly panelFields: readonly string[];
 }
 
-export interface MonitorConfig extends MonitorValues {
+export interface MonitorConfig<P extends ProviderName = ProviderName> extends MonitorValues<P> {
   readonly id: MonitorId;
 }
 
@@ -60,12 +60,16 @@ export interface MonitorSeed {
   readonly values: MonitorValues;
 }
 
+export function usesAuthPath(provider: ProviderName): boolean {
+  return AUTH_FILE_PROVIDERS.has(provider);
+}
+
 /** Legacy key meaning depends on the provider: auth file for three, CLI binary otherwise. */
-export function legacyToMonitorValues(
-  provider: ProviderName,
+export function legacyToMonitorValues<P extends ProviderName>(
+  provider: P,
   legacy: LegacyProviderValues,
-): MonitorValues {
-  const authPath = AUTH_FILE_PROVIDERS.has(provider) ? legacy.cliPath : "";
+): MonitorValues<P> {
+  const authPath = usesAuthPath(provider) ? legacy.cliPath : "";
   return {
     provider,
     enabled: legacy.enabled,
@@ -73,7 +77,7 @@ export function legacyToMonitorValues(
     displayName: legacy.displayName || provider,
     shortDisplayName: legacy.shortDisplayName || provider,
     authPath,
-    cliPath: AUTH_FILE_PROVIDERS.has(provider) ? "" : legacy.cliPath,
+    cliPath: usesAuthPath(provider) ? "" : legacy.cliPath,
     stateDir: "",
     statusFields: [...legacy.statusFields],
     panelFields: [...legacy.panelFields],
@@ -148,8 +152,8 @@ export function monitorAuthPath(monitor: MonitorConfig, home: string): string | 
   return authPath.trim() ? authPath : null;
 }
 
-export function appearsInStatusBar(monitor: MonitorConfig): boolean {
-  return monitor.visibility === "both";
+export function appearsInStatusBar(visibility: MonitorVisibility): boolean {
+  return visibility === "both";
 }
 
 /** Monitors without an explicit source mirror the provider's default account. */
@@ -169,7 +173,7 @@ export function monitorCliEnv(monitor: MonitorConfig, home: string): Record<stri
   return env;
 }
 
-export function defaultValuesFor(provider: ProviderName): MonitorValues {
+export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorValues<P> {
   return {
     provider,
     enabled: true,

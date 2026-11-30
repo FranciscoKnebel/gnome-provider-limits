@@ -76,10 +76,11 @@
     </key>
 
     <!--
-      Legacy per-provider keys. Kept so an older extension can still read the
-      configuration after a downgrade, and used as the per-provider template
-      when a new monitor is created. Runtime code must read monitor instances
-      from the relocatable schema below instead of these keys.
+      Legacy per-provider keys, used as the migration source and as the
+      per-provider template when a new monitor is created. They are not kept in
+      sync after migration, so an older extension sees only the pre-migration
+      configuration. Runtime code must read monitor instances from the
+      relocatable schema below instead of these keys.
     -->
 
     <!-- Per-provider: Codex -->

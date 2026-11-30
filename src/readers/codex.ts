@@ -30,7 +30,7 @@ function isCodexLogRow(value: unknown): value is CodexLogRow {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export class CodexReader extends BaseReader {
+export class CodexReader extends BaseReader<"codex"> {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;

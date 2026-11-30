@@ -24,7 +24,7 @@ const SECONDARY_NAMES = {
   reset: "reset_at_secondary",
 } as const;
 
-class TestReader extends BaseReader {
+class TestReader extends BaseReader<"codex"> {
   async read(): Promise<ReaderResult> {
     return this._okResult([], []);
   }
@@ -445,7 +445,7 @@ describe("BaseReader", () => {
   });
 
   describe("type-level field contract", () => {
-    class CodexContractReader extends BaseReader {
+    class CodexContractReader extends BaseReader<"codex"> {
       async read(): Promise<ReaderResult> {
         return this._okResult([], []);
       }

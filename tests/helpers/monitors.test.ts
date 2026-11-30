@@ -42,8 +42,8 @@ describe("monitor visibility", () => {
   });
 
   it("only treats both-zone monitors as status-bar candidates", () => {
-    expect(appearsInStatusBar(config())).toBeTrue();
-    expect(appearsInStatusBar(config({ visibility: "panel-only" }))).toBeFalse();
+    expect(appearsInStatusBar(config().visibility)).toBeTrue();
+    expect(appearsInStatusBar(config({ visibility: "panel-only" }).visibility)).toBeFalse();
   });
 });
 

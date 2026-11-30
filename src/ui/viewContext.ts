@@ -1,7 +1,13 @@
 import type Gio from "gi://Gio";
 
 import type { ProviderName } from "../constants.js";
-import { normalizeMonitorOrder, type MonitorConfig, type MonitorId } from "../helpers/monitors.js";
+import {
+  appearsInStatusBar,
+  normalizeMonitorOrder,
+  type MonitorConfig,
+  type MonitorId,
+  type MonitorVisibility,
+} from "../helpers/monitors.js";
 import type { BaseReader, FieldDef, ReaderResult } from "../readers/base.js";
 import { ReaderStatus } from "../readers/base.js";
 import {
@@ -20,11 +26,8 @@ export interface ProviderViewContext {
   readonly displayNames: ReadonlyMap<MonitorId, string>;
   /** All monitors, including panel-only ones. Consumed by the expanded panel. */
   readonly models: readonly MonitorDisplayModel[];
-  /** Monitors eligible for the status bar, and their derived phase. */
-  readonly statusBarMonitors: readonly MonitorId[];
-  readonly statusBarResults: ReadonlyMap<MonitorId, ReaderResult>;
-  readonly statusBarModels: readonly MonitorDisplayModel[];
-  readonly statusBarPhase: ViewPhase;
+  /** Visibility is the only zone-specific input; the bar projection is derived from it. */
+  readonly visibility: ReadonlyMap<MonitorId, MonitorVisibility>;
   readonly locale: string;
   readonly t: (text: string) => string;
 }
@@ -62,10 +65,7 @@ export function emptyViewContext(locale: string, t: (text: string) => string): P
     results: new Map(),
     displayNames: new Map(),
     models: [],
-    statusBarMonitors: [],
-    statusBarResults: new Map(),
-    statusBarModels: [],
-    statusBarPhase: "empty",
+    visibility: new Map(),
     locale,
     t,
   };
@@ -73,13 +73,20 @@ export function emptyViewContext(locale: string, t: (text: string) => string): P
 
 /** Project the canonical view onto the status-bar zone only. */
 export function statusBarView(view: ProviderViewContext): ProviderViewContext {
-  return {
-    ...view,
-    phase: view.statusBarPhase,
-    activeMonitors: view.statusBarMonitors,
-    results: view.statusBarResults,
-    models: view.statusBarModels,
-  };
+  const activeMonitors = view.activeMonitors.filter((id) => {
+    const visibility = view.visibility.get(id);
+    return visibility !== undefined && appearsInStatusBar(visibility);
+  });
+  const eligible = new Set(activeMonitors);
+  const results = new Map<MonitorId, ReaderResult>();
+  for (const id of activeMonitors) {
+    const result = view.results.get(id);
+    if (result) results.set(id, result);
+  }
+  const models = view.models.filter((model) => eligible.has(model.monitorId));
+  const phase = resolveViewPhase(activeMonitors, results);
+
+  return { ...view, phase, activeMonitors, results, models };
 }
 
 /** Build the one canonical context from settings, monitors and fresh results. */
@@ -94,7 +101,13 @@ export function viewContextFor(
 ): ProviderViewContext {
   const activeMonitors = resolveActiveMonitors(settings, monitors, readers, results);
   const displayNames = new Map<MonitorId, string>();
+  const visibility = new Map<MonitorId, MonitorVisibility>();
   const phase = resolveViewPhase(activeMonitors, results);
+
+  for (const id of activeMonitors) {
+    const monitor = monitors.get(id);
+    if (monitor) visibility.set(id, monitor.visibility);
+  }
 
   const optionsFor = (id: MonitorId): DisplayModelOptions | null => {
     const monitor = monitors.get(id);
@@ -126,26 +139,13 @@ export function viewContextFor(
     displayNames.set(id, monitor?.displayName || monitor?.provider || id);
   }
 
-  const statusBarMonitors = activeMonitors.filter((id) => monitors.get(id)?.visibility === "both");
-  const statusBarResults = new Map<MonitorId, ReaderResult>();
-  for (const id of statusBarMonitors) {
-    const result = results.get(id);
-    if (result) statusBarResults.set(id, result);
-  }
-  const statusBarIds = new Set(statusBarMonitors);
-  const statusBarModels = models.filter((model) => statusBarIds.has(model.monitorId));
-  const statusBarPhase = resolveViewPhase(statusBarMonitors, statusBarResults);
-
   return {
     phase,
     activeMonitors,
     results,
     displayNames,
     models,
-    statusBarMonitors,
-    statusBarResults,
-    statusBarModels,
-    statusBarPhase,
+    visibility,
     locale,
     t,
   };

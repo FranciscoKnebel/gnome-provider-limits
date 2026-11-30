@@ -27,7 +27,7 @@ const CLI_PROBE_TIMEOUT_SECONDS = 15;
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
-export class ClaudeReader extends BaseReader {
+export class ClaudeReader extends BaseReader<"claude"> {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;

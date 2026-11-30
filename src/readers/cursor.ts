@@ -47,7 +47,7 @@ function hasErrorMatches(
   );
 }
 
-export class CursorReader extends BaseReader {
+export class CursorReader extends BaseReader<"cursor"> {
   private _http: HttpClient | null = null;
   private _destroyed = false;
   private _cancellable: Gio.Cancellable | null = null;

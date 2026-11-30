@@ -1,5 +1,5 @@
 import type { ProviderName } from "../constants.js";
-import type { MonitorConfig, MonitorId } from "../helpers/monitors.js";
+import type { MonitorConfig } from "../helpers/monitors.js";
 import type { FieldName } from "./fields.js";
 
 export const LAST_GOOD_MAX_AGE_MS = 30 * 60 * 1000;
@@ -46,7 +46,7 @@ export interface PercentFieldNames<P extends ProviderName> {
 }
 
 /** Full typed names for a percent pair plus its companion reset timestamp. */
-export interface WindowFieldNames<P extends ProviderName> extends PercentFieldNames<ProviderName> {
+export interface WindowFieldNames<P extends ProviderName> extends PercentFieldNames<P> {
   readonly reset: FieldName<P>;
 }
 
@@ -58,7 +58,6 @@ export interface FieldResult<T = unknown, TName extends string = string> {
 }
 
 export interface ReaderResult {
-  readonly monitorId?: MonitorId;
   readonly provider: ProviderName;
   readonly status: ReaderStatus;
   readonly fields: readonly FieldResult[];
@@ -93,7 +92,7 @@ export function fieldStatusDegrades(status: FieldStatus): boolean {
   return status === FieldStatus.UNAVAILABLE || status === FieldStatus.ERROR;
 }
 
-export abstract class BaseReader {
+export abstract class BaseReader<P extends ProviderName = ProviderName> {
   protected _lastGood: ReaderResult | null = null;
 
   constructor(protected readonly monitor: MonitorConfig) {}
@@ -107,7 +106,7 @@ export abstract class BaseReader {
   destroy(): void {}
 
   /** OK requires a renderable value; null, undefined and non-finite numbers become UNAVAILABLE. */
-  protected _makeField<T, Name extends FieldName>(
+  protected _makeField<T, Name extends FieldName<P>>(
     name: Name,
     value: T | null | undefined,
     status: FieldStatus,
@@ -123,7 +122,7 @@ export abstract class BaseReader {
   }
 
   protected _makePercentFieldPair(
-    names: PercentFieldNames<ProviderName>,
+    names: PercentFieldNames<P>,
     usedPct: number | null | undefined,
     status: FieldStatus,
   ): [FieldResult, FieldResult] {
@@ -136,7 +135,7 @@ export abstract class BaseReader {
   }
 
   protected _makeAbsentWindowFields(
-    names: WindowFieldNames<ProviderName>,
+    names: WindowFieldNames<P>,
     status: AbsentFieldStatus,
   ): FieldResult[] {
     return [
@@ -147,7 +146,7 @@ export abstract class BaseReader {
   }
 
   protected _makeWindowFields(
-    names: WindowFieldNames<ProviderName>,
+    names: WindowFieldNames<P>,
     data:
       | {
           used_percent?: number | null | undefined;
@@ -173,7 +172,6 @@ export abstract class BaseReader {
 
   protected _okResult(fields: readonly FieldResult[], pathsTried: readonly string[]): ReaderResult {
     return {
-      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.OK,
       fields,
@@ -189,7 +187,6 @@ export abstract class BaseReader {
     lastError?: string,
   ): ReaderResult {
     return {
-      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.PARTIAL,
       fields,
@@ -202,7 +199,6 @@ export abstract class BaseReader {
 
   protected _errorResult(message: string, pathsTried: readonly string[]): ReaderResult {
     return {
-      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.ERROR,
       fields: [],
@@ -238,7 +234,6 @@ export abstract class BaseReader {
     }
 
     return {
-      monitorId: this.monitor.id,
       provider: this.providerName,
       status: ReaderStatus.PARTIAL,
       fields: lastGood.fields,

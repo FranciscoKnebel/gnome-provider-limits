@@ -31,6 +31,7 @@ import { viewContextFor } from "./ui/viewContext.js";
 const PROVIDER_LIMITS_UUID = "gnome-provider-limits@franciscoknebel.com";
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
+const READER_SOURCE_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir"]);
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected provider: ${String(value)}`);
@@ -163,14 +164,19 @@ const ProviderLimitsIndicator = GObject.registerClass(
       const onRender = () => this._scheduleRender();
 
       this._store.onChange((id, key) => {
-        if (key === "enabled") {
+        if (key === "enabled" || READER_SOURCE_KEYS.has(key)) {
           this._refreshGeneration++;
+          const reader = this._readers.get(id);
+          if (reader) {
+            reader.destroy();
+            this._readers.delete(id);
+            this._results.delete(id);
+          }
           this._reconcileMonitors();
           void this.refresh();
           return;
         }
-        const config = this._store.list().find((candidate) => candidate.id === id);
-        if (config) this._monitors.set(id, config);
+        this._reconcileMonitors();
         onRender();
       });
 
@@ -255,7 +261,6 @@ const ProviderLimitsIndicator = GObject.registerClass(
           if (result.status === "rejected") {
             logError(`reader ${monitor.provider} failed`, result.reason);
             nextResults.set(id, {
-              monitorId: id,
               provider: monitor.provider,
               status: ReaderStatus.ERROR,
               fields: [],
