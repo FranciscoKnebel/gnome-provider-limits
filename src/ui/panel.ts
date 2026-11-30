@@ -62,7 +62,6 @@ export class PanelWidget extends PopupMenu.PopupMenuSection {
 
     this._currentStyle = spec.id;
     const section = spec.factory({
-      settings: this._settings,
       createShell: (extraControls) => this._createShell(spec, extraControls),
     });
     this._currentSection = section;

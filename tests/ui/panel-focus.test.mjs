@@ -183,7 +183,6 @@ function loadOverview() {
     PopupMenu: { PopupBaseMenuItem: StageActor },
     clearChildren,
     bindActivation,
-    providerDisplayName: (_settings, provider) => provider,
     getAvailableTabs: (enabledProviders) => ["overview", ...enabledProviders],
     buildOverviewRowModel: overviewModel,
     loadingOverviewRow: (monitorId, name) => ({ ...overviewModel(monitorId), displayName: name }),

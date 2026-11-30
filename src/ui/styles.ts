@@ -1,4 +1,3 @@
-import type Gio from "gi://Gio";
 import type St from "gi://St";
 
 import { CardsPanelSection } from "./panelCardsRenderer.js";
@@ -16,7 +15,6 @@ import { STYLE_CATALOG, type PanelStyle, type StatusBarStyle } from "./styleCata
 export type { PanelStyle, StatusBarStyle } from "./styleCatalog.js";
 
 export interface PanelSectionHost {
-  readonly settings: Gio.Settings;
   readonly createShell: (extraControls?: readonly St.Widget[]) => PanelShell;
 }
 
@@ -55,7 +53,7 @@ export const STYLE_REGISTRY: StyleRegistry = {
   panel: {
     gauges: {
       ...STYLE_CATALOG.panel.gauges,
-      factory: ({ settings, createShell }) => new GaugesPanelSection(settings, createShell()),
+      factory: ({ createShell }) => new GaugesPanelSection(createShell()),
       footerFactory: buildGaugesFooter,
       shellPlacement: {
         shellClass: "pl-cockpit-panel",

@@ -97,48 +97,47 @@ export function migrationSeeds(
     }));
 }
 
+/** The one validity and deduplication rule for persisted monitor id lists. */
+export function uniqueValidMonitorIds(values: readonly string[]): MonitorId[] {
+  const seen = new Set<MonitorId>();
+  const ids: MonitorId[] = [];
+
+  for (const value of values) {
+    if (!isValidMonitorId(value)) continue;
+    const id = asMonitorId(value);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+
+  return ids;
+}
+
 /** Keep only ids that still exist, then append any monitor missing from the order. */
 export function normalizeMonitorOrder(
   values: readonly string[],
   knownIds: readonly MonitorId[],
 ): MonitorId[] {
   const known = new Set<MonitorId>(knownIds);
-  const seen = new Set<MonitorId>();
-  const normalized: MonitorId[] = [];
-
-  for (const value of values) {
-    if (!isValidMonitorId(value)) continue;
-    const id = asMonitorId(value);
-    if (!known.has(id) || seen.has(id)) continue;
-    seen.add(id);
-    normalized.push(id);
-  }
-
-  for (const id of knownIds) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    normalized.push(id);
-  }
-
-  return normalized;
+  const ordered = uniqueValidMonitorIds(values).filter((id) => known.has(id));
+  const present = new Set(ordered);
+  return [...ordered, ...knownIds.filter((id) => !present.has(id))];
 }
+
+/** Config keys that define a reader's source and therefore require a rebuild. */
+export const READER_SOURCE_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir"]);
+
+const STATE_DIR_ENV_KEYS: Partial<Record<ProviderName, string>> = {
+  codex: "CODEX_HOME",
+  claude: "CLAUDE_CONFIG_DIR",
+};
 
 /** Environment overrides that make a monitor read a different local account. */
 export function monitorEnv(monitor: MonitorConfig, base: Env, home: string): Env {
+  const envKey = STATE_DIR_ENV_KEYS[monitor.provider];
+  if (!envKey) return { ...base };
   const stateDir = expandHomePath(monitor.stateDir, home);
-  switch (monitor.provider) {
-    case "codex":
-      return { ...base, CODEX_HOME: stateDir || base.CODEX_HOME };
-    case "claude":
-      return { ...base, CLAUDE_CONFIG_DIR: stateDir || base.CLAUDE_CONFIG_DIR };
-    case "opencode":
-    case "grok":
-    case "cursor":
-    case "google":
-      return { ...base };
-    default:
-      return { ...base };
-  }
+  return { ...base, [envKey]: stateDir || base[envKey] };
 }
 
 /** Exact state directory for OpenCode, overriding XDG_DATA_HOME resolution. */
@@ -159,10 +158,6 @@ export function appearsInStatusBar(visibility: MonitorVisibility): boolean {
 /** Monitors without an explicit source mirror the provider's default account. */
 export function hasExplicitSource(monitor: MonitorConfig): boolean {
   return Boolean(monitor.authPath.trim() || monitor.stateDir.trim());
-}
-
-export function cliPathFor(monitor: MonitorConfig): string {
-  return monitor.cliPath.trim() || "claude";
 }
 
 /** Minimal environment for CLI fallbacks, with the monitor's config dir override. */

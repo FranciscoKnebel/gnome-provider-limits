@@ -1,5 +1,4 @@
 import Clutter from "gi://Clutter";
-import type Gio from "gi://Gio";
 
 import { gettext as _ } from "../helpers/gettext.js";
 import type { MonitorId } from "../helpers/monitors.js";
@@ -32,7 +31,7 @@ export class GaugesPanelSection extends PanelStyleSection {
   private _enabledMonitors: MonitorId[] = [];
   private _lastContext: PanelRenderContext;
 
-  constructor(settings: Gio.Settings, shell: PanelShell) {
+  constructor(shell: PanelShell) {
     super(shell);
     this._lastContext = {
       lastRefreshAt: null,
@@ -40,7 +39,6 @@ export class GaugesPanelSection extends PanelStyleSection {
     };
 
     const host: OverviewHost & DetailHost = {
-      settings,
       shell,
       t: _,
       selectTab: (tab, focusTabButton) => this.selectTab(tab, focusTabButton),

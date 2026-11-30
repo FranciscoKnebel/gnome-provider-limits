@@ -1,5 +1,4 @@
 import Clutter from "gi://Clutter";
-import type Gio from "gi://Gio";
 import St from "gi://St";
 import { ensureActorVisibleInScrollView } from "resource:///org/gnome/shell/misc/animationUtils.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
@@ -26,7 +25,6 @@ const BADGE_CLASS_BY_KIND: Record<OverviewBadgeKind, string> = {
 };
 
 export interface OverviewHost {
-  readonly settings: Gio.Settings;
   readonly shell: PanelShell;
   readonly t: (message: string) => string;
   selectTab(tab: CockpitTab, focusTabButton?: boolean): void;

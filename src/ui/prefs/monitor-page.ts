@@ -8,7 +8,12 @@ import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
-import { asMonitorId, isValidMonitorId, usesAuthPath } from "../../helpers/monitors.js";
+import {
+  asMonitorId,
+  isValidMonitorId,
+  uniqueValidMonitorIds,
+  usesAuthPath,
+} from "../../helpers/monitors.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
 import type { FieldDef, FieldType } from "../../readers/base.js";
 import { PROVIDER_FIELDS } from "../../readers/fields.js";
@@ -497,10 +502,7 @@ export const MonitorsPage = GObject.registerClass(
           );
         },
         {
-          normalizeValues: (values) =>
-            values
-              .filter(isValidMonitorId)
-              .filter((value, index, all) => all.indexOf(value) === index),
+          normalizeValues: uniqueValidMonitorIds,
           isRenderable: isValidMonitorId,
           emptyText: _("No monitors configured."),
         },

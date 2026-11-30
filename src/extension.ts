@@ -13,7 +13,12 @@ import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
-import { normalizeMonitorOrder, type MonitorConfig, type MonitorId } from "./helpers/monitors.js";
+import {
+  normalizeMonitorOrder,
+  READER_SOURCE_KEYS,
+  type MonitorConfig,
+  type MonitorId,
+} from "./helpers/monitors.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
 import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";
@@ -31,7 +36,6 @@ import { viewContextFor } from "./ui/viewContext.js";
 const PROVIDER_LIMITS_UUID = "gnome-provider-limits@franciscoknebel.com";
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
-const READER_SOURCE_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir"]);
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected provider: ${String(value)}`);
@@ -340,7 +344,6 @@ const ProviderLimitsIndicator = GObject.registerClass(
     private _render(): void {
       if (this._destroyed) return;
       const view = viewContextFor(
-        this._settings,
         this._monitors,
         this._readers,
         this._results,

@@ -1,9 +1,6 @@
-import type Gio from "gi://Gio";
-
 import type { ProviderName } from "../constants.js";
 import {
   appearsInStatusBar,
-  normalizeMonitorOrder,
   type MonitorConfig,
   type MonitorId,
   type MonitorVisibility,
@@ -44,13 +41,11 @@ export function resolveViewPhase(
 
 /** Active monitors keep the canonical order from GSettings. */
 export function resolveActiveMonitors(
-  settings: Gio.Settings,
   monitors: ReadonlyMap<MonitorId, MonitorConfig>,
   readers: ReadonlyMap<MonitorId, BaseReader>,
   results: ReadonlyMap<MonitorId, ReaderResult>,
 ): MonitorId[] {
-  const ids = normalizeMonitorOrder(settings.get_strv("monitor-order"), [...monitors.keys()]);
-  return ids.filter((id) => {
+  return [...monitors.keys()].filter((id) => {
     const result = results.get(id);
     if (result) return result.status !== ReaderStatus.DISABLED;
     return readers.has(id) || monitors.get(id)?.enabled === true;
@@ -89,9 +84,8 @@ export function statusBarView(view: ProviderViewContext): ProviderViewContext {
   return { ...view, phase, activeMonitors, results, models };
 }
 
-/** Build the one canonical context from settings, monitors and fresh results. */
+/** Build the one canonical context from monitors, readers and fresh results. */
 export function viewContextFor(
-  settings: Gio.Settings,
   monitors: ReadonlyMap<MonitorId, MonitorConfig>,
   readers: ReadonlyMap<MonitorId, BaseReader>,
   results: ReadonlyMap<MonitorId, ReaderResult>,
@@ -99,44 +93,32 @@ export function viewContextFor(
   locale: string,
   t: (text: string) => string,
 ): ProviderViewContext {
-  const activeMonitors = resolveActiveMonitors(settings, monitors, readers, results);
+  const activeMonitors = resolveActiveMonitors(monitors, readers, results);
+  const activeIds = new Set(activeMonitors);
   const displayNames = new Map<MonitorId, string>();
   const visibility = new Map<MonitorId, MonitorVisibility>();
   const phase = resolveViewPhase(activeMonitors, results);
+  const models: MonitorDisplayModel[] = [];
 
-  for (const id of activeMonitors) {
-    const monitor = monitors.get(id);
-    if (monitor) visibility.set(id, monitor.visibility);
-  }
+  for (const [id, monitor] of monitors) {
+    if (!activeIds.has(id)) continue;
+    const displayName = monitor.displayName || monitor.provider;
+    displayNames.set(id, displayName);
+    visibility.set(id, monitor.visibility);
 
-  const optionsFor = (id: MonitorId): DisplayModelOptions | null => {
-    const monitor = monitors.get(id);
-    if (!monitor) return null;
-    displayNames.set(id, monitor.displayName || monitor.provider);
-    return {
+    const result = results.get(id);
+    if (!result) continue;
+    const options: DisplayModelOptions = {
       fieldDefs: fieldDefs[monitor.provider],
       statusFields: monitor.statusFields,
       panelFields: monitor.panelFields,
-      displayName: monitor.displayName || monitor.provider,
+      displayName,
       shortDisplayName: monitor.shortDisplayName || monitor.provider,
       locale,
       t,
     };
-  };
-
-  const models: MonitorDisplayModel[] = [];
-  for (const id of activeMonitors) {
-    const result = results.get(id);
-    const options = optionsFor(id);
-    if (!result || !options) continue;
-    const model = deriveDisplayModel(id, monitorProvider(monitors, id), result, options);
+    const model = deriveDisplayModel(id, monitor.provider, result, options);
     if (model) models.push(model);
-  }
-
-  for (const id of activeMonitors) {
-    if (displayNames.has(id)) continue;
-    const monitor = monitors.get(id);
-    displayNames.set(id, monitor?.displayName || monitor?.provider || id);
   }
 
   return {
@@ -149,13 +131,4 @@ export function viewContextFor(
     locale,
     t,
   };
-}
-
-function monitorProvider(
-  monitors: ReadonlyMap<MonitorId, MonitorConfig>,
-  id: MonitorId,
-): ProviderName {
-  const provider = monitors.get(id)?.provider;
-  if (!provider) throw new Error(`Unknown monitor: ${id}`);
-  return provider;
 }

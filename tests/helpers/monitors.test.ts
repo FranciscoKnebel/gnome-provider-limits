@@ -3,7 +3,6 @@ import {
   MONITOR_SCHEMA_ID,
   appearsInStatusBar,
   asMonitorId,
-  cliPathFor,
   defaultValuesFor,
   hasExplicitSource,
   isValidMonitorId,
@@ -171,9 +170,7 @@ describe("per-monitor environment", () => {
     expect(hasExplicitSource(config({ authPath: "/auth.json" }))).toBeTrue();
   });
 
-  it("falls back to the claude binary and builds CLI env", () => {
-    expect(cliPathFor(config())).toBe("claude");
-    expect(cliPathFor(config({ cliPath: "/bin/claude" }))).toBe("/bin/claude");
+  it("builds CLI env with the monitor state directory", () => {
     expect(monitorCliEnv(config(), "/home/user")).toEqual({ LC_ALL: "C" });
     expect(monitorCliEnv(config({ stateDir: "~/claude-two" }), "/home/user")).toEqual({
       LC_ALL: "C",

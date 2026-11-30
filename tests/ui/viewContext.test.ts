@@ -1,5 +1,3 @@
-import type Gio from "gi://Gio";
-
 import {
   asMonitorId,
   defaultValuesFor,
@@ -14,14 +12,6 @@ import {
   statusBarView,
   viewContextFor,
 } from "../../src/ui/viewContext.js";
-
-function settingsWithOrder(order: readonly string[]): Gio.Settings {
-  // Minimal test double: viewContextFor only reads monitor-order from settings.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return {
-    get_strv: (key: string) => (key === "monitor-order" ? [...order] : []),
-  } as Gio.Settings;
-}
 
 function monitor(
   id: string,
@@ -69,15 +59,14 @@ describe("view context", () => {
 
   it("keeps two monitors of the same provider as distinct models", () => {
     const monitors = new Map([
-      ["m1", monitor("m1")],
       ["m2", monitor("m2")],
+      ["m1", monitor("m1")],
     ]);
     const results = new Map([
       ["m1", result("m1")],
       ["m2", result("m2")],
     ]);
     const view = viewContextFor(
-      settingsWithOrder(["m2", "m1"]),
       monitors,
       new Map(),
       results,
@@ -103,7 +92,6 @@ describe("view context", () => {
       ["m2", result("m2")],
     ]);
     const view = viewContextFor(
-      settingsWithOrder(["m1", "m2"]),
       monitors,
       new Map(),
       results,
@@ -125,7 +113,6 @@ describe("view context", () => {
 
   it("reports an empty status bar when every monitor is panel-only", () => {
     const view = viewContextFor(
-      settingsWithOrder(["m1"]),
       new Map([["m1", monitor("m1", "google", "panel-only")]]),
       new Map(),
       new Map([["m1", result("m1")]]),
@@ -144,7 +131,6 @@ describe("view context", () => {
   it("excludes disabled results and fills names for active monitors without a model", () => {
     const disabled: ReaderResult = { ...result("m1"), status: ReaderStatus.DISABLED };
     const view = viewContextFor(
-      settingsWithOrder(["m1", "m2"]),
       new Map([
         ["m1", monitor("m1")],
         ["m2", monitor("m2")],

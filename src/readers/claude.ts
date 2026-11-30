@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { cliPathFor, monitorCliEnv, monitorEnv } from "../helpers/monitors.js";
+import { monitorCliEnv, monitorEnv } from "../helpers/monitors.js";
 import { resolveClaudeConfigDir } from "../helpers/paths.js";
 import { runSubprocess } from "../helpers/subprocess.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
@@ -169,7 +169,7 @@ export class ClaudeReader extends BaseReader<"claude"> {
   private async _readFromCli(
     cancellable: Gio.Cancellable | null,
   ): Promise<ClaudeUsagePayload | null> {
-    const cliPath = cliPathFor(this.monitor);
+    const cliPath = this.monitor.cliPath.trim() || "claude";
 
     let probeDir: string | null;
     try {

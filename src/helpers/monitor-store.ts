@@ -6,7 +6,6 @@ import {
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
   asMonitorId,
-  isValidMonitorId,
   legacyToMonitorValues,
   migrationSeeds,
   monitorPath,
@@ -14,6 +13,7 @@ import {
   type MonitorConfig,
   type MonitorId,
   type MonitorValues,
+  uniqueValidMonitorIds,
 } from "./monitors.js";
 import { isProviderName } from "./provider-settings.js";
 
@@ -89,16 +89,10 @@ export class MonitorStore {
   }
 
   list(): MonitorConfig[] {
-    const ids = this._settings.get_strv("monitor-order").filter(isValidMonitorId).map(asMonitorId);
-    const seen = new Set<MonitorId>();
     const configs: MonitorConfig[] = [];
-
-    for (const id of ids) {
-      if (seen.has(id)) continue;
-      seen.add(id);
+    for (const id of uniqueValidMonitorIds(this._settings.get_strv("monitor-order"))) {
       configs.push({ id, ...readValues(this._open(id)) });
     }
-
     return configs;
   }
 
