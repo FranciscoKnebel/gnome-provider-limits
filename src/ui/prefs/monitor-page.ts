@@ -8,12 +8,7 @@ import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
-import {
-  asMonitorId,
-  isValidMonitorId,
-  uniqueValidMonitorIds,
-  usesAuthPath,
-} from "../../helpers/monitors.js";
+import { isValidMonitorId, uniqueValidMonitorIds, usesAuthPath } from "../../helpers/monitors.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
 import type { FieldDef, FieldType } from "../../readers/base.js";
 import { PROVIDER_FIELDS } from "../../readers/fields.js";
@@ -480,7 +475,7 @@ export const MonitorsPage = GObject.registerClass(
         "monitor-order",
         (id, context) => {
           if (!isValidMonitorId(id)) return null;
-          const monitorId = asMonitorId(id);
+          const monitorId = id;
           const monitor = this._store.list().find((candidate) => candidate.id === monitorId);
           if (!monitor) return null;
           return new MonitorExpanderRow(

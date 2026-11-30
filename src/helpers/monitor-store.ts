@@ -5,7 +5,6 @@ import { providerRecord, type ProviderName } from "../constants.js";
 import {
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
-  asMonitorId,
   legacyToMonitorValues,
   migrationSeeds,
   monitorPath,
@@ -78,21 +77,25 @@ export class MonitorStore {
     const legacy = providerRecord((provider) => this._readLegacy(provider));
     const seeds = migrationSeeds(legacy, this._settings.get_strv("providers-order"));
 
-    for (const seed of seeds) {
-      writeValues(this._open(seed.id), seed.values);
+    for (const [id, values] of seeds) {
+      writeValues(this._open(id), values);
     }
     this._settings.set_strv(
       "monitor-order",
-      seeds.map((seed) => seed.id),
+      seeds.map(([id]) => id),
     );
     this._settings.set_int("settings-version", SETTINGS_VERSION);
   }
 
   list(): MonitorConfig[] {
-    const configs: MonitorConfig[] = [];
-    for (const id of uniqueValidMonitorIds(this._settings.get_strv("monitor-order"))) {
-      configs.push({ id, ...readValues(this._open(id)) });
+    const raw = this._settings.get_strv("monitor-order");
+    const ids = uniqueValidMonitorIds(raw);
+    if (ids.length !== raw.length || ids.some((id, index) => id !== raw[index])) {
+      this._settings.set_strv("monitor-order", ids);
     }
+
+    const configs: MonitorConfig[] = [];
+    for (const id of ids) configs.push({ id, ...readValues(this._open(id)) });
     return configs;
   }
 
@@ -101,7 +104,7 @@ export class MonitorStore {
   }
 
   add(provider: ProviderName): MonitorId {
-    const id = asMonitorId(GLib.uuid_string_random());
+    const id = GLib.uuid_string_random();
     const values = legacyToMonitorValues(provider, this._readLegacy(provider));
     writeValues(this._open(id), { ...values, enabled: true, visibility: "both" });
     this._settings.set_strv("monitor-order", [...this._settings.get_strv("monitor-order"), id]);

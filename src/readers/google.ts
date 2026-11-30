@@ -4,7 +4,7 @@ import GLib from "gi://GLib";
 import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorAuthPath } from "../helpers/monitors.js";
+import { monitorSource } from "../helpers/monitors.js";
 import {
   expandHomePath,
   resolveGoogleAdcAuthPaths,
@@ -409,7 +409,7 @@ export class GoogleReader extends BaseReader<"google"> {
 
     try {
       const home = GLib.get_home_dir();
-      const customPath = monitorAuthPath(this.monitor, home) ?? "";
+      const customPath = monitorSource(this.monitor, home).authPath ?? "";
       pathsTried.push("auth-file");
 
       const env: Env = {

@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { hasExplicitSource, monitorAuthPath, monitorDataDir } from "../helpers/monitors.js";
+import { monitorDataDir, monitorSource } from "../helpers/monitors.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
 import { BaseReader, FieldStatus } from "./base.js";
@@ -136,7 +136,8 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
     const authFileToken = await this._readV1Credential(cancellable);
     if (authFileToken) credentials.push({ source: "v1-auth-file", token: authFileToken });
 
-    if (!hasExplicitSource(this.monitor)) {
+    const source = monitorSource(this.monitor, GLib.get_home_dir());
+    if (!source.authPath && !source.stateDir) {
       const environmentToken = GLib.getenv("OPENCODE_API_KEY")?.trim();
       if (environmentToken) credentials.push({ source: "environment", token: environmentToken });
     }
@@ -163,7 +164,7 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
 
   private async _readV1Credential(cancellable: Gio.Cancellable | null): Promise<string | null> {
     try {
-      const authPath = monitorAuthPath(this.monitor, GLib.get_home_dir());
+      const authPath = monitorSource(this.monitor, GLib.get_home_dir()).authPath;
       const file = Gio.File.new_for_path(
         authPath ?? GLib.build_filenamev([this._dataDir(), "auth.json"]),
       );

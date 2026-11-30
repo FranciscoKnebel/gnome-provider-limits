@@ -28,7 +28,10 @@ for (const phase of ["auth", "billing", "settings"])
         },
       },
       GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
-      monitorAuthPath: (monitor) => monitor.authPath ?? null,
+      monitorSource: (monitor) => ({
+        stateDir: monitor.stateDir ?? null,
+        authPath: monitor.authPath ?? null,
+      }),
       BaseReader: class {
         destroy() {}
         _lastGoodOrError() {
@@ -98,7 +101,10 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
         },
       },
       GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
-      monitorAuthPath: (monitor) => monitor.authPath ?? null,
+      monitorSource: (monitor) => ({
+        stateDir: monitor.stateDir ?? null,
+        authPath: monitor.authPath ?? null,
+      }),
       BaseReader: class {
         destroy() {}
         _lastGoodOrError() {
@@ -201,7 +207,10 @@ for (const phase of ["auth", "refresh", "quota", "tier"])
         get_home_dir: () => "/home/tester",
         build_filenamev: (parts) => parts.join("/"),
       },
-      monitorAuthPath: (monitor) => monitor.authPath ?? null,
+      monitorSource: (monitor) => ({
+        stateDir: monitor.stateDir ?? null,
+        authPath: monitor.authPath ?? null,
+      }),
       BaseReader: class {
         destroy() {}
         _lastGoodOrError() {

@@ -13,12 +13,7 @@ import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
-import {
-  normalizeMonitorOrder,
-  READER_SOURCE_KEYS,
-  type MonitorConfig,
-  type MonitorId,
-} from "./helpers/monitors.js";
+import { READER_SOURCE_KEYS, type MonitorConfig, type MonitorId } from "./helpers/monitors.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
 import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";
@@ -131,6 +126,13 @@ const ProviderLimitsIndicator = GObject.registerClass(
       void this.refresh();
     }
 
+    private _dropMonitor(id: MonitorId): void {
+      this._readers.get(id)?.destroy();
+      this._readers.delete(id);
+      this._results.delete(id);
+      this._store.unwatch(id);
+    }
+
     private _reconcileMonitors(): void {
       const configs = this._store.list();
       const next = new Map<MonitorId, MonitorConfig>();
@@ -138,27 +140,18 @@ const ProviderLimitsIndicator = GObject.registerClass(
       for (const config of configs) {
         next.set(config.id, config);
         this._store.watch(config.id);
-        const reader = this._readers.get(config.id);
-
         if (!config.enabled) {
-          if (!reader) continue;
-          reader.destroy();
-          this._readers.delete(config.id);
-          this._results.delete(config.id);
+          this._dropMonitor(config.id);
           continue;
         }
-        if (reader) continue;
+        if (this._readers.has(config.id)) continue;
 
         const created = this._createReader(config);
         if (created) this._readers.set(config.id, created);
       }
 
-      for (const [id, reader] of this._readers) {
-        if (next.has(id)) continue;
-        reader.destroy();
-        this._readers.delete(id);
-        this._results.delete(id);
-        this._store.unwatch(id);
+      for (const id of this._readers.keys()) {
+        if (!next.has(id)) this._dropMonitor(id);
       }
 
       this._monitors = next;
@@ -169,24 +162,18 @@ const ProviderLimitsIndicator = GObject.registerClass(
 
       this._store.onChange((id, key) => {
         if (key === "enabled" || READER_SOURCE_KEYS.has(key)) {
-          this._refreshGeneration++;
-          const reader = this._readers.get(id);
-          if (reader) {
-            reader.destroy();
-            this._readers.delete(id);
-            this._results.delete(id);
-          }
+          this._dropMonitor(id);
           this._reconcileMonitors();
           void this.refresh();
           return;
         }
-        this._reconcileMonitors();
+        const config = this._store.list().find((candidate) => candidate.id === id);
+        if (config) this._monitors.set(id, config);
         onRender();
       });
 
       this._settingsChangedIds.push(
         this._settings.connect(`changed::monitor-order`, () => {
-          this._refreshGeneration++;
           this._reconcileMonitors();
           void this.refresh();
         }),
@@ -238,12 +225,9 @@ const ProviderLimitsIndicator = GObject.registerClass(
       this._panel.setRunning(true);
 
       try {
-        const ids = normalizeMonitorOrder(this._settings.get_strv("monitor-order"), [
-          ...this._monitors.keys(),
-        ]);
         const previousResults = this._results;
 
-        const entries = ids
+        const entries = [...this._monitors.keys()]
           .map((id) => ({ id, reader: this._readers.get(id) }))
           .filter((e): e is { id: MonitorId; reader: BaseReader } => !!e.reader);
 

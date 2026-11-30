@@ -12,10 +12,6 @@ export const LEGACY_MONITOR_ID_PREFIX = "legacy-";
 
 const MONITOR_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
-export function asMonitorId(value: string): MonitorId {
-  return value;
-}
-
 export function isValidMonitorId(value: string): boolean {
   return MONITOR_ID_PATTERN.test(value);
 }
@@ -46,126 +42,13 @@ export interface MonitorConfig<P extends ProviderName = ProviderName> extends Mo
   readonly id: MonitorId;
 }
 
-export interface LegacyProviderValues {
-  readonly enabled: boolean;
-  readonly displayName: string;
-  readonly shortDisplayName: string;
-  readonly cliPath: string;
-  readonly statusFields: readonly string[];
-  readonly panelFields: readonly string[];
-}
-
-export interface MonitorSeed {
-  readonly id: MonitorId;
-  readonly values: MonitorValues;
-}
+export type LegacyProviderValues = Pick<
+  MonitorValues,
+  "enabled" | "displayName" | "shortDisplayName" | "cliPath" | "statusFields" | "panelFields"
+>;
 
 export function usesAuthPath(provider: ProviderName): boolean {
   return AUTH_FILE_PROVIDERS.has(provider);
-}
-
-/** Legacy key meaning depends on the provider: auth file for three, CLI binary otherwise. */
-export function legacyToMonitorValues<P extends ProviderName>(
-  provider: P,
-  legacy: LegacyProviderValues,
-): MonitorValues<P> {
-  const authPath = usesAuthPath(provider) ? legacy.cliPath : "";
-  return {
-    provider,
-    enabled: legacy.enabled,
-    visibility: "both",
-    displayName: legacy.displayName || provider,
-    shortDisplayName: legacy.shortDisplayName || provider,
-    authPath,
-    cliPath: usesAuthPath(provider) ? "" : legacy.cliPath,
-    stateDir: "",
-    statusFields: [...legacy.statusFields],
-    panelFields: [...legacy.panelFields],
-  };
-}
-
-/** One monitor per enabled provider, ordered by the legacy provider order. */
-export function migrationSeeds(
-  legacy: Readonly<Record<ProviderName, LegacyProviderValues>>,
-  order: readonly string[],
-): readonly MonitorSeed[] {
-  return normalizeProvidersOrder(order)
-    .filter((provider) => legacy[provider].enabled)
-    .map((provider) => ({
-      id: asMonitorId(`${LEGACY_MONITOR_ID_PREFIX}${provider}`),
-      values: legacyToMonitorValues(provider, legacy[provider]),
-    }));
-}
-
-/** The one validity and deduplication rule for persisted monitor id lists. */
-export function uniqueValidMonitorIds(values: readonly string[]): MonitorId[] {
-  const seen = new Set<MonitorId>();
-  const ids: MonitorId[] = [];
-
-  for (const value of values) {
-    if (!isValidMonitorId(value)) continue;
-    const id = asMonitorId(value);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-
-  return ids;
-}
-
-/** Keep only ids that still exist, then append any monitor missing from the order. */
-export function normalizeMonitorOrder(
-  values: readonly string[],
-  knownIds: readonly MonitorId[],
-): MonitorId[] {
-  const known = new Set<MonitorId>(knownIds);
-  const ordered = uniqueValidMonitorIds(values).filter((id) => known.has(id));
-  const present = new Set(ordered);
-  return [...ordered, ...knownIds.filter((id) => !present.has(id))];
-}
-
-/** Config keys that define a reader's source and therefore require a rebuild. */
-export const READER_SOURCE_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir"]);
-
-const STATE_DIR_ENV_KEYS: Partial<Record<ProviderName, string>> = {
-  codex: "CODEX_HOME",
-  claude: "CLAUDE_CONFIG_DIR",
-};
-
-/** Environment overrides that make a monitor read a different local account. */
-export function monitorEnv(monitor: MonitorConfig, base: Env, home: string): Env {
-  const envKey = STATE_DIR_ENV_KEYS[monitor.provider];
-  if (!envKey) return { ...base };
-  const stateDir = expandHomePath(monitor.stateDir, home);
-  return { ...base, [envKey]: stateDir || base[envKey] };
-}
-
-/** Exact state directory for OpenCode, overriding XDG_DATA_HOME resolution. */
-export function monitorDataDir(monitor: MonitorConfig, base: Env, home: string): string {
-  const stateDir = expandHomePath(monitor.stateDir, home);
-  return stateDir || resolveOpenCodeDataDir(base, home);
-}
-
-export function monitorAuthPath(monitor: MonitorConfig, home: string): string | null {
-  const authPath = expandHomePath(monitor.authPath, home);
-  return authPath.trim() ? authPath : null;
-}
-
-export function appearsInStatusBar(visibility: MonitorVisibility): boolean {
-  return visibility === "both";
-}
-
-/** Monitors without an explicit source mirror the provider's default account. */
-export function hasExplicitSource(monitor: MonitorConfig): boolean {
-  return Boolean(monitor.authPath.trim() || monitor.stateDir.trim());
-}
-
-/** Minimal environment for CLI fallbacks, with the monitor's config dir override. */
-export function monitorCliEnv(monitor: MonitorConfig, home: string): Record<string, string> {
-  const env: Record<string, string> = { LC_ALL: "C" };
-  const stateDir = expandHomePath(monitor.stateDir, home);
-  if (stateDir.trim()) env.CLAUDE_CONFIG_DIR = stateDir;
-  return env;
 }
 
 export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorValues<P> {
@@ -181,4 +64,94 @@ export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorVa
     statusFields: [],
     panelFields: [],
   };
+}
+
+/** Legacy key meaning depends on the provider: auth file for three, CLI binary otherwise. */
+export function legacyToMonitorValues<P extends ProviderName>(
+  provider: P,
+  legacy: LegacyProviderValues,
+): MonitorValues<P> {
+  const authPath = usesAuthPath(provider) ? legacy.cliPath : "";
+  return {
+    ...defaultValuesFor(provider),
+    enabled: legacy.enabled,
+    displayName: legacy.displayName || provider,
+    shortDisplayName: legacy.shortDisplayName || provider,
+    authPath,
+    cliPath: usesAuthPath(provider) ? "" : legacy.cliPath,
+    statusFields: [...legacy.statusFields],
+    panelFields: [...legacy.panelFields],
+  };
+}
+
+/** One monitor per enabled provider, ordered by the legacy provider order. */
+export function migrationSeeds(
+  legacy: Readonly<Record<ProviderName, LegacyProviderValues>>,
+  order: readonly string[],
+): ReadonlyArray<readonly [MonitorId, MonitorValues]> {
+  return normalizeProvidersOrder(order)
+    .filter((provider) => legacy[provider].enabled)
+    .map((provider) => [
+      `${LEGACY_MONITOR_ID_PREFIX}${provider}`,
+      legacyToMonitorValues(provider, legacy[provider]),
+    ]);
+}
+
+/** The one validity and deduplication rule for persisted monitor id lists. */
+export function uniqueValidMonitorIds(values: readonly string[]): MonitorId[] {
+  const seen = new Set<MonitorId>();
+  const ids: MonitorId[] = [];
+
+  for (const value of values) {
+    if (!isValidMonitorId(value) || seen.has(value)) continue;
+    seen.add(value);
+    ids.push(value);
+  }
+
+  return ids;
+}
+
+/** Config keys that define a reader's source and therefore require a rebuild. */
+export const READER_SOURCE_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir"]);
+
+const STATE_DIR_ENV_KEYS: Partial<Record<ProviderName, string>> = {
+  codex: "CODEX_HOME",
+  claude: "CLAUDE_CONFIG_DIR",
+};
+
+/** Expanded, decoded source paths. Empty values mean "use the provider default". */
+export interface MonitorSource {
+  readonly stateDir: string | null;
+  readonly authPath: string | null;
+}
+
+export function monitorSource(monitor: MonitorConfig, home: string): MonitorSource {
+  const stateDir = expandHomePath(monitor.stateDir, home).trim();
+  const authPath = expandHomePath(monitor.authPath, home).trim();
+  return { stateDir: stateDir || null, authPath: authPath || null };
+}
+
+/** Environment overrides that make a monitor read a different local account. */
+export function monitorEnv(monitor: MonitorConfig, base: Env, home: string): Env {
+  const envKey = STATE_DIR_ENV_KEYS[monitor.provider];
+  const stateDir = monitorSource(monitor, home).stateDir;
+  if (!envKey || !stateDir) return { ...base };
+  return { ...base, [envKey]: stateDir };
+}
+
+/** Exact state directory for OpenCode, overriding XDG_DATA_HOME resolution. */
+export function monitorDataDir(monitor: MonitorConfig, base: Env, home: string): string {
+  return monitorSource(monitor, home).stateDir ?? resolveOpenCodeDataDir(base, home);
+}
+
+/** Minimal environment for CLI fallbacks, with the monitor's config dir override. */
+export function monitorCliEnv(monitor: MonitorConfig, home: string): Record<string, string> {
+  const env: Record<string, string> = { LC_ALL: "C" };
+  const stateDir = monitorSource(monitor, home).stateDir;
+  if (stateDir) env.CLAUDE_CONFIG_DIR = stateDir;
+  return env;
+}
+
+export function appearsInStatusBar(visibility: MonitorVisibility): boolean {
+  return visibility === "both";
 }

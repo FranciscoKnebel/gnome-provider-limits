@@ -1,5 +1,4 @@
 import {
-  asMonitorId,
   defaultValuesFor,
   type MonitorConfig,
   type MonitorVisibility,
@@ -19,7 +18,7 @@ function monitor(
   visibility: MonitorVisibility = "both",
 ): MonitorConfig {
   return {
-    id: asMonitorId(id),
+    id,
     ...defaultValuesFor(provider),
     provider,
     visibility,

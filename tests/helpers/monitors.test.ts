@@ -2,18 +2,16 @@ import {
   MONITOR_BASE_PATH,
   MONITOR_SCHEMA_ID,
   appearsInStatusBar,
-  asMonitorId,
   defaultValuesFor,
-  hasExplicitSource,
   isValidMonitorId,
   legacyToMonitorValues,
   migrationSeeds,
-  monitorAuthPath,
+  monitorSource,
   monitorCliEnv,
   monitorDataDir,
   monitorEnv,
   monitorPath,
-  normalizeMonitorOrder,
+  uniqueValidMonitorIds,
   type LegacyProviderValues,
   type MonitorConfig,
 } from "../../src/helpers/monitors.js";
@@ -29,7 +27,7 @@ const legacy = (overrides: Partial<LegacyProviderValues> = {}): LegacyProviderVa
 });
 
 const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
-  id: asMonitorId("monitor-1"),
+  id: "monitor-1",
   ...defaultValuesFor("codex"),
   ...overrides,
 });
@@ -55,8 +53,8 @@ describe("monitor identity", () => {
   });
 
   it("builds the relocatable schema path", () => {
-    expect(monitorPath(asMonitorId("m1"))).toBe(`${MONITOR_BASE_PATH}m1/`);
-    expect(() => monitorPath(asMonitorId("../m1"))).toThrowError(/Invalid monitor id/);
+    expect(monitorPath("m1")).toBe(`${MONITOR_BASE_PATH}m1/`);
+    expect(() => monitorPath("../m1")).toThrowError(/Invalid monitor id/);
     expect(MONITOR_SCHEMA_ID).toBe("org.gnome.shell.extensions.gnome-provider-limits.monitor");
   });
 });
@@ -88,11 +86,7 @@ describe("legacy migration planning", () => {
       ["google", "codex", "claude"],
     );
 
-    expect(seeds.map((seed) => seed.id)).toEqual([
-      "legacy-google",
-      "legacy-codex",
-      "legacy-opencode",
-    ]);
+    expect(seeds.map(([id]) => id)).toEqual(["legacy-google", "legacy-codex", "legacy-opencode"]);
   });
 
   it("falls back to the provider name for empty display names", () => {
@@ -106,12 +100,8 @@ describe("legacy migration planning", () => {
 });
 
 describe("monitor order", () => {
-  it("drops unknown ids and duplicates, then appends missing monitors", () => {
-    const a = asMonitorId("a");
-    const b = asMonitorId("b");
-    const c = asMonitorId("c");
-
-    expect(normalizeMonitorOrder(["b", "b", "gone", "a"], [a, b, c])).toEqual([b, a, c]);
+  it("drops unknown ids and duplicates", () => {
+    expect(uniqueValidMonitorIds(["b", "b", "../gone", "a"])).toEqual(["b", "a"]);
   });
 });
 
@@ -158,16 +148,14 @@ describe("per-monitor environment", () => {
   });
 
   it("expands an explicit auth file path", () => {
-    expect(monitorAuthPath(config({ authPath: "~/creds.json" }), "/home/user")).toBe(
+    expect(monitorSource(config({ authPath: "~/creds.json" }), "/home/user").authPath).toBe(
       "/home/user/creds.json",
     );
-    expect(monitorAuthPath(config(), "/home/user")).toBeNull();
+    expect(monitorSource(config(), "/home/user").authPath).toBeNull();
   });
 
-  it("detects monitors with an explicit source", () => {
-    expect(hasExplicitSource(config())).toBeFalse();
-    expect(hasExplicitSource(config({ stateDir: "/state" }))).toBeTrue();
-    expect(hasExplicitSource(config({ authPath: "/auth.json" }))).toBeTrue();
+  it("reports no explicit source when both paths are empty", () => {
+    expect(monitorSource(config(), "/home/user")).toEqual({ stateDir: null, authPath: null });
   });
 
   it("builds CLI env with the monitor state directory", () => {
