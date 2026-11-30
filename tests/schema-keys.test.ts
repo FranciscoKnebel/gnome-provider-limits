@@ -85,6 +85,18 @@ function templateKeySuffixesUsedInSource(): { suffix: string; file: string }[] {
   return found;
 }
 
+function schemaDefaultArray(xml: string, key: string): string[] {
+  const match = xml.match(
+    new RegExp(`<key name="${key}"[^>]*>\\s*<default>(\\[[^\\]]*\\])</default>`),
+  );
+  if (!match?.[1]) throw new Error(`missing default for ${key}`);
+  const parsed: unknown = JSON.parse(match[1].replace(/'/g, '"'));
+  if (!Array.isArray(parsed) || parsed.some((value) => typeof value !== "string")) {
+    throw new Error(`invalid default array for ${key}`);
+  }
+  return parsed;
+}
+
 describe("GSettings schema keys", () => {
   const providerKeys = PROVIDER_NAMES.flatMap((name) =>
     PROVIDER_KEY_SUFFIXES.map((suffix) => `${name}-${suffix}`),
@@ -142,24 +154,12 @@ describe("GSettings schema keys", () => {
   });
 
   it("keeps legacy field defaults in parity with PROVIDER_DEFAULTS", () => {
-    const defaultsFor = (key: string): string[] => {
-      const match = xml.match(
-        new RegExp(`<key name="${key}"[^>]*>\\s*<default>(\\[[^\\]]*\\])</default>`),
-      );
-      if (!match?.[1]) throw new Error(`missing default for ${key}`);
-      const parsed: unknown = JSON.parse(match[1].replace(/'/g, '"'));
-      if (!Array.isArray(parsed) || parsed.some((value) => typeof value !== "string")) {
-        throw new Error(`invalid default array for ${key}`);
-      }
-      return parsed;
-    };
-
     for (const provider of PROVIDER_NAMES) {
       const values = defaultValuesFor(provider);
-      expect(defaultsFor(`${provider}-status-fields`))
+      expect(schemaDefaultArray(xml, `${provider}-status-fields`))
         .withContext(`${provider} status fields`)
         .toEqual([...values.statusFields]);
-      expect(defaultsFor(`${provider}-panel-fields`))
+      expect(schemaDefaultArray(xml, `${provider}-panel-fields`))
         .withContext(`${provider} panel fields`)
         .toEqual([...values.panelFields]);
     }
