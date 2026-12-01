@@ -83,7 +83,7 @@ export default class ProviderLimitsPreferences extends ExtensionPreferences {
     window.add(mainPage);
     state.pages.push(mainPage);
 
-    const store = new MonitorStore(settings);
+    const store = new MonitorStore(settings, this.path);
     store.migrate();
     const monitorsPage = new MonitorsPage(settings, store, settings.get_string("language"));
     window.add(monitorsPage);

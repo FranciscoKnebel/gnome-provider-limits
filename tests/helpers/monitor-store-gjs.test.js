@@ -43,6 +43,23 @@ export async function run() {
     }
   };
 
+  await test("bundled schemas work without the default schema source", () => {
+    const launcher = Gio.SubprocessLauncher.new(
+      Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+    );
+    launcher.unsetenv("GSETTINGS_SCHEMA_DIR");
+    launcher.setenv("GSETTINGS_BACKEND", "memory", true);
+    launcher.setenv("XDG_DATA_DIRS", "/dev/null", true);
+    launcher.setenv("XDG_DATA_HOME", "/dev/null", true);
+    const child = launcher.spawnv([
+      "gjs",
+      "-m",
+      `${ROOT}/tests/fixtures/monitor-store-bundled-schema.mjs`,
+    ]);
+    const [, stdout, stderr] = child.communicate_utf8(null, null);
+    if (!child.get_successful()) throw new Error(`isolated GJS failed: ${stdout} ${stderr}`);
+  });
+
   await test("migration creates one monitor per enabled provider", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);
@@ -56,7 +73,7 @@ export async function run() {
     settings.set_string("google-cli-path", "/tmp/google-auth.json");
     settings.set_strv("providers-order", ["google", "codex"]);
 
-    const store = new MonitorStore(settings);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
     store.migrate();
 
     assertEqual(settings.get_int("settings-version"), 1, "version should be bumped");
@@ -86,12 +103,12 @@ export async function run() {
     resetMain(settings);
     resetMonitors();
     settings.set_boolean("codex-enabled", true);
-    const first = new MonitorStore(settings);
+    const first = new MonitorStore(settings, `${ROOT}/src`);
     first.migrate();
     const before = first.list().map((monitor) => monitor.id);
     first.destroy();
 
-    const second = new MonitorStore(settings);
+    const second = new MonitorStore(settings, `${ROOT}/src`);
     second.migrate();
     assertDeepEqual(
       second.list().map((monitor) => monitor.id),
@@ -105,7 +122,7 @@ export async function run() {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);
     settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
 
     const id = store.add("google");
     assertNotNull(id, "new monitor id should exist");
@@ -121,7 +138,7 @@ export async function run() {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);
     settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
     const id = store.add("google");
     const monitor = store.settingsFor(id);
 
@@ -140,7 +157,7 @@ export async function run() {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);
     settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
     const id = store.add("google");
 
     store.settingsFor(id).set_string("visibility", "panel-only");
@@ -152,7 +169,7 @@ export async function run() {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);
     settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
     const id = store.add("codex");
     const seen = [];
     store.onChange((changedId, key) => seen.push([changedId, key]));
@@ -160,6 +177,27 @@ export async function run() {
 
     store.settingsFor(id).set_string("display-name", "Work");
     assertDeepEqual(seen, [[id, "display-name"]], "change should carry id and key");
+    store.destroy();
+  });
+
+  await test("release disconnects the watch and discards the instance without resetting values", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const id = store.add("codex");
+    const monitor = store.settingsFor(id);
+    const seen = [];
+    store.onChange((changedId, key) => seen.push([changedId, key]));
+    store.watch(id);
+    monitor.set_string("display-name", "Before");
+    store.release(id);
+    monitor.set_string("display-name", "After");
+    assertDeepEqual(seen, [[id, "display-name"]], "released watch should not dispatch");
+    const reopened = store.settingsFor(id);
+    assertEqual(reopened === monitor, false, "release should discard the cached instance");
+    assertEqual(reopened.get_string("display-name"), "After", "release must preserve settings");
+    store.remove(id);
     store.destroy();
   });
 
