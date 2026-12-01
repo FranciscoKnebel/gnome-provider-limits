@@ -54,12 +54,21 @@ function writeValues(settings: Gio.Settings, values: MonitorValues): void {
 /** Owns the relocatable GSettings instances and the single ordered monitor list. */
 export class MonitorStore {
   private readonly _settings: Gio.Settings;
+  private readonly _monitorSchema: Gio.SettingsSchema;
   private readonly _instances = new Map<MonitorId, Gio.Settings>();
   private readonly _signalIds = new Map<MonitorId, number[]>();
   private _handler: MonitorChangeHandler | null = null;
 
-  constructor(settings: Gio.Settings) {
+  constructor(settings: Gio.Settings, extensionPath: string) {
     this._settings = settings;
+    const source = Gio.SettingsSchemaSource.new_from_directory(
+      GLib.build_filenamev([extensionPath, "schemas"]),
+      Gio.SettingsSchemaSource.get_default(),
+      false,
+    );
+    const schema = source.lookup(MONITOR_SCHEMA_ID, false);
+    if (!schema) throw new Error(`Missing bundled schema: ${MONITOR_SCHEMA_ID}`);
+    this._monitorSchema = schema;
   }
 
   migrate(): void {
@@ -165,7 +174,7 @@ export class MonitorStore {
   private _open(id: MonitorId): Gio.Settings {
     let settings = this._instances.get(id);
     if (!settings) {
-      settings = new Gio.Settings({ schema_id: MONITOR_SCHEMA_ID, path: monitorPath(id) });
+      settings = new Gio.Settings({ settings_schema: this._monitorSchema, path: monitorPath(id) });
       this._instances.set(id, settings);
     }
     return settings;

@@ -64,7 +64,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
     _init(extension: Extension) {
       this._extension = extension;
       this._settings = extension.getSettings();
-      this._store = new MonitorStore(this._settings);
+      this._store = new MonitorStore(this._settings, extension.path);
       this._store.migrate();
 
       super._init(0.5, _("Provider Limits"));
