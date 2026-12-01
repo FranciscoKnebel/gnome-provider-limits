@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 
 import { assertEqual } from "../helpers/assert.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 function mockAuth(token = "test-token", expires_at = "2099-01-01T00:00:00Z") {
   Gio.File.prototype.load_contents_async = async function () {
@@ -32,7 +33,7 @@ export async function run() {
         ),
       ];
     };
-    const reader = new GrokReader({ get_string: () => "/mock/grok-auth.json" }, "grok");
+    const reader = new GrokReader(monitorFor("grok", { authPath: "/mock/grok-auth.json" }));
     reader._http = {
       async getJson(url, options) {
         assertEqual(options.headers.Authorization, "Bearer test-session");
@@ -81,7 +82,7 @@ export async function run() {
     }
   };
   const newReader = (getJson) => {
-    const reader = new GrokReader({ get_string: () => "/mock/auth.json" }, "grok");
+    const reader = new GrokReader(monitorFor("grok", { authPath: "/mock/auth.json" }));
     reader._http = { getJson, destroy() {} };
     return reader;
   };

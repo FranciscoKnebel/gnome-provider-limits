@@ -1,11 +1,11 @@
 import Clutter from "gi://Clutter";
 import St from "gi://St";
 
-import type { ProviderName } from "../constants.js";
 import { gettext as _ } from "../helpers/gettext.js";
 import { bindActivation } from "../helpers/keyboard.js";
+import type { MonitorId } from "../helpers/monitors.js";
 import { ReaderStatus } from "../readers/base.js";
-import { type ProviderDisplayModel } from "./displayModel.js";
+import { type MonitorDisplayModel } from "./displayModel.js";
 import { createErrorLabel } from "./errorLabel.js";
 import { clampFillRatio } from "./fieldRows.js";
 import type { FieldView, UsageFacts } from "./fieldViews.js";
@@ -54,9 +54,9 @@ export class CompactPanelSection extends PanelStyleSection {
   private _lastRefreshAt: number | null = null;
   private _lastView: ProviderViewContext;
   private _defaultExpanded = false;
-  private _expandedOverrides: Map<ProviderName, boolean> = new Map();
-  private readonly _headerRows = new Map<ProviderName, ReturnType<PanelShell["addStaticRow"]>>();
-  private _focusedProvider: ProviderName | null = null;
+  private _expandedOverrides: Map<MonitorId, boolean> = new Map();
+  private readonly _headerRows = new Map<MonitorId, ReturnType<PanelShell["addStaticRow"]>>();
+  private _focusedMonitor: MonitorId | null = null;
   private readonly _expandAll: ExpandAllControl;
 
   constructor(shell: PanelShell, expandAll: ExpandAllControl) {
@@ -72,16 +72,16 @@ export class CompactPanelSection extends PanelStyleSection {
   override render(context: PanelRenderContext): void {
     this._lastRefreshAt = context.lastRefreshAt;
     this._lastView = context.view;
-    this._defaultExpanded = context.view.activeProviders.length <= 2;
+    this._defaultExpanded = context.view.activeMonitors.length <= 2;
 
-    const focusedProvider = this._focusedProvider;
+    const focusedMonitor = this._focusedMonitor;
     this._headerRows.clear();
 
     if (!addPlaceholderIfNeeded(this.shell, context.view, matrixMessages)) {
       const models = context.view.models;
       models.forEach((model, index) => {
         const expanded = resolveProviderExpanded(
-          model.provider,
+          model.monitorId,
           this._defaultExpanded,
           this._expandedOverrides,
         );
@@ -90,30 +90,30 @@ export class CompactPanelSection extends PanelStyleSection {
     }
     this._syncToolbar();
 
-    if (focusedProvider !== null) {
-      const header = this._headerRows.get(focusedProvider);
+    if (focusedMonitor !== null) {
+      const header = this._headerRows.get(focusedMonitor);
       if (header) header.grab_key_focus();
-      else this._focusedProvider = null;
+      else this._focusedMonitor = null;
     }
   }
 
-  private _toggleProvider(provider: ProviderName, forceState?: boolean): void {
+  private _toggleProvider(monitorId: MonitorId, forceState?: boolean): void {
     const current = resolveProviderExpanded(
-      provider,
+      monitorId,
       this._defaultExpanded,
       this._expandedOverrides,
     );
     const next = forceState ?? !current;
     if (next === current) return;
-    this._expandedOverrides.set(provider, next);
+    this._expandedOverrides.set(monitorId, next);
     this.render({ lastRefreshAt: this._lastRefreshAt, view: this._lastView });
   }
 
   private _toggleAllProviders(): void {
-    const providers = this._lastView.models.map((model) => model.provider);
-    if (providers.length === 0) return;
+    const monitors = this._lastView.models.map((model) => model.monitorId);
+    if (monitors.length === 0) return;
     this._expandedOverrides = toggleAllProvidersExpanded(
-      providers,
+      monitors,
       this._defaultExpanded,
       this._expandedOverrides,
     );
@@ -121,9 +121,9 @@ export class CompactPanelSection extends PanelStyleSection {
   }
 
   private _syncToolbar(): void {
-    const providers = this._lastView.activeProviders;
+    const monitors = this._lastView.activeMonitors;
     const allExpanded = areAllProvidersExpanded(
-      providers,
+      monitors,
       this._defaultExpanded,
       this._expandedOverrides,
     );
@@ -133,7 +133,7 @@ export class CompactPanelSection extends PanelStyleSection {
   }
 
   private _addProviderSection(
-    model: ProviderDisplayModel,
+    model: MonitorDisplayModel,
     divided: boolean,
     expanded: boolean,
   ): void {
@@ -153,28 +153,28 @@ export class CompactPanelSection extends PanelStyleSection {
     const headerAccessibleName = accessibleParts.join(" ");
 
     const headerRow = this.shell.addStaticRow();
-    this._headerRows.set(model.provider, headerRow);
+    this._headerRows.set(model.monitorId, headerRow);
     headerRow.connect("key-focus-in", () => {
-      this._focusedProvider = model.provider;
+      this._focusedMonitor = model.monitorId;
     });
     headerRow.connect("key-focus-out", () => {
-      if (this._focusedProvider === model.provider) this._focusedProvider = null;
+      if (this._focusedMonitor === model.monitorId) this._focusedMonitor = null;
     });
     headerRow.add_style_class_name("provider-limits-matrix-header");
     if (divided) {
       headerRow.add_style_class_name("provider-limits-matrix-group-divided");
     }
     headerRow.accessible_name = headerAccessibleName;
-    bindActivation(headerRow, () => this._toggleProvider(model.provider), {
+    bindActivation(headerRow, () => this._toggleProvider(model.monitorId), {
       pointerSignals: ["button-release-event"],
       onOtherKey: (event) => {
         const symbol = event.get_key_symbol();
         if (symbol === Clutter.KEY_Left) {
-          this._toggleProvider(model.provider, false);
+          this._toggleProvider(model.monitorId, false);
           return Clutter.EVENT_STOP;
         }
         if (symbol === Clutter.KEY_Right) {
-          this._toggleProvider(model.provider, true);
+          this._toggleProvider(model.monitorId, true);
           return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;
@@ -341,7 +341,7 @@ export class CompactPanelSection extends PanelStyleSection {
    * consumed by the gauge and card styles. The filtering decision lives here
    * instead of a second renderer-specific envelope on ProviderDisplayFacts.
    */
-  private _detailRows(model: ProviderDisplayModel): {
+  private _detailRows(model: MonitorDisplayModel): {
     readonly limits: readonly FieldView[];
     readonly telemetry: readonly FieldView[];
   } {

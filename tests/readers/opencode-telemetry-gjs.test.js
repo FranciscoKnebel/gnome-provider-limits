@@ -1,7 +1,7 @@
 import GLib from "gi://GLib";
 
 import { assert, assertEqual } from "../helpers/assert.js";
-import { MockSettings } from "../mocks/mock-settings.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 const { OpenCodeReader } = await import("../../dist/readers/opencode.js");
 const { runSubprocess } = await import("../../dist/helpers/subprocess.js");
@@ -17,7 +17,7 @@ export async function run() {
       GLib.UriFlags.NONE,
     ),
   )[0];
-  const reader = new OpenCodeReader(new MockSettings(), "opencode");
+  const reader = new OpenCodeReader(monitorFor("opencode"));
   reader._dataDir = () => dir;
   try {
     await runSubprocess([

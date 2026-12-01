@@ -24,4 +24,4 @@ src/ui/fieldViews.ts
 src/ui/panelFooter.ts
 src/ui/panelGaugesOverview.ts
 src/ui/prefs/main-page.ts
-src/ui/prefs/provider-page.ts
+src/ui/prefs/monitor-page.ts

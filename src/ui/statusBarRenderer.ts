@@ -1,7 +1,7 @@
 import type St from "gi://St";
 
 import { clearChildren } from "../helpers/children.js";
-import type { ProviderDisplayModel } from "./displayModel.js";
+import type { MonitorDisplayModel } from "./displayModel.js";
 import type { ProviderViewContext } from "./viewContext.js";
 import {
   phaseResult,
@@ -54,8 +54,8 @@ export abstract class StatusBarRenderer implements StatusBarSectionRenderer {
 
   /** Adds one widget per provider model, in canonical order. */
   protected renderSegments(
-    models: readonly ProviderDisplayModel[],
-    build: (model: ProviderDisplayModel, index: number) => St.Widget,
+    models: readonly MonitorDisplayModel[],
+    build: (model: MonitorDisplayModel, index: number) => St.Widget,
   ): void {
     models.forEach((model, index) => this.parent.add_child(build(model, index)));
   }

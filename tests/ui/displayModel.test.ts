@@ -24,7 +24,7 @@ function configuredModelFor(
   statusFields: readonly string[],
   panelFields: readonly string[],
 ) {
-  const model = deriveDisplayModel("codex", readerResult, {
+  const model = deriveDisplayModel("codex", "codex", readerResult, {
     fieldDefs: CODEX_FIELDS,
     statusFields,
     panelFields,
@@ -42,7 +42,7 @@ function diagnosticModelFor(
   panelFields: readonly string[],
   fieldDefs: readonly FieldDef[] = CODEX_FIELDS,
 ) {
-  const model = deriveDisplayModel(readerResult.provider, readerResult, {
+  const model = deriveDisplayModel(readerResult.provider, readerResult.provider, readerResult, {
     fieldDefs,
     statusFields: [],
     panelFields,
@@ -57,7 +57,7 @@ function diagnosticModelFor(
 
 describe("deriveDisplayModel", () => {
   it("assembles one provider from explicit options with no surrounding context", () => {
-    const model = deriveDisplayModel("codex", result, {
+    const model = deriveDisplayModel("codex", "codex", result, {
       fieldDefs: CODEX_FIELDS,
       statusFields: ["used_percent_primary", "reset_at_primary"],
       panelFields: ["plan_type"],
@@ -86,7 +86,7 @@ describe("deriveDisplayModel", () => {
   it("returns nothing for a disabled result, matching the context loop", () => {
     const disabled: ReaderResult = { ...result, status: ReaderStatus.DISABLED };
     expect(
-      deriveDisplayModel("codex", disabled, {
+      deriveDisplayModel("codex", "codex", disabled, {
         fieldDefs: CODEX_FIELDS,
         statusFields: [],
         panelFields: [],
@@ -117,7 +117,7 @@ describe("deriveDisplayModel", () => {
 
     const models = viewContextFromFixture(input).models;
     expect(models.map((model) => model.provider)).toEqual(["codex"]);
-    const direct = deriveDisplayModel("codex", result, {
+    const direct = deriveDisplayModel("codex", "codex", result, {
       fieldDefs: CODEX_FIELDS,
       statusFields: [],
       panelFields: [],
@@ -240,7 +240,7 @@ describe("deriveDisplayModel applies configured-zone health", () => {
         },
       ],
     };
-    const model = deriveDisplayModel("google", googleResult, {
+    const model = deriveDisplayModel("google", "google", googleResult, {
       fieldDefs: GOOGLE_FIELDS,
       statusFields: ["used_percent_session", "reset_at_session"],
       panelFields: [
@@ -281,7 +281,7 @@ describe("deriveDisplayModel owns diagnostics and reset pairing", () => {
   });
 
   it("lets a panel percent field claim a reset also used by a status-only field", () => {
-    const model = deriveDisplayModel("codex", result, {
+    const model = deriveDisplayModel("codex", "codex", result, {
       fieldDefs: CODEX_FIELDS,
       statusFields: ["used_percent_primary"],
       panelFields: ["reset_at_primary", "remaining_percent_primary"],

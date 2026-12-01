@@ -1,8 +1,8 @@
 import Clutter from "gi://Clutter";
 import type Gio from "gi://Gio";
 
-import type { ProviderName } from "../constants.js";
 import { gettext as _ } from "../helpers/gettext.js";
+import type { MonitorId } from "../helpers/monitors.js";
 import type { ReaderResult } from "../readers/base.js";
 import { cycleTab, resolveActiveTab } from "./cockpitModel.js";
 import type { CockpitTab } from "./cockpitModel.js";
@@ -22,14 +22,14 @@ import { cockpitMessages } from "./viewMessages.js";
 type BodyState =
   | { kind: "empty"; phase: ViewPhase }
   | { kind: "overview" }
-  | { kind: "detail"; provider: ProviderName };
+  | { kind: "detail"; monitorId: MonitorId };
 
 /** Thin coordinator: owns tab state and delegates rendering to focused renderers. */
 export class GaugesPanelSection extends PanelStyleSection {
   private readonly _overview: OverviewRenderer;
   private readonly _detail: DetailRenderer;
   private _activeTab: CockpitTab = "overview";
-  private _enabledProviders: ProviderName[] = [];
+  private _enabledMonitors: MonitorId[] = [];
   private _lastContext: PanelRenderContext;
 
   constructor(settings: Gio.Settings, shell: PanelShell) {
@@ -46,7 +46,7 @@ export class GaugesPanelSection extends PanelStyleSection {
       selectTab: (tab, focusTabButton) => this.selectTab(tab, focusTabButton),
       handleArrowNavigation: (event) => this._handleArrowNavigation(event),
       getActiveTab: () => this._activeTab,
-      getEnabledProviders: () => this._enabledProviders,
+      getEnabledMonitors: () => this._enabledMonitors,
     };
     this._overview = new OverviewRenderer(host);
     this._detail = new DetailRenderer(host);
@@ -59,7 +59,7 @@ export class GaugesPanelSection extends PanelStyleSection {
   }
 
   selectTab(tab: CockpitTab, focusTabButton = false): void {
-    const resolved = resolveActiveTab(tab, this._enabledProviders);
+    const resolved = resolveActiveTab(tab, this._enabledMonitors);
     if (resolved === this._activeTab && !focusTabButton) return;
     this._activeTab = resolved;
     this.render(this._lastContext);
@@ -70,11 +70,11 @@ export class GaugesPanelSection extends PanelStyleSection {
     this._lastContext = context;
     const results = context.view.results;
     const locale = context.view.locale;
-    const enabledProviders = [...context.view.activeProviders];
+    const enabledMonitors = [...context.view.activeMonitors];
 
-    this._enabledProviders = enabledProviders;
-    this._activeTab = resolveActiveTab(this._activeTab, enabledProviders);
-    this._overview.syncTabHeader(enabledProviders, context.view.models);
+    this._enabledMonitors = enabledMonitors;
+    this._activeTab = resolveActiveTab(this._activeTab, enabledMonitors);
+    this._overview.syncTabHeader(enabledMonitors, context.view.models, context.view.displayNames);
 
     const nextState = this._resolveBodyState(context.view.phase, results);
     const view: ProviderViewContext =
@@ -84,7 +84,7 @@ export class GaugesPanelSection extends PanelStyleSection {
     if (nextState.kind === "overview") {
       this._overview.render({
         models: context.view.models,
-        enabledProviders,
+        enabledMonitors,
         displayNames: context.view.displayNames,
       });
       return;
@@ -92,7 +92,7 @@ export class GaugesPanelSection extends PanelStyleSection {
 
     if (nextState.kind === "detail") {
       const model = context.view.models.find(
-        (candidate) => candidate.provider === nextState.provider,
+        (candidate) => candidate.monitorId === nextState.monitorId,
       );
       if (model) this._detail.render({ model, locale });
     }
@@ -100,7 +100,7 @@ export class GaugesPanelSection extends PanelStyleSection {
 
   private _resolveBodyState(
     phase: ViewPhase,
-    results: ReadonlyMap<ProviderName, ReaderResult>,
+    results: ReadonlyMap<MonitorId, ReaderResult>,
   ): BodyState {
     if (phase === "empty" || phase === "loading") return { kind: "empty", phase };
 
@@ -109,19 +109,19 @@ export class GaugesPanelSection extends PanelStyleSection {
     const result = results.get(this._activeTab);
     if (!result) return { kind: "empty", phase: "loading" };
 
-    return { kind: "detail", provider: this._activeTab };
+    return { kind: "detail", monitorId: this._activeTab };
   }
 
   private _handleArrowNavigation(event: Clutter.Event): boolean {
-    if (this._enabledProviders.length === 0) return Clutter.EVENT_PROPAGATE;
+    if (this._enabledMonitors.length === 0) return Clutter.EVENT_PROPAGATE;
     const symbol = event.get_key_symbol();
     if (symbol === Clutter.KEY_Left || symbol === Clutter.KEY_KP_Left) {
-      const prev = cycleTab(this._activeTab, this._enabledProviders, -1);
+      const prev = cycleTab(this._activeTab, this._enabledMonitors, -1);
       this.selectTab(prev, true);
       return Clutter.EVENT_STOP;
     }
     if (symbol === Clutter.KEY_Right || symbol === Clutter.KEY_KP_Right) {
-      const next = cycleTab(this._activeTab, this._enabledProviders, 1);
+      const next = cycleTab(this._activeTab, this._enabledMonitors, 1);
       this.selectTab(next, true);
       return Clutter.EVENT_STOP;
     }

@@ -1,13 +1,13 @@
 import GLib from "gi://GLib";
 
 import { assertEqual } from "../helpers/assert.js";
-import { MockSettings } from "../mocks/mock-settings.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 const { ClaudeReader } = await import("../../dist/readers/claude.js");
 
 export async function run() {
   const name = "Claude raw OAuth normalization classifies usable and invalid wire responses";
-  const reader = new ClaudeReader(new MockSettings(), "claude");
+  const reader = new ClaudeReader(monitorFor("claude"));
   const path = GLib.filename_from_uri(
     GLib.Uri.resolve_relative(
       import.meta.url,

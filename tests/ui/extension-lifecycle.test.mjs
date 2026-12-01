@@ -20,8 +20,16 @@ function indicator() {
     },
     Extension: StubExtension,
     GLib: glib,
-    PROVIDER_NAMES: [],
-    normalizeProvidersOrder: (a) => a,
+    normalizeMonitorOrder: (values, known) => values.filter((value) => known.includes(value)),
+    MonitorStore: class {
+      onChange() {}
+      list() {
+        return [];
+      }
+      watch() {}
+      unwatch() {}
+      destroy() {}
+    },
     readerResultsEqual: (a, b) => JSON.stringify(a.fields) === JSON.stringify(b.fields),
     currentRefreshInterval: () => 10,
     ReaderStatus: { ERROR: "ERROR" },
@@ -36,8 +44,13 @@ function indicator() {
     _destroyed: false,
     _refreshGeneration: 0,
     _pendingRefreshes: 0,
+    _monitors: new Map([["codex", { id: "codex", provider: "codex", enabled: true }]]),
     _readers: new Map(),
     _results: new Map(),
+    _store: {
+      onChange() {},
+      destroy() {},
+    },
     _stableReads: 0,
     _refreshSourceId: null,
     _refreshStopSourceId: null,

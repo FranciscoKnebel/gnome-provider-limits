@@ -649,3 +649,53 @@ msgstr "Reordene os campos ativos com os botões de seta ou arrastando."
 
 msgid "No fields selected."
 msgstr "Nenhum campo selecionado."
+
+#: src/ui/prefs/monitor-page.ts
+msgid "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login."
+msgstr "Diretório com auth.json e logs_2.sqlite. Faça login com CODEX_HOME=DIR codex login."
+
+msgid "Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login."
+msgstr "Diretório com .credentials.json. Faça login com CLAUDE_CONFIG_DIR=DIR claude login."
+
+msgid "Directory with opencode.db and auth.json for this account."
+msgstr "Diretório com opencode.db e auth.json desta conta."
+
+msgid "Move monitor up"
+msgstr "Mover monitor para cima"
+
+msgid "Move monitor down"
+msgstr "Mover monitor para baixo"
+
+msgid "Remove monitor"
+msgstr "Remover monitor"
+
+msgid "Use a different file for each monitor of the same provider."
+msgstr "Use um arquivo diferente para cada monitor do mesmo provedor."
+
+msgid "State directory"
+msgstr "Diretório de estado"
+
+msgid "Monitors"
+msgstr "Monitores"
+
+msgid "Add monitor"
+msgstr "Adicionar monitor"
+
+msgid "Configure another account of the same provider."
+msgstr "Configure outra conta do mesmo provedor."
+
+msgid "Add"
+msgstr "Adicionar"
+
+msgid "Provider"
+msgstr "Provedor"
+
+msgid "Active monitors"
+msgstr "Monitores ativos"
+
+msgid "Enable, configure, and reorder monitors. Expand one to edit its source and fields."
+msgstr "Ative, configure e reordene monitores. Expanda um para editar sua origem e seus campos."
+
+msgid "No monitors configured."
+msgstr "Nenhum monitor configurado."
+

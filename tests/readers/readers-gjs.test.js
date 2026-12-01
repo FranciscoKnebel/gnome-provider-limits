@@ -1,7 +1,7 @@
 import GLib from "gi://GLib";
 
 import { assert, assertDeepEqual, assertEqual, assertNotNull } from "../helpers/assert.js";
-import { MockSettings } from "../mocks/mock-settings.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 export async function run() {
   const results = [];
@@ -23,13 +23,12 @@ export async function run() {
   // ---------- BaseReader ----------
   // Test via a concrete anonymous subclass
   try {
-    const settings = new MockSettings();
     const ConcreteReader = class extends BaseReader {
       async read() {
         return this._errorResult("not impl", ["test"]);
       }
     };
-    const reader = new ConcreteReader(settings, "test-provider");
+    const reader = new ConcreteReader(monitorFor("codex", { provider: "test-provider" }));
     assertNotNull(reader, "reader created");
 
     const field = reader._makeField("f1", 42, FieldStatus.OK);
@@ -118,8 +117,7 @@ export async function run() {
 
   // ---------- CodexReader._parsePayload ----------
   try {
-    const settings = new MockSettings({ "codex-cli-path": "" });
-    const codex = new CodexReader(settings, "codex");
+    const codex = new CodexReader(monitorFor("codex"));
     const validPayload = {
       rate_limits: {
         limit_reached: false,
@@ -157,8 +155,7 @@ export async function run() {
 
   // A zero-credit summary has no expiration: the expire field must not be OK with a null value.
   try {
-    const settings = new MockSettings({ "codex-cli-path": "" });
-    const codex = new CodexReader(settings, "codex");
+    const codex = new CodexReader(monitorFor("codex"));
     const zeroCreditsPayload = {
       rate_limits: {
         limit_reached: false,
@@ -187,8 +184,7 @@ export async function run() {
 
   // With an actual expiration the same field is OK and carries the epoch seconds.
   try {
-    const settings = new MockSettings({ "codex-cli-path": "" });
-    const codex = new CodexReader(settings, "codex");
+    const codex = new CodexReader(monitorFor("codex"));
     const expiresAt = Math.floor(Date.parse("2026-11-30T12:00:00Z") / 1000);
     const payloadWithExpiry = {
       rate_limits: {
@@ -216,8 +212,7 @@ export async function run() {
   }
 
   try {
-    const settings = new MockSettings({ "codex-cli-path": "" });
-    const codex = new CodexReader(settings, "codex");
+    const codex = new CodexReader(monitorFor("codex"));
     const emptyPayload = { rate_limits: {} };
     const result = codex._parsePayload(emptyPayload, ["test"]);
     // Every field is UNAVAILABLE without window data, so the result is ERROR.
@@ -233,8 +228,7 @@ export async function run() {
 
   // ---------- ClaudeReader._parsePayload ----------
   try {
-    const settings = new MockSettings({ "claude-cli-path": "" });
-    const claude = new ClaudeReader(settings, "claude");
+    const claude = new ClaudeReader(monitorFor("claude"));
     const validPayload = {
       five_hour: { used_percent: 25, reset_at: Date.now() / 1000 + 3600 },
       seven_day: { used_percent: 60, reset_at: Date.now() / 1000 + 86400 },
@@ -256,8 +250,7 @@ export async function run() {
   }
 
   try {
-    const settings = new MockSettings({ "claude-cli-path": "" });
-    const claude = new ClaudeReader(settings, "claude");
+    const claude = new ClaudeReader(monitorFor("claude"));
     const emptyPayload = {};
     const errResult = claude._parsePayload(emptyPayload, ["test"]);
     assertEqual(errResult.status, ReaderStatus.ERROR, "empty payload returns ERROR");
@@ -272,8 +265,7 @@ export async function run() {
 
   // ---------- OpenCodeReader._parseResult ----------
   try {
-    const settings = new MockSettings();
-    const oc = new OpenCodeReader(settings, "opencode");
+    const oc = new OpenCodeReader(monitorFor("opencode"));
     const nowSec = Math.floor(Date.now() / 1000);
     const usage = {
       rolling: { status: "ok", percent: 0, reset_at: nowSec + 3600 },
@@ -299,8 +291,7 @@ export async function run() {
 
   // ---------- OpenCodeReader._parseResult without API data ----------
   try {
-    const settings = new MockSettings();
-    const oc = new OpenCodeReader(settings, "opencode");
+    const oc = new OpenCodeReader(monitorFor("opencode"));
     const result = oc._parseResult(null, { totalCost: 1.5, sessionsCount: 3 }, ["disk"]);
     assertEqual(result.status, ReaderStatus.PARTIAL, "missing usage returns PARTIAL");
     const used = result.fields.find((f) => f.name === "used_percent_rolling");
@@ -339,12 +330,11 @@ export async function run() {
 
   // ---------- BaseReader destroy() is callable ----------
   try {
-    const settings = new MockSettings();
     const r = new (class extends BaseReader {
       async read() {
         return this._errorResult("", []);
       }
-    })(settings, "x");
+    })(monitorFor("codex"));
     r.destroy();
     results.push({ name: "BaseReader.destroy() is callable", passed: true });
   } catch (e) {
@@ -362,7 +352,7 @@ export async function run() {
     [
       "codex",
       () =>
-        new CodexReader(new MockSettings(), "codex")._parsePayload(
+        new CodexReader(monitorFor("codex"))._parsePayload(
           {
             rate_limits: { limit_reached: false, primary: { used_percent: 10 }, secondary: {} },
             plan_type: "plus",
@@ -374,7 +364,7 @@ export async function run() {
     [
       "claude",
       () =>
-        new ClaudeReader(new MockSettings(), "claude")._parsePayload(
+        new ClaudeReader(monitorFor("claude"))._parsePayload(
           { five_hour: { used_percent: 10 }, seven_day: {}, extra_usage: {} },
           ["test"],
         ).fields,
@@ -382,7 +372,7 @@ export async function run() {
     [
       "opencode",
       () =>
-        new OpenCodeReader(new MockSettings(), "opencode")._parseResult(
+        new OpenCodeReader(monitorFor("opencode"))._parseResult(
           null,
           { totalCost: 1.5, sessionsCount: 3 },
           ["test"],
@@ -391,7 +381,7 @@ export async function run() {
     [
       "grok",
       () =>
-        new GrokReader(new MockSettings(), "grok")._fieldsFromUsage(
+        new GrokReader(monitorFor("grok"))._fieldsFromUsage(
           { usedPercent: null, resetAt: null, prepaidBalance: null, unifiedBilling: null },
           null,
         ),
@@ -399,7 +389,7 @@ export async function run() {
     [
       "cursor",
       () =>
-        new CursorReader(new MockSettings(), "cursor")._fieldsFromUsage(
+        new CursorReader(monitorFor("cursor"))._fieldsFromUsage(
           {
             usedPercentCredits: null,
             usedPercentAuto: null,
@@ -416,7 +406,7 @@ export async function run() {
     [
       "google",
       () =>
-        new GoogleReader(new MockSettings(), "google")._fieldsFromUsage(
+        new GoogleReader(monitorFor("google"))._fieldsFromUsage(
           {
             session: {
               state: "present",

@@ -1,5 +1,4 @@
-import type Gio from "gi://Gio";
-
+import { defaultValuesFor } from "../../src/helpers/monitors.js";
 import {
   BaseReader,
   FieldStatus,
@@ -45,7 +44,7 @@ class LastGoodTestReader extends BaseReader {
 }
 
 describe("last-known-good", () => {
-  const settings: Gio.Settings = Object.create(null);
+  const monitor = { id: "codex", ...defaultValuesFor("codex") };
   const field: FieldResult = {
     name: "used_percent_primary",
     value: 42,
@@ -61,7 +60,7 @@ describe("last-known-good", () => {
   };
 
   it("returns an error when nothing was ever read", () => {
-    const reader = new LastGoodTestReader(settings, "codex");
+    const reader = new LastGoodTestReader(monitor);
     const result = reader.lastGoodOrError("all paths failed", ["disk"]);
 
     expect(result.status).toBe(ReaderStatus.ERROR);
@@ -70,7 +69,7 @@ describe("last-known-good", () => {
   });
 
   it("carries a recent result over as PARTIAL", () => {
-    const reader = new LastGoodTestReader(settings, "codex");
+    const reader = new LastGoodTestReader(monitor);
     reader.setLastGood(good);
 
     const result = reader.lastGoodOrError("all paths failed", ["disk"]);
@@ -84,21 +83,21 @@ describe("last-known-good", () => {
   });
 
   it("rejects results older than the max age", () => {
-    const reader = new LastGoodTestReader(settings, "codex");
+    const reader = new LastGoodTestReader(monitor);
     reader.setLastGood({ ...good, lastUpdated: Date.now() - LAST_GOOD_MAX_AGE_MS - 5_000 });
 
     expect(reader.lastGoodOrError("all paths failed", []).status).toBe(ReaderStatus.ERROR);
   });
 
   it("accepts results just inside the max age", () => {
-    const reader = new LastGoodTestReader(settings, "codex");
+    const reader = new LastGoodTestReader(monitor);
     reader.setLastGood({ ...good, lastUpdated: Date.now() - LAST_GOOD_MAX_AGE_MS + 5_000 });
 
     expect(reader.lastGoodOrError("all paths failed", []).status).toBe(ReaderStatus.PARTIAL);
   });
 
   it("_finalizeResult remembers usable results", () => {
-    const reader = new LastGoodTestReader(settings, "codex");
+    const reader = new LastGoodTestReader(monitor);
     const partial: ReaderResult = { ...good, status: ReaderStatus.PARTIAL };
 
     expect(reader.finalize(partial, ["disk"], "fallback")).toBe(partial);
@@ -119,7 +118,7 @@ describe("last-known-good", () => {
   });
 
   it("_finalizeResult does not remember error results", () => {
-    const reader = new LastGoodTestReader(settings, "codex");
+    const reader = new LastGoodTestReader(monitor);
     const error: ReaderResult = {
       provider: "codex",
       status: ReaderStatus.ERROR,

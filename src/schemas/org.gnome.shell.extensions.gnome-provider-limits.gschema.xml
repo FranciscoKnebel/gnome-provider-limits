@@ -3,6 +3,18 @@
   <schema id="org.gnome.shell.extensions.gnome-provider-limits"
           path="/org/gnome/shell/extensions/gnome-provider-limits/">
 
+    <!-- Globals: monitor configuration -->
+    <key name="settings-version" type="i">
+      <default>0</default>
+      <summary>Settings schema version</summary>
+      <description>Version of the persisted settings layout. Used to run one-time migrations.</description>
+    </key>
+    <key name="monitor-order" type="as">
+      <default>[]</default>
+      <summary>Monitor display order</summary>
+      <description>Ordered monitor IDs shown in the status bar and panel. Empty until migration creates the first monitor.</description>
+    </key>
+
     <!-- Globals: adaptive refresh -->
     <key name="refresh-short-interval-seconds" type="i">
       <default>10</default>
@@ -62,6 +74,13 @@
       <summary>Providers display order</summary>
       <description>Order in which providers appear in the status bar and panel.</description>
     </key>
+
+    <!--
+      Legacy per-provider keys. Kept so an older extension can still read the
+      configuration after a downgrade, and used as the per-provider template
+      when a new monitor is created. Runtime code must read monitor instances
+      from the relocatable schema below instead of these keys.
+    -->
 
     <!-- Per-provider: Codex -->
     <key name="codex-enabled" type="b">
@@ -255,5 +274,62 @@
       <description>Fields shown for Google in the panel, in display order.</description>
     </key>
 
+  </schema>
+
+  <!-- Relocatable: one instance per monitor at /org/gnome/shell/extensions/gnome-provider-limits/monitors/<id>/ -->
+  <schema id="org.gnome.shell.extensions.gnome-provider-limits.monitor">
+    <key name="provider" type="s">
+      <choices>
+        <choice value="codex"/>
+        <choice value="claude"/>
+        <choice value="opencode"/>
+        <choice value="grok"/>
+        <choice value="cursor"/>
+        <choice value="google"/>
+      </choices>
+      <default>'codex'</default>
+      <summary>Provider type</summary>
+      <description>Provider whose local state this monitor reads.</description>
+    </key>
+    <key name="enabled" type="b">
+      <default>true</default>
+      <summary>Monitor enabled</summary>
+      <description>Whether this monitor appears in the status bar and panel.</description>
+    </key>
+    <key name="display-name" type="s">
+      <default>''</default>
+      <summary>Monitor display name</summary>
+      <description>Full display name for this monitor in the panel and preferences.</description>
+    </key>
+    <key name="display-name-short" type="s">
+      <default>''</default>
+      <summary>Monitor short display name</summary>
+      <description>Compact label for this monitor in the status bar.</description>
+    </key>
+    <key name="auth-path" type="s">
+      <default>''</default>
+      <summary>Authentication file</summary>
+      <description>Path to this monitor's credential file for auth-file providers. Empty uses provider defaults.</description>
+    </key>
+    <key name="cli-path" type="s">
+      <default>''</default>
+      <summary>CLI path</summary>
+      <description>Path to the CLI binary for monitors that invoke a CLI. Empty means auto-detect in PATH.</description>
+    </key>
+    <key name="state-dir" type="s">
+      <default>''</default>
+      <summary>State directory</summary>
+      <description>Per-monitor local state directory, such as CODEX_HOME or CLAUDE_CONFIG_DIR. Empty uses provider defaults.</description>
+    </key>
+    <key name="status-fields" type="as">
+      <default>[]</default>
+      <summary>Monitor status bar fields</summary>
+      <description>Fields shown for this monitor in the status bar, in display order.</description>
+    </key>
+    <key name="panel-fields" type="as">
+      <default>[]</default>
+      <summary>Monitor panel fields</summary>
+      <description>Fields shown for this monitor in the panel, in display order.</description>
+    </key>
   </schema>
 </schemalist>

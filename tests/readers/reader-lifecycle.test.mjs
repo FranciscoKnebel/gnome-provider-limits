@@ -28,6 +28,7 @@ for (const phase of ["auth", "billing", "settings"])
         },
       },
       GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
+      monitorAuthPath: (monitor) => monitor.authPath ?? null,
       BaseReader: class {
         destroy() {}
         _lastGoodOrError() {
@@ -58,7 +59,7 @@ for (const phase of ["auth", "billing", "settings"])
       TokenError: MockTokenError,
     });
     const reader = new K();
-    reader.settings = { get_string: () => "" };
+    reader.monitor = { id: "test-grok", provider: "grok", authPath: "" };
     const pending = reader.read();
     const settled = Promise.allSettled([pending]);
     await new Promise((resolve) => setImmediate(resolve));
@@ -97,6 +98,7 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
         },
       },
       GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
+      monitorAuthPath: (monitor) => monitor.authPath ?? null,
       BaseReader: class {
         destroy() {}
         _lastGoodOrError() {
@@ -140,7 +142,7 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
       TokenError: MockTokenError,
     });
     const reader = new K();
-    reader.settings = { get_string: () => "/synthetic/auth.json" };
+    reader.monitor = { id: "test-cursor", provider: "cursor", authPath: "/synthetic/auth.json" };
     const pending = reader.read();
     const settled = Promise.allSettled([pending]);
     await new Promise((resolve) => setImmediate(resolve));
@@ -199,6 +201,7 @@ for (const phase of ["auth", "refresh", "quota", "tier"])
         get_home_dir: () => "/home/tester",
         build_filenamev: (parts) => parts.join("/"),
       },
+      monitorAuthPath: (monitor) => monitor.authPath ?? null,
       BaseReader: class {
         destroy() {}
         _lastGoodOrError() {
@@ -269,7 +272,11 @@ for (const phase of ["auth", "refresh", "quota", "tier"])
       TokenError: MockTokenError,
     });
     const reader = new K();
-    reader.settings = { get_string: () => "/synthetic/oauth_creds.json" };
+    reader.monitor = {
+      id: "test-google",
+      provider: "google",
+      authPath: "/synthetic/oauth_creds.json",
+    };
     const pending = reader.read();
     const settled = Promise.allSettled([pending]);
     await new Promise((resolve) => setImmediate(resolve));

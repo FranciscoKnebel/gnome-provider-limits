@@ -19,14 +19,12 @@ function loadProviderSettings() {
 function loadViewContext() {
   const derivations = [];
   const api = load("src/ui/viewContext.ts", "({ viewContextFor, resolveViewPhase })", {
-    PROVIDER_NAMES,
-    providerRecord: (make) =>
-      Object.fromEntries(PROVIDER_NAMES.map((provider) => [provider, make(provider)])),
-    deriveDisplayModel: (provider, result, options) => {
-      derivations.push({ provider, result, options });
+    normalizeMonitorOrder: (values, known) => values.filter((value) => known.includes(value)),
+    ReaderStatus: { DISABLED: "disabled", OK: "ok" },
+    deriveDisplayModel: (monitorId, provider, result, options) => {
+      derivations.push({ monitorId, provider, result, options });
       return undefined;
     },
-    ...loadProviderSettings(),
   });
   return { ...api, derivations: () => derivations };
 }
@@ -59,37 +57,59 @@ test("active providers have one canonical selector across rendering paths", () =
   assert.deepEqual(Array.from(resolveActiveProviders(settingsWith({}), new Map(), new Map())), []);
 });
 
-test("the view snapshot exposes one consistent set of provider settings", () => {
-  const { resolveActiveProviders } = loadProviderSettings();
+test("the view snapshot exposes one consistent set of monitor settings", () => {
   const { viewContextFor, derivations } = loadViewContext();
-  const settings = settingsWith({
-    "providers-order": ["opencode", "codex"],
-    "codex-enabled": true,
-    "codex-display-name": "Codex Pro",
-    "codex-display-name-short": "CX",
-    "codex-status-fields": ["used_percent_primary"],
-    "codex-panel-fields": ["reset_at_primary"],
-  });
+  const settings = settingsWith({ "monitor-order": ["opencode", "codex"] });
+  const monitors = new Map([
+    [
+      "opencode",
+      {
+        id: "opencode",
+        provider: "opencode",
+        enabled: true,
+        displayName: "OpenCode Go",
+        shortDisplayName: "opc",
+        statusFields: [],
+        panelFields: [],
+      },
+    ],
+    [
+      "codex",
+      {
+        id: "codex",
+        provider: "codex",
+        enabled: true,
+        displayName: "Codex Pro",
+        shortDisplayName: "CX",
+        statusFields: ["used_percent_primary"],
+        panelFields: ["reset_at_primary"],
+      },
+    ],
+  ]);
   const readers = new Map();
   const results = new Map([
     ["opencode", { status: "ok" }],
     ["codex", { status: "ok" }],
   ]);
   const fieldDefs = { codex: [{ name: "used_percent_primary" }] };
-  const view = viewContextFor(settings, readers, results, fieldDefs, "en", (text) => text);
-
-  assert.deepEqual(
-    Array.from(view.activeProviders),
-    Array.from(resolveActiveProviders(settings, readers, results)),
+  const view = viewContextFor(
+    settings,
+    monitors,
+    readers,
+    results,
+    fieldDefs,
+    "en",
+    (text) => text,
   );
-  assert.deepEqual(Array.from(view.activeProviders), ["opencode", "codex"]);
+
+  assert.deepEqual(Array.from(view.activeMonitors), ["opencode", "codex"]);
   assert.equal(view.phase, "ready");
-  assert.equal(view.activeProviders.includes("codex"), true);
-  assert.equal(view.activeProviders.includes("claude"), false);
-  assert.equal(view.displayNames.codex, "Codex Pro");
+  assert.equal(view.activeMonitors.includes("codex"), true);
+  assert.equal(view.activeMonitors.includes("claude"), false);
+  assert.equal(view.displayNames.get("codex"), "Codex Pro");
   assert.equal(view.models.length, 0);
   assert.deepEqual(Object.keys(view).toSorted(), [
-    "activeProviders",
+    "activeMonitors",
     "displayNames",
     "locale",
     "models",

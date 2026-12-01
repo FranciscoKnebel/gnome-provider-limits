@@ -1,5 +1,6 @@
 import type { ProviderName } from "../constants.js";
 import { formatAbsoluteTimestamp } from "../formatters.js";
+import type { MonitorId } from "../helpers/monitors.js";
 import type { FieldDef, ReaderResult } from "../readers/base.js";
 import { isHardStatus, ReaderStatus } from "../readers/base.js";
 import { emptyMeter } from "./cairoDrawing.js";
@@ -46,7 +47,8 @@ export interface ProviderDisplayUsage {
 }
 
 /** Identity, derived view sets and their eagerly computed presentational facts. */
-export interface ProviderDisplayModel {
+export interface MonitorDisplayModel {
+  readonly monitorId: MonitorId;
   readonly provider: ProviderName;
   readonly displayName: string;
   readonly shortDisplayName: string;
@@ -141,7 +143,7 @@ function deriveDiagnostic(
   return { kind: null };
 }
 
-type DisplayModelCore = Pick<ProviderDisplayModel, "statusViews" | "panelViews" | "resets">;
+type DisplayModelCore = Pick<MonitorDisplayModel, "statusViews" | "panelViews" | "resets">;
 
 function deriveDisplayFacts(
   model: DisplayModelCore,
@@ -224,12 +226,13 @@ function deriveDisplayFacts(
   };
 }
 
-/** Assemble one provider's display envelope from explicit options, no fake context. */
+/** Assemble one monitor's display envelope from explicit options, no fake context. */
 export function deriveDisplayModel(
+  monitorId: MonitorId,
   provider: ProviderName,
   result: ReaderResult,
   options: DisplayModelOptions,
-): ProviderDisplayModel | undefined {
+): MonitorDisplayModel | undefined {
   if (result.status === ReaderStatus.DISABLED) return undefined;
 
   const { fieldDefs, statusFields, panelFields, locale, t: tr } = options;
@@ -245,6 +248,7 @@ export function deriveDisplayModel(
   const resets = deriveResetPairings(fieldDefs, result, allViews, searchOrder, panelFields);
 
   const modelBase = {
+    monitorId,
     provider,
     displayName: options.displayName,
     shortDisplayName: options.shortDisplayName,

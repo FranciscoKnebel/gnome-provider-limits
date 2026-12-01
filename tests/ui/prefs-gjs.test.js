@@ -103,13 +103,13 @@ export async function run() {
     "../../dist/ui/prefs/main-page.js",
     GLib.UriFlags.NONE,
   );
-  const providerPageUrl = GLib.Uri.resolve_relative(
+  const monitorPageUrl = GLib.Uri.resolve_relative(
     import.meta.url,
-    "../../dist/ui/prefs/provider-page.js",
+    "../../dist/ui/prefs/monitor-page.js",
     GLib.UriFlags.NONE,
   );
   const { ProviderLimitsPreferencesPage } = await import(mainPageUrl);
-  const { ProviderExpanderRow } = await import(providerPageUrl);
+  const { MonitorExpanderRow } = await import(monitorPageUrl);
   const gettextUrl = GLib.Uri.resolve_relative(
     import.meta.url,
     "../../dist/helpers/gettext.js",
@@ -121,10 +121,7 @@ export async function run() {
   // Test 1: ProviderLimitsPreferencesPage can be constructed
   try {
     const settings = new MockSettings({
-      "providers-order": ["codex", "claude", "opencode"],
-      "codex-enabled": true,
-      "claude-enabled": false,
-      "opencode-enabled": true,
+      "monitor-order": [],
       "refresh-short-interval-seconds": 10,
       "refresh-long-interval-seconds": 120,
       "refresh-stable-reads-threshold": 3,
@@ -156,22 +153,22 @@ export async function run() {
     });
   }
 
-  // Test 2: ProviderExpanderRow can be constructed for each provider with the configured title
+  // Test 2: MonitorExpanderRow can be constructed for each provider with the configured title
   for (const provider of Object.keys(PROVIDER_DISPLAY_NAMES)) {
-    const name = `ProviderExpanderRow is constructable for ${provider}`;
+    const name = `MonitorExpanderRow is constructable for ${provider}`;
     try {
       const displayName = PROVIDER_DISPLAY_NAMES[provider];
       const settings = new MockSettings({
-        [`${provider}-enabled`]: true,
-        [`${provider}-display-name`]: displayName,
-        [`${provider}-display-name-short`]: provider,
-        [`${provider}-cli-path`]: "",
-        [`${provider}-status-fields`]: [],
-        [`${provider}-panel-fields`]: [],
+        [`enabled`]: true,
+        [`display-name`]: displayName,
+        [`display-name-short`]: provider,
+        [`cli-path`]: "",
+        [`status-fields`]: [],
+        [`panel-fields`]: [],
         language: "en",
       });
-      const row = new ProviderExpanderRow(settings, provider);
-      assertNotNull(row, "ProviderExpanderRow should be created");
+      const row = new MonitorExpanderRow(settings, provider, displayName, provider, provider);
+      assertNotNull(row, "MonitorExpanderRow should be created");
       assertEqual(row.title, displayName, "row title should match the display name setting");
       results.push({ name, passed: true });
     } catch (e) {
@@ -182,16 +179,16 @@ export async function run() {
   // Test 3: Settings bindings propagate to the row title
   try {
     const settings = new MockSettings({
-      "codex-enabled": true,
-      "codex-display-name": "Codex",
-      "codex-display-name-short": "CX",
-      "codex-cli-path": "",
-      "codex-status-fields": ["used_percent_primary"],
-      "codex-panel-fields": [],
+      enabled: true,
+      "display-name": "Codex",
+      "display-name-short": "CX",
+      "cli-path": "",
+      "status-fields": ["used_percent_primary"],
+      "panel-fields": [],
       language: "",
     });
 
-    const row = new ProviderExpanderRow(settings, "codex");
+    const row = new MonitorExpanderRow(settings, "codex", "Codex", "CX", "codex");
     assertNotNull(row, "row should exist");
 
     let titleChanged = false;
@@ -199,7 +196,7 @@ export async function run() {
       titleChanged = true;
     });
 
-    settings.set_string("codex-display-name", "New Name");
+    settings.set_string("display-name", "New Name");
 
     assertEqual(row.title, "New Name", "title should follow the display name setting");
     assertEqual(titleChanged, true, "changing the setting should notify the title");
@@ -215,17 +212,17 @@ export async function run() {
   // Test 4: MockSettings.set_strv emits changed:: signal
   try {
     const settings = new MockSettings({
-      "codex-status-fields": ["used_percent_primary"],
+      "status-fields": ["used_percent_primary"],
     });
 
     let signalFired = false;
-    settings.connect("changed::codex-status-fields", () => {
+    settings.connect("changed::status-fields", () => {
       signalFired = true;
     });
 
-    settings.set_strv("codex-status-fields", ["used_percent_primary", "reset_at_primary"]);
+    settings.set_strv("status-fields", ["used_percent_primary", "reset_at_primary"]);
     assertEqual(signalFired, true, "signal should fire on set_strv");
-    assertEqual(settings.get_strv("codex-status-fields").length, 2, "should have 2 fields");
+    assertEqual(settings.get_strv("status-fields").length, 2, "should have 2 fields");
     results.push({ name: "MockSettings.set_strv emits signal", passed: true });
   } catch (e) {
     results.push({ name: "MockSettings.set_strv emits signal", passed: false, error: String(e) });
@@ -234,15 +231,15 @@ export async function run() {
   // Test 5: Field Matrix toggles visibility; ordering lives in separate lists
   try {
     const settings = new MockSettings({
-      "codex-enabled": true,
-      "codex-display-name": "Codex",
-      "codex-display-name-short": "CX",
-      "codex-cli-path": "",
-      "codex-status-fields": ["used_percent_primary", "reset_at_primary"],
-      "codex-panel-fields": [],
+      enabled: true,
+      "display-name": "Codex",
+      "display-name-short": "CX",
+      "cli-path": "",
+      "status-fields": ["used_percent_primary", "reset_at_primary"],
+      "panel-fields": [],
       language: "en",
     });
-    const row = new ProviderExpanderRow(settings, "codex");
+    const row = new MonitorExpanderRow(settings, "codex", "Codex", "CX", "codex");
     const titled = findAllWidgets(
       row,
       (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)",
@@ -258,7 +255,7 @@ export async function run() {
     );
     panelToggle.active = true;
     assertEqual(
-      settings.get_strv("codex-panel-fields").includes("used_percent_primary"),
+      settings.get_strv("panel-fields").includes("used_percent_primary"),
       true,
       "toggling Panel should add the field to panel fields",
     );
@@ -275,7 +272,7 @@ export async function run() {
     assertEqual(downButtons.length, 1, "order row should have a down button");
     downButtons[0].emit("clicked");
     assertEqual(
-      JSON.stringify(settings.get_strv("codex-status-fields")),
+      JSON.stringify(settings.get_strv("status-fields")),
       JSON.stringify(["reset_at_primary", "used_percent_primary"]),
       "order list down button should reorder status fields",
     );

@@ -21,7 +21,21 @@ const PROVIDER_KEY_SUFFIXES = [
   "panel-fields",
 ] as const;
 
+const MONITOR_KEYS = [
+  "provider",
+  "enabled",
+  "display-name",
+  "display-name-short",
+  "auth-path",
+  "cli-path",
+  "state-dir",
+  "status-fields",
+  "panel-fields",
+] as const;
+
 const GLOBAL_KEYS = [
+  "settings-version",
+  "monitor-order",
   "providers-order",
   "language",
   "status-bar-position",
@@ -85,11 +99,17 @@ describe("GSettings schema keys", () => {
   const providerKeys = PROVIDER_NAMES.flatMap((name) =>
     PROVIDER_KEY_SUFFIXES.map((suffix) => `${name}-${suffix}`),
   );
-  const allowedKeys = new Set<string>([...providerKeys, ...GLOBAL_KEYS]);
+  const allowedKeys = new Set<string>([...providerKeys, ...MONITOR_KEYS, ...GLOBAL_KEYS]);
   const { xml, keys: declaredKeys } = readSchema();
 
   it("reads the schema for the extension id", () => {
     expect(xml).toContain(`id="${SCHEMA_ID}"`);
+  });
+
+  it("declares a pathless relocatable monitor schema", () => {
+    expect(xml).toContain(`<schema id="${SCHEMA_ID}.monitor">`);
+    const monitorSchema = xml.slice(xml.indexOf(`${SCHEMA_ID}.monitor`));
+    expect(monitorSchema).not.toContain("path=");
   });
 
   it("declares every per-provider key", () => {

@@ -3,6 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
+import { cliPathFor, monitorCliEnv, monitorEnv } from "../helpers/monitors.js";
 import { resolveClaudeConfigDir } from "../helpers/paths.js";
 import { runSubprocess } from "../helpers/subprocess.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
@@ -26,7 +27,7 @@ const CLI_PROBE_TIMEOUT_SECONDS = 15;
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
-export class ClaudeReader extends BaseReader<"claude"> {
+export class ClaudeReader extends BaseReader {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;
@@ -113,13 +114,13 @@ export class ClaudeReader extends BaseReader<"claude"> {
   }
 
   private _credentialsPath(): string {
-    return GLib.build_filenamev([
-      resolveClaudeConfigDir(
-        { CLAUDE_CONFIG_DIR: GLib.getenv("CLAUDE_CONFIG_DIR") },
-        GLib.get_home_dir(),
-      ),
-      ".credentials.json",
-    ]);
+    const home = GLib.get_home_dir();
+    const env = monitorEnv(
+      this.monitor,
+      { CLAUDE_CONFIG_DIR: GLib.getenv("CLAUDE_CONFIG_DIR") },
+      home,
+    );
+    return GLib.build_filenamev([resolveClaudeConfigDir(env, home), ".credentials.json"]);
   }
 
   private _getHttp(): HttpClient | null {
@@ -168,7 +169,7 @@ export class ClaudeReader extends BaseReader<"claude"> {
   private async _readFromCli(
     cancellable: Gio.Cancellable | null,
   ): Promise<ClaudeUsagePayload | null> {
-    const cliPath = this.settings.get_string("claude-cli-path")?.trim() || "claude";
+    const cliPath = cliPathFor(this.monitor);
 
     let probeDir: string | null;
     try {
@@ -187,7 +188,7 @@ export class ClaudeReader extends BaseReader<"claude"> {
         input: inputLines,
         timeoutSeconds: CLI_PROBE_TIMEOUT_SECONDS,
         cwd: probeDir,
-        env: { LC_ALL: "C" },
+        env: monitorCliEnv(this.monitor, GLib.get_home_dir()),
         cancellable: cancellable ?? undefined,
       });
       return parseClaudeCliOutput(result.stdout);

@@ -1,4 +1,3 @@
-import type { ProviderName } from "../constants.js";
 import { clampFillRatio } from "./fieldRows.js";
 
 const FILLED_SEGMENT = "▰";
@@ -12,34 +11,34 @@ export function formatSegmentedBar(ratio: number, segments = 8): string {
   return `${FILLED_SEGMENT.repeat(filled)}${EMPTY_SEGMENT.repeat(count - filled)}`;
 }
 
-export function resolveProviderExpanded(
-  provider: ProviderName,
+export function resolveProviderExpanded<K extends string>(
+  key: K,
   defaultExpanded: boolean,
-  overrides: ReadonlyMap<ProviderName, boolean>,
+  overrides: ReadonlyMap<K, boolean>,
 ): boolean {
-  const explicit = overrides.get(provider);
+  const explicit = overrides.get(key);
   if (explicit !== undefined) return explicit;
   return defaultExpanded;
 }
 
-export function areAllProvidersExpanded(
-  providers: readonly ProviderName[],
+export function areAllProvidersExpanded<K extends string>(
+  keys: readonly K[],
   defaultExpanded: boolean,
-  overrides: ReadonlyMap<ProviderName, boolean>,
+  overrides: ReadonlyMap<K, boolean>,
 ): boolean {
-  if (providers.length === 0) return false;
-  return providers.every((p) => resolveProviderExpanded(p, defaultExpanded, overrides));
+  if (keys.length === 0) return false;
+  return keys.every((key) => resolveProviderExpanded(key, defaultExpanded, overrides));
 }
 
-export function toggleAllProvidersExpanded(
-  providers: readonly ProviderName[],
+export function toggleAllProvidersExpanded<K extends string>(
+  keys: readonly K[],
   defaultExpanded: boolean,
-  overrides: ReadonlyMap<ProviderName, boolean>,
-): Map<ProviderName, boolean> {
-  const nextExpanded = !areAllProvidersExpanded(providers, defaultExpanded, overrides);
-  const next = new Map<ProviderName, boolean>(overrides);
-  for (const provider of providers) {
-    next.set(provider, nextExpanded);
+  overrides: ReadonlyMap<K, boolean>,
+): Map<K, boolean> {
+  const nextExpanded = !areAllProvidersExpanded(keys, defaultExpanded, overrides);
+  const next = new Map<K, boolean>(overrides);
+  for (const key of keys) {
+    next.set(key, nextExpanded);
   }
   return next;
 }

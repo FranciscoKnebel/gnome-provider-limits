@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 
 import { assertEqual } from "../helpers/assert.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 function encodeJson(value) {
   return [new TextEncoder().encode(JSON.stringify(value))];
@@ -25,7 +26,7 @@ export async function run() {
   };
 
   const newReader = (http, path = "/mock/google-oauth.json") => {
-    const reader = new GoogleReader({ get_string: () => path }, "google");
+    const reader = new GoogleReader(monitorFor("google", { authPath: path }));
     reader._http = {
       postForm: async () => ({}),
       postJson: async () => ({}),

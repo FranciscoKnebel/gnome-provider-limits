@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 
 import { assertEqual } from "../helpers/assert.js";
+import { monitorFor } from "../mocks/monitor-config.js";
 
 function encodeJson(value) {
   return [new TextEncoder().encode(JSON.stringify(value))];
@@ -24,7 +25,7 @@ export async function run() {
   };
 
   const newReader = (postJson, path = "/mock/cursor-auth.json") => {
-    const reader = new CursorReader({ get_string: () => path }, "cursor");
+    const reader = new CursorReader(monitorFor("cursor", { authPath: path }));
     reader._http = { postJson, destroy() {} };
     return reader;
   };

@@ -31,4 +31,5 @@ function run(command, args) {
 
 run(NPM, ["run", "compile:mo"]);
 run(NPM, ["run", "build"]);
+run(NPM, ["run", "schema:compile"]);
 run("gjs", ["-m", "tests/run-gjs-tests.mjs"]);
