@@ -359,7 +359,7 @@ _Avoid_: Language label, display name (when referring to the sentinel msgid).
 **Refresh**:
 A read cycle of all enabled readers, manual or scheduled. Started by
 `refresh()` in `extension.ts`, runs all readers in parallel (`Promise.allSettled`).
-Has a generation counter (`_refreshGeneration`) to discard stale cycles.
+A generation counter discards stale cycles.
 _Avoid_: Update, sync, poll.
 
 **Force Refresh**:
@@ -394,12 +394,11 @@ _Avoid_: Cache, snapshot, stale copy.
 
 **Running Refresh**:
 State in which at least one `Refresh` cycle is in progress. Tracked by a
-counter of concurrent cycles (`_pendingRefreshes`) on the extension; the
+counter of concurrent cycles; the
 `Running Refresh Indicator` is on while the counter is greater than zero.
 The "Force refresh" button is blocked while a `Running Refresh` is in
 progress, but scheduled refreshes can still overlap with a manual one.
-Only the winning run (the one whose generation matches `_refreshGeneration`
-at completion) updates `Last Refresh At`; discarded runs still decrement
+Only the winning run (the one with the latest generation at completion) updates `Last Refresh At`; discarded runs still decrement
 the counter.
 _Avoid_: Busy, loading, in-flight.
 

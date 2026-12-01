@@ -163,5 +163,26 @@ export async function run() {
     store.destroy();
   });
 
+  await test("release disconnects the watch and discards the instance without resetting values", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings);
+    const id = store.add("codex");
+    const monitor = store.settingsFor(id);
+    const seen = [];
+    store.onChange((changedId, key) => seen.push([changedId, key]));
+    store.watch(id);
+    monitor.set_string("display-name", "Before");
+    store.release(id);
+    monitor.set_string("display-name", "After");
+    assertDeepEqual(seen, [[id, "display-name"]], "released watch should not dispatch");
+    const reopened = store.settingsFor(id);
+    assertEqual(reopened === monitor, false, "release should discard the cached instance");
+    assertEqual(reopened.get_string("display-name"), "After", "release must preserve settings");
+    store.remove(id);
+    store.destroy();
+  });
+
   return results;
 }

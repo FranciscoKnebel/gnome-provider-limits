@@ -16,6 +16,10 @@ function indicator(onChangeCapture) {
   glib.getenv = () => null;
   let disposed = false;
   const calls = [];
+  const RefreshCoordinator = load("src/helpers/refresh-coordinator.ts", "RefreshCoordinator", {
+    readerResultsEqual: (a, b) => JSON.stringify(a.fields) === JSON.stringify(b.fields),
+    ReaderStatus: { ERROR: "error" },
+  });
   const K = load("src/extension.ts", "ProviderLimitsIndicator", {
     GObject: { registerClass: (k) => k },
     PanelMenu: {
@@ -44,16 +48,18 @@ function indicator(onChangeCapture) {
         return null;
       }
       watch() {}
-      unwatch() {}
+      release() {}
       destroy() {}
     },
-    readerResultsEqual: (a, b) => JSON.stringify(a.fields) === JSON.stringify(b.fields),
+    RefreshCoordinator,
     currentRefreshInterval: () => 10,
     ReaderStatus: { ERROR: "ERROR" },
     DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS: 10,
     PROVIDER_FIELDS: {},
     resolveLocale: () => "en",
-    viewContextFor: () => ({ marker: "view" }),
+    viewContextFor: (monitors) => ({
+      ids: [...monitors.values()].filter((m) => m.enabled).map((m) => m.id),
+    }),
     CodexReader: class {
       constructor(monitor) {
         this.monitor = monitor;
@@ -73,16 +79,12 @@ function indicator(onChangeCapture) {
   const i = new K();
   Object.assign(i, {
     _destroyed: false,
-    _refreshGeneration: 0,
-    _pendingRefreshes: 0,
     _monitors: new Map([["codex", { id: "codex", provider: "codex", enabled: true }]]),
     _readers: new Map(),
-    _results: new Map(),
     _store: {
       onChange() {},
       destroy() {},
     },
-    _stableReads: 0,
     _refreshSourceId: null,
     _refreshStopSourceId: null,
     _renderDebounceId: null,
@@ -107,6 +109,7 @@ function indicator(onChangeCapture) {
       },
     },
   });
+  i._refresh = i._createRefreshCoordinator();
   return { i, glib, calls };
 }
 
@@ -117,10 +120,10 @@ test("stable Refresh updates visible timestamps/countdowns while Panel is open",
   await i.refresh();
   at = 200;
   await i.refresh();
-  assert.equal(i._stableReads, 1);
+  assert.equal(i._refresh.stableReads, 1);
   assert.equal(calls.filter(([name]) => name === "panel").length, 2);
   assert.equal(calls.filter(([name]) => name === "status").length, 2);
-  assert.equal(i._results.get("codex").lastUpdated, 200);
+  assert.equal(i._refresh.results.get("codex").lastUpdated, 200);
 });
 
 test("scheduled timer releases its ID before dispatch, including overlapping Refresh", async () => {
@@ -158,7 +161,6 @@ for (const elapsed of [0, 3000])
     }
     assert.equal(calls.length, before);
     assert.equal(glib.sources.size, 0);
-    assert.equal(i._pendingRefreshes, 0);
     await i.refresh();
     assert.equal(calls.length, before);
   });
@@ -180,7 +182,7 @@ test("disabled monitors stay watched and are recreated when re-enabled", async (
     list: () => [...configs.values()],
     get: (id) => configs.get(id) ?? null,
     watch: (id) => watched.add(id),
-    unwatch: (id) => watched.delete(id),
+    release: (id) => watched.delete(id),
     destroy() {},
   };
   i._settings = {
@@ -208,5 +210,81 @@ test("disabled monitors stay watched and are recreated when re-enabled", async (
   handler("codex", "enabled");
   assert.equal(i._readers.size, 1, "re-enabling recreates the reader");
   assert.ok(watched.has("codex"), "monitor is still watched");
+  i.destroy();
+});
+
+for (const action of ["disable", "remove"]) {
+  test(`${action} renders immediately while another Reader is pending`, async () => {
+    const { i, calls } = indicator();
+    const configs = new Map([
+      ["codex", { id: "codex", provider: "codex", enabled: true }],
+      ["claude", { id: "claude", provider: "claude", enabled: true }],
+    ]);
+    const watched = new Set();
+    let changed;
+    let orderChanged;
+    let complete;
+    i._monitors = new Map();
+    i._store = {
+      onChange: (handler) => {
+        changed = handler;
+      },
+      list: () => [...configs.values()],
+      get: (id) => configs.get(id) ?? null,
+      watch: (id) => watched.add(id),
+      release: (id) => watched.delete(id),
+      destroy() {},
+    };
+    i._settings = {
+      get_int: () => 10,
+      get_string: () => "",
+      connect: (signal, handler) => {
+        if (signal === "changed::monitor-order") orderChanged = handler;
+        return 1;
+      },
+      disconnect() {},
+    };
+    i._connectSettingsSignals();
+    i._reconcileMonitors();
+    i._readers.set("claude", {
+      read: () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+      destroy() {},
+    });
+    if (action === "disable") {
+      configs.set("codex", { ...configs.get("codex"), enabled: false });
+      changed("codex", "enabled");
+    } else {
+      configs.delete("codex");
+      orderChanged();
+      assert.equal(watched.has("codex"), false);
+    }
+    const rendered = calls.filter(([name]) => name === "panel");
+    assert.equal(rendered.length, 1);
+    assert.deepEqual(Array.from(rendered[0][1].ids), ["claude"]);
+    complete({ fields: [], status: "ok", lastUpdated: 1 });
+    await new Promise((resolve) => setImmediate(resolve));
+    i.destroy();
+  });
+}
+
+test("removing a disabled Monitor releases its watch", () => {
+  const { i } = indicator();
+  const configs = new Map([["codex", { id: "codex", provider: "codex", enabled: false }]]);
+  const watched = new Set();
+  i._monitors = new Map();
+  i._store = {
+    list: () => [...configs.values()],
+    watch: (id) => watched.add(id),
+    release: (id) => watched.delete(id),
+    destroy() {},
+  };
+  i._reconcileMonitors();
+  assert.ok(watched.has("codex"));
+  configs.clear();
+  i._reconcileMonitors();
+  assert.equal(watched.has("codex"), false);
   i.destroy();
 });

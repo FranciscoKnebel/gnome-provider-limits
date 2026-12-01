@@ -151,6 +151,11 @@ export class MonitorStore {
     this._signalIds.delete(id);
   }
 
+  release(id: MonitorId): void {
+    this.unwatch(id);
+    this._instances.delete(id);
+  }
+
   destroy(): void {
     this._handler = null;
     for (const id of this._signalIds.keys()) this.unwatch(id);

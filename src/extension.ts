@@ -14,9 +14,9 @@ import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
 import { type AnyMonitorConfig, type MonitorId } from "./helpers/monitor-identity.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
-import { readerResultsEqual } from "./helpers/reader.js";
+import { RefreshCoordinator } from "./helpers/refresh-coordinator.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
-import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";
+import type { BaseReader } from "./readers/base.js";
 import { ClaudeReader } from "./readers/claude.js";
 import { CodexReader } from "./readers/codex.js";
 import { CursorReader } from "./readers/cursor.js";
@@ -48,17 +48,13 @@ const ProviderLimitsIndicator = GObject.registerClass(
     declare _store: MonitorStore;
     declare _monitors: Map<MonitorId, AnyMonitorConfig>;
     declare _readers: Map<MonitorId, BaseReader>;
-    declare _results: Map<MonitorId, ReaderResult>;
+    declare _refresh: RefreshCoordinator;
     declare _refreshSourceId: number | null;
     declare _refreshStopSourceId: number | null;
-    declare _stableReads: number;
     declare _icon: St.Icon;
     declare _statusBar: InstanceType<typeof StatusBarWidget>;
     declare _panel: PanelWidget;
     declare _settingsChangedIds: number[];
-    declare _refreshGeneration: number;
-    declare _pendingRefreshes: number;
-    declare _lastRefreshAt: number | null;
     declare _destroyed: boolean;
     declare _renderDebounceId: number | null;
 
@@ -75,14 +71,10 @@ const ProviderLimitsIndicator = GObject.registerClass(
 
       this._monitors = new Map();
       this._readers = new Map();
-      this._results = new Map();
+
       this._refreshSourceId = null;
       this._refreshStopSourceId = null;
-      this._stableReads = 0;
       this._settingsChangedIds = [];
-      this._refreshGeneration = 0;
-      this._pendingRefreshes = 0;
-      this._lastRefreshAt = null;
       this._destroyed = false;
       this._renderDebounceId = null;
 
@@ -121,6 +113,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
       );
       menu.addMenuItem(this._panel);
 
+      this._refresh = this._createRefreshCoordinator();
       this._reconcileMonitors();
       this._connectSettingsSignals();
       this._restartRefreshTimer();
@@ -130,7 +123,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
     private _dropMonitor(id: MonitorId): void {
       this._readers.get(id)?.destroy();
       this._readers.delete(id);
-      this._results.delete(id);
+      this._refresh.drop(id);
     }
 
     private _reconcileMonitors(): void {
@@ -150,10 +143,10 @@ const ProviderLimitsIndicator = GObject.registerClass(
         if (created) this._readers.set(config.id, created);
       }
 
-      for (const id of this._readers.keys()) {
+      for (const id of this._monitors.keys()) {
         if (next.has(id)) continue;
         this._dropMonitor(id);
-        this._store.unwatch(id);
+        this._store.release(id);
       }
 
       this._monitors = next;
@@ -166,6 +159,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
         if (READER_REBUILD_KEYS.has(key)) {
           this._dropMonitor(id);
           this._reconcileMonitors();
+          this._render();
           void this.refresh();
           return;
         }
@@ -177,6 +171,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
       this._settingsChangedIds.push(
         this._settings.connect(`changed::monitor-order`, () => {
           this._reconcileMonitors();
+          this._render();
           void this.refresh();
         }),
       );
@@ -215,89 +210,26 @@ const ProviderLimitsIndicator = GObject.registerClass(
       }
     }
 
+    private _createRefreshCoordinator(): RefreshCoordinator {
+      return new RefreshCoordinator({
+        monitors: () => this._monitors,
+        readers: () => this._readers,
+        now: () => Date.now(),
+        onStart: () => {
+          if (this._refreshStopSourceId !== null) {
+            GLib.Source.remove(this._refreshStopSourceId);
+            this._refreshStopSourceId = null;
+          }
+          this._panel.setRunning(true);
+        },
+        onStop: (startedAt) => this._scheduleStopRefreshIndicator(startedAt),
+        onPublish: () => this._render(),
+        onError: (provider, error) => logError(`reader ${provider} failed`, error),
+      });
+    }
+
     async refresh(options?: { force?: boolean }): Promise<void> {
-      if (this._destroyed) return;
-      const generation = ++this._refreshGeneration;
-      const refreshStartedAt = Date.now();
-      this._pendingRefreshes++;
-      if (this._refreshStopSourceId !== null) {
-        GLib.Source.remove(this._refreshStopSourceId);
-        this._refreshStopSourceId = null;
-      }
-      this._panel.setRunning(true);
-
-      try {
-        const previousResults = this._results;
-
-        const entries = [...this._monitors.keys()]
-          .map((id) => ({ id, reader: this._readers.get(id) }))
-          .filter((e): e is { id: MonitorId; reader: BaseReader } => !!e.reader);
-
-        const settled = await Promise.allSettled(
-          entries.map((e) => e.reader.read({ force: options?.force ?? false })),
-        );
-
-        let anyChanged = false;
-        const nextResults = new Map<MonitorId, ReaderResult>();
-
-        for (const [i, result] of settled.entries()) {
-          const entry = entries[i];
-          if (!entry) continue;
-          const { id } = entry;
-          const monitor = this._monitors.get(id);
-
-          if (!monitor || !this._readers.has(id)) continue;
-
-          if (result.status === "rejected") {
-            logError(`reader ${monitor.provider} failed`, result.reason);
-            nextResults.set(id, {
-              provider: monitor.provider,
-              status: ReaderStatus.ERROR,
-              fields: [],
-              lastUpdated: Date.now(),
-              lastError:
-                result.reason instanceof Error ? result.reason.message : String(result.reason),
-              pathsTried: [],
-              fromCache: false,
-            });
-            const prev = previousResults.get(id);
-            if (!prev || prev.status !== ReaderStatus.ERROR) anyChanged = true;
-            continue;
-          }
-
-          nextResults.set(id, result.value);
-
-          const prev = previousResults.get(id);
-          if (!prev || !readerResultsEqual(prev, result.value)) {
-            anyChanged = true;
-          }
-        }
-
-        if (generation !== this._refreshGeneration || this._destroyed) return;
-
-        for (const [name, result] of previousResults) {
-          if (nextResults.has(name)) continue;
-          if (!this._readers.has(name)) continue;
-          nextResults.set(name, result);
-        }
-
-        this._results = nextResults;
-        this._lastRefreshAt = Date.now();
-
-        if (anyChanged) {
-          this._stableReads = 0;
-        } else {
-          this._stableReads++;
-        }
-
-        this._render();
-      } finally {
-        this._pendingRefreshes--;
-        if (this._pendingRefreshes <= 0) {
-          this._pendingRefreshes = 0;
-          if (!this._destroyed) this._scheduleStopRefreshIndicator(refreshStartedAt);
-        }
-      }
+      await this._refresh.refresh(options);
     }
 
     private _scheduleStopRefreshIndicator(refreshStartedAt: number): void {
@@ -310,7 +242,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
 
       this._refreshStopSourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, remainingMs, () => {
         this._refreshStopSourceId = null;
-        if (!this._destroyed && this._pendingRefreshes === 0) this._panel.setRunning(false);
+        if (!this._destroyed) this._panel.setRunning(false);
         return GLib.SOURCE_REMOVE;
       });
     }
@@ -332,7 +264,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
       const view = viewContextFor(
         this._monitors,
         this._readers,
-        this._results,
+        this._refresh.results,
         PROVIDER_FIELDS,
         resolveLocale(
           this._settings.get_string("language"),
@@ -342,12 +274,12 @@ const ProviderLimitsIndicator = GObject.registerClass(
         _,
       );
       this._statusBar.render(view);
-      this._panel.render(view, this._lastRefreshAt);
+      this._panel.render(view, this._refresh.lastRefreshAt);
     }
 
     private _getCurrentInterval(): number {
       return currentRefreshInterval(
-        this._stableReads,
+        this._refresh.stableReads,
         this._settings.get_int("refresh-stable-reads-threshold"),
         this._settings.get_int("refresh-short-interval-seconds"),
         this._settings.get_int("refresh-long-interval-seconds"),
@@ -380,7 +312,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
 
     override destroy(): void {
       this._destroyed = true;
-      this._refreshGeneration++;
+      this._refresh.destroy();
 
       for (const id of this._settingsChangedIds) {
         this._settings.disconnect(id);
@@ -406,7 +338,6 @@ const ProviderLimitsIndicator = GObject.registerClass(
         reader.destroy();
       }
       this._readers.clear();
-      this._results.clear();
       this._monitors.clear();
       this._store.destroy();
 
