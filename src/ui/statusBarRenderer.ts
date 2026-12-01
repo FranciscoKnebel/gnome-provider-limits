@@ -2,7 +2,7 @@ import type St from "gi://St";
 
 import { clearChildren } from "../helpers/children.js";
 import type { MonitorDisplayModel } from "./displayModel.js";
-import type { ProviderViewContext } from "./viewContext.js";
+import type { MonitorViewContext } from "./viewContext.js";
 import {
   phaseResult,
   type PhaseMessages,
@@ -12,7 +12,7 @@ import {
 
 /** The lifecycle every status bar section renderer implements. */
 export interface StatusBarSectionRenderer {
-  render(context: ProviderViewContext): void;
+  render(context: MonitorViewContext): void;
   dispose(): void;
 }
 
@@ -24,7 +24,7 @@ export abstract class StatusBarRenderer implements StatusBarSectionRenderer {
     this.parent = parent;
   }
 
-  render(context: ProviderViewContext): void {
+  render(context: MonitorViewContext): void {
     this.dispose();
     this.renderView(context);
   }
@@ -45,7 +45,7 @@ export abstract class StatusBarRenderer implements StatusBarSectionRenderer {
 
   /** Shared placeholder preamble: derive the phase and render its placeholder when present. */
   protected renderPlaceholderFor(
-    context: ProviderViewContext,
+    context: MonitorViewContext,
     messages: PhaseMessages,
     factory: (message: SpinnerPresentation) => St.Widget,
   ): boolean {
@@ -60,5 +60,5 @@ export abstract class StatusBarRenderer implements StatusBarSectionRenderer {
     models.forEach((model, index) => this.parent.add_child(build(model, index)));
   }
 
-  protected abstract renderView(context: ProviderViewContext): void;
+  protected abstract renderView(context: MonitorViewContext): void;
 }

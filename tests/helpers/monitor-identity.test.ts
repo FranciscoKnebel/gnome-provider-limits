@@ -1,0 +1,124 @@
+import {
+  MONITOR_BASE_PATH,
+  asMonitorId,
+  MONITOR_SCHEMA_ID,
+  appearsInStatusBar,
+  isValidMonitorId,
+  type LegacyProviderValues,
+  type MonitorConfig,
+  monitorPath,
+  uniqueValidMonitorIds,
+} from "../../src/helpers/monitor-identity.js";
+import { legacyToMonitorValues, migrationSeeds } from "../../src/helpers/monitor-source.js";
+import { defaultValuesFor } from "../../src/readers/fields.js";
+
+const legacy = (overrides: Partial<LegacyProviderValues> = {}): LegacyProviderValues => ({
+  enabled: true,
+  displayName: "Legacy",
+  shortDisplayName: "lg",
+  cliPath: "",
+  statusFields: ["used_percent_primary"],
+  panelFields: ["plan_type"],
+  ...overrides,
+});
+
+const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
+  id: asMonitorId("monitor-1"),
+  ...defaultValuesFor("codex"),
+  ...overrides,
+});
+
+describe("monitor visibility", () => {
+  it("defaults new and migrated monitors to both zones", () => {
+    expect(defaultValuesFor("google").visibility).toBe("both");
+    expect(legacyToMonitorValues("google", legacy()).visibility).toBe("both");
+  });
+
+  it("only treats both-zone monitors as status-bar candidates", () => {
+    expect(appearsInStatusBar(config().visibility)).toBeTrue();
+    expect(appearsInStatusBar(config({ visibility: "panel-only" }).visibility)).toBeFalse();
+  });
+});
+
+describe("monitor identity", () => {
+  it("accepts safe ids and rejects path separators and the overview tab", () => {
+    expect(isValidMonitorId("abc-123_XYZ")).toBeTrue();
+    expect(isValidMonitorId("../etc")).toBeFalse();
+    expect(isValidMonitorId("a/b")).toBeFalse();
+    expect(isValidMonitorId("")).toBeFalse();
+    expect(isValidMonitorId("overview")).toBeFalse();
+  });
+
+  it("builds the relocatable schema path", () => {
+    expect(monitorPath(asMonitorId("m1"))).toBe(`${MONITOR_BASE_PATH}m1/`);
+    expect(() => monitorPath(asMonitorId("../m1"))).toThrowError(/Invalid monitor id/);
+    expect(MONITOR_SCHEMA_ID).toBe("org.gnome.shell.extensions.gnome-provider-limits.monitor");
+  });
+});
+
+describe("provider defaults", () => {
+  it("seeds the canonical field zones and names", () => {
+    const defaults = defaultValuesFor("codex");
+    expect(defaults.statusFields).toEqual(["used_percent_primary", "reset_at_primary"]);
+    expect(defaults.panelFields).toContain("plan_type");
+    expect(defaults.displayName).toBe("Codex");
+  });
+
+  it("seeds new monitors without a credential path", () => {
+    expect(legacyToMonitorValues("google", legacy()).authPath).toBe("");
+    expect(defaultValuesFor("google").authPath).toBe("");
+  });
+});
+
+describe("legacy migration planning", () => {
+  it("maps cli-path to auth-path for auth-file providers", () => {
+    const values = legacyToMonitorValues("google", legacy({ cliPath: "~/google/creds.json" }));
+    expect(values.authPath).toBe("~/google/creds.json");
+    expect(values.cliPath).toBe("");
+    expect(values.stateDir).toBe("");
+  });
+
+  it("maps cli-path to the CLI binary for codex, claude and opencode", () => {
+    const values = legacyToMonitorValues("claude", legacy({ cliPath: "/usr/bin/claude" }));
+    expect(values.authPath).toBe("");
+    expect(values.cliPath).toBe("/usr/bin/claude");
+  });
+
+  it("creates one monitor per enabled provider in legacy order", () => {
+    const seeds = migrationSeeds(
+      {
+        codex: legacy(),
+        claude: legacy({ enabled: false }),
+        opencode: legacy(),
+        grok: legacy({ enabled: false }),
+        cursor: legacy({ enabled: false }),
+        google: legacy(),
+      },
+      ["google", "codex", "claude"],
+    );
+
+    expect(seeds.map(([id]) => id)).toEqual([
+      asMonitorId("legacy-google"),
+      asMonitorId("legacy-codex"),
+      asMonitorId("legacy-opencode"),
+    ]);
+  });
+
+  it("falls back to the provider name for empty display names", () => {
+    const values = legacyToMonitorValues(
+      "cursor",
+      legacy({ displayName: "", shortDisplayName: "" }),
+    );
+    expect(values.displayName).toBe("cursor");
+    expect(values.shortDisplayName).toBe("cursor");
+  });
+});
+
+describe("monitor order", () => {
+  it("drops unknown ids and duplicates", () => {
+    expect(uniqueValidMonitorIds(["b", "b", "../gone", "a"])).toEqual([
+      asMonitorId("b"),
+      asMonitorId("a"),
+    ]);
+  });
+});

@@ -1,8 +1,7 @@
 import Clutter from "gi://Clutter";
-import type Gio from "gi://Gio";
 
 import { gettext as _ } from "../helpers/gettext.js";
-import type { MonitorId } from "../helpers/monitors.js";
+import type { MonitorId } from "../helpers/monitor-identity.js";
 import type { ReaderResult } from "../readers/base.js";
 import { cycleTab, resolveActiveTab } from "./cockpitModel.js";
 import type { CockpitTab } from "./cockpitModel.js";
@@ -16,7 +15,7 @@ import {
   type PanelRenderContext,
   type PanelShell,
 } from "./panelShell.js";
-import { emptyViewContext, type ProviderViewContext, type ViewPhase } from "./viewContext.js";
+import { emptyViewContext, type MonitorViewContext, type ViewPhase } from "./viewContext.js";
 import { cockpitMessages } from "./viewMessages.js";
 
 type BodyState =
@@ -32,7 +31,7 @@ export class GaugesPanelSection extends PanelStyleSection {
   private _enabledMonitors: MonitorId[] = [];
   private _lastContext: PanelRenderContext;
 
-  constructor(settings: Gio.Settings, shell: PanelShell) {
+  constructor(shell: PanelShell) {
     super(shell);
     this._lastContext = {
       lastRefreshAt: null,
@@ -40,7 +39,6 @@ export class GaugesPanelSection extends PanelStyleSection {
     };
 
     const host: OverviewHost & DetailHost = {
-      settings,
       shell,
       t: _,
       selectTab: (tab, focusTabButton) => this.selectTab(tab, focusTabButton),
@@ -77,7 +75,7 @@ export class GaugesPanelSection extends PanelStyleSection {
     this._overview.syncTabHeader(enabledMonitors, context.view.models, context.view.displayNames);
 
     const nextState = this._resolveBodyState(context.view.phase, results);
-    const view: ProviderViewContext =
+    const view: MonitorViewContext =
       nextState.kind === "empty" ? { ...context.view, phase: nextState.phase } : context.view;
     if (addPlaceholderIfNeeded(this.shell, view, cockpitMessages)) return;
 

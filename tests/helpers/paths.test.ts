@@ -4,6 +4,7 @@ import {
   resolveCodexHome,
   resolveCursorAuthPaths,
   resolveGoogleAuthPaths,
+  resolveGrokAuthPath,
   resolveOpenCodeDataDir,
 } from "../../src/helpers/paths.js";
 
@@ -121,5 +122,21 @@ describe("resolveGoogleAuthPaths", () => {
       "/custom/gemini/antigravity-acp/acp_token.json",
       "/custom/gemini/antigravity/acp_token.json",
     ]);
+  });
+});
+
+describe("resolveGrokAuthPath", () => {
+  it("resolves auth.json inside GROK_HOME", () => {
+    expect(resolveGrokAuthPath({ GROK_HOME: "/custom/grok" }, HOME)).toBe("/custom/grok/auth.json");
+  });
+
+  it("expands a tilde GROK_HOME", () => {
+    expect(resolveGrokAuthPath({ GROK_HOME: "~/grok-two" }, HOME)).toBe(
+      "/home/tester/grok-two/auth.json",
+    );
+  });
+
+  it("falls back to ~/.grok/auth.json", () => {
+    expect(resolveGrokAuthPath({}, HOME)).toBe("/home/tester/.grok/auth.json");
   });
 });

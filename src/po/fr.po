@@ -523,11 +523,11 @@ msgstr "En direct"
 msgid "Unavailable"
 msgstr "Indisponible"
 
-msgid "No providers enabled"
-msgstr "Aucun fournisseur activé"
+msgid "No monitors configured"
+msgstr "Aucun moniteur configuré"
 
-msgid "Enable a provider in Settings to monitor usage limits."
-msgstr "Activez un fournisseur dans les paramètres pour surveiller les limites d'utilisation."
+msgid "Add a monitor in Settings to track usage limits."
+msgstr "Ajoutez un moniteur dans les paramètres pour suivre les limites d'utilisation."
 
 msgid "Waiting for provider data…"
 msgstr "En attente des données des fournisseurs…"
@@ -544,8 +544,8 @@ msgstr "Limites"
 msgid "Telemetry"
 msgstr "Télémétrie"
 
-msgid "No providers enabled. Open Settings to enable a provider."
-msgstr "Aucun fournisseur activé. Ouvrez les paramètres pour activer un fournisseur."
+msgid "No monitors configured. Open Settings to add one."
+msgstr "Aucun moniteur configuré. Ouvrez les paramètres pour en ajouter un."
 
 msgid "Reading provider limits…"
 msgstr "Lecture des limites des fournisseurs…"
@@ -698,4 +698,15 @@ msgstr "Activez, configurez et réordonnez les moniteurs. Dépliez-en un pour mo
 
 msgid "No monitors configured."
 msgstr "Aucun moniteur configuré."
+
+
+#: src/ui/prefs/monitor-page.ts
+msgid "Visibility"
+msgstr "Visibilité"
+
+msgid "Status bar and panel"
+msgstr "Barre d'état et panneau"
+
+msgid "Panel only"
+msgstr "Panneau uniquement"
 

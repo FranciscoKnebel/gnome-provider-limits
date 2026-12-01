@@ -12,8 +12,8 @@ import { DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS, GETTEXT_DOMAIN } from "./consta
 import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
 import { resolveLocale } from "./helpers/locale.js";
 import { logError } from "./helpers/log.js";
+import { type AnyMonitorConfig, type MonitorId } from "./helpers/monitor-identity.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
-import { normalizeMonitorOrder, type MonitorConfig, type MonitorId } from "./helpers/monitors.js";
 import { readerResultsEqual } from "./helpers/reader.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
 import { type BaseReader, type ReaderResult, ReaderStatus } from "./readers/base.js";
@@ -31,6 +31,7 @@ import { viewContextFor } from "./ui/viewContext.js";
 const PROVIDER_LIMITS_UUID = "gnome-provider-limits@franciscoknebel.com";
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
+const READER_REBUILD_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir", "enabled"]);
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected provider: ${String(value)}`);
@@ -45,7 +46,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
     declare _extension: Extension;
     declare _settings: Gio.Settings;
     declare _store: MonitorStore;
-    declare _monitors: Map<MonitorId, MonitorConfig>;
+    declare _monitors: Map<MonitorId, AnyMonitorConfig>;
     declare _readers: Map<MonitorId, BaseReader>;
     declare _results: Map<MonitorId, ReaderResult>;
     declare _refreshSourceId: number | null;
@@ -126,33 +127,32 @@ const ProviderLimitsIndicator = GObject.registerClass(
       void this.refresh();
     }
 
+    private _dropMonitor(id: MonitorId): void {
+      this._readers.get(id)?.destroy();
+      this._readers.delete(id);
+      this._results.delete(id);
+    }
+
     private _reconcileMonitors(): void {
       const configs = this._store.list();
-      const next = new Map<MonitorId, MonitorConfig>();
+      const next = new Map<MonitorId, AnyMonitorConfig>();
 
       for (const config of configs) {
         next.set(config.id, config);
         this._store.watch(config.id);
-        const reader = this._readers.get(config.id);
-
         if (!config.enabled) {
-          if (!reader) continue;
-          reader.destroy();
-          this._readers.delete(config.id);
-          this._results.delete(config.id);
+          this._dropMonitor(config.id);
           continue;
         }
-        if (reader) continue;
+        if (this._readers.has(config.id)) continue;
 
         const created = this._createReader(config);
         if (created) this._readers.set(config.id, created);
       }
 
-      for (const [id, reader] of this._readers) {
+      for (const id of this._readers.keys()) {
         if (next.has(id)) continue;
-        reader.destroy();
-        this._readers.delete(id);
-        this._results.delete(id);
+        this._dropMonitor(id);
         this._store.unwatch(id);
       }
 
@@ -163,20 +163,19 @@ const ProviderLimitsIndicator = GObject.registerClass(
       const onRender = () => this._scheduleRender();
 
       this._store.onChange((id, key) => {
-        if (key === "enabled") {
-          this._refreshGeneration++;
+        if (READER_REBUILD_KEYS.has(key)) {
+          this._dropMonitor(id);
           this._reconcileMonitors();
           void this.refresh();
           return;
         }
-        const config = this._store.list().find((candidate) => candidate.id === id);
+        const config = this._store.get(id);
         if (config) this._monitors.set(id, config);
         onRender();
       });
 
       this._settingsChangedIds.push(
         this._settings.connect(`changed::monitor-order`, () => {
-          this._refreshGeneration++;
           this._reconcileMonitors();
           void this.refresh();
         }),
@@ -197,7 +196,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
       return configureTranslations(this._extension.path, this._settings.get_string("language"));
     }
 
-    private _createReader(monitor: MonitorConfig): BaseReader {
+    private _createReader(monitor: AnyMonitorConfig): BaseReader {
       switch (monitor.provider) {
         case "codex":
           return new CodexReader(monitor);
@@ -212,7 +211,7 @@ const ProviderLimitsIndicator = GObject.registerClass(
         case "google":
           return new GoogleReader(monitor);
         default:
-          return assertNever(monitor.provider);
+          return assertNever(monitor);
       }
     }
 
@@ -228,12 +227,9 @@ const ProviderLimitsIndicator = GObject.registerClass(
       this._panel.setRunning(true);
 
       try {
-        const ids = normalizeMonitorOrder(this._settings.get_strv("monitor-order"), [
-          ...this._monitors.keys(),
-        ]);
         const previousResults = this._results;
 
-        const entries = ids
+        const entries = [...this._monitors.keys()]
           .map((id) => ({ id, reader: this._readers.get(id) }))
           .filter((e): e is { id: MonitorId; reader: BaseReader } => !!e.reader);
 
@@ -255,7 +251,6 @@ const ProviderLimitsIndicator = GObject.registerClass(
           if (result.status === "rejected") {
             logError(`reader ${monitor.provider} failed`, result.reason);
             nextResults.set(id, {
-              monitorId: id,
               provider: monitor.provider,
               status: ReaderStatus.ERROR,
               fields: [],
@@ -335,7 +330,6 @@ const ProviderLimitsIndicator = GObject.registerClass(
     private _render(): void {
       if (this._destroyed) return;
       const view = viewContextFor(
-        this._settings,
         this._monitors,
         this._readers,
         this._results,

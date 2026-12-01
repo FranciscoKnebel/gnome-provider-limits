@@ -1,4 +1,4 @@
-import { defaultValuesFor } from "../../src/helpers/monitors.js";
+import { asMonitorId } from "../../src/helpers/monitor-identity.js";
 import {
   BaseReader,
   FieldStatus,
@@ -11,6 +11,7 @@ import {
   type ReaderResult,
   type WindowFieldNames,
 } from "../../src/readers/base.js";
+import { defaultValuesFor } from "../../src/readers/fields.js";
 
 const PRIMARY_NAMES = {
   used: "used_percent_primary",
@@ -24,7 +25,7 @@ const SECONDARY_NAMES = {
   reset: "reset_at_secondary",
 } as const;
 
-class TestReader extends BaseReader {
+class TestReader extends BaseReader<"codex"> {
   async read(): Promise<ReaderResult> {
     return this._okResult([], []);
   }
@@ -112,7 +113,7 @@ function errorField(name: string): FieldResult {
 
 describe("BaseReader", () => {
   let reader: TestReader;
-  const monitor = { id: "codex", ...defaultValuesFor("codex") };
+  const monitor = { id: asMonitorId("codex"), ...defaultValuesFor("codex") };
 
   beforeEach(() => {
     reader = new TestReader(monitor);
@@ -445,7 +446,7 @@ describe("BaseReader", () => {
   });
 
   describe("type-level field contract", () => {
-    class CodexContractReader extends BaseReader {
+    class CodexContractReader extends BaseReader<"codex"> {
       async read(): Promise<ReaderResult> {
         return this._okResult([], []);
       }

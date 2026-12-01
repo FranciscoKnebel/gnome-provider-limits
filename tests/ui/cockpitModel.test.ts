@@ -1,4 +1,5 @@
 import { PROVIDER_NAMES } from "../../src/constants.js";
+import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import {
@@ -43,7 +44,7 @@ function panelModel(
   panelFields: readonly string[],
   locale = "en",
 ) {
-  const model = deriveDisplayModel(result.provider, result.provider, result, {
+  const model = deriveDisplayModel(mid(result.provider), result.provider, result, {
     fieldDefs,
     statusFields: [],
     panelFields,
@@ -65,8 +66,8 @@ function overviewRowFor(options: {
   panelFieldNames: readonly string[];
   locale: string;
 }) {
-  if (!options.result) return loadingOverviewRow(options.provider, options.displayName);
-  const model = deriveDisplayModel(options.provider, options.provider, options.result, {
+  if (!options.result) return loadingOverviewRow(mid(options.provider), options.displayName);
+  const model = deriveDisplayModel(mid(options.provider), options.provider, options.result, {
     fieldDefs: options.fieldsDefs,
     statusFields: options.statusFieldNames,
     panelFields: options.panelFieldNames,
@@ -267,7 +268,7 @@ describe("meterFromViews", () => {
         fields: [],
         lastError: "Auth expired",
       };
-      const model = deriveDisplayModel("codex", "codex", result, {
+      const model = deriveDisplayModel(mid("codex"), "codex", result, {
         fieldDefs: CODEX_FIELDS,
         statusFields: [],
         panelFields: [],
@@ -508,17 +509,17 @@ describe("buildOverviewRowModel, tabs & structure keys", () => {
   });
 
   it("resolves active tab with fallback when disabled and cycles tabs in both directions", () => {
-    const enabled = ["codex", "opencode"] as const;
-    expect(getAvailableTabs(enabled)).toEqual(["overview", "codex", "opencode"]);
+    const enabled = [mid("codex"), mid("opencode")] as const;
+    expect(getAvailableTabs(enabled)).toEqual(["overview", mid("codex"), mid("opencode")]);
     expect(resolveActiveTab("overview", enabled)).toBe("overview");
-    expect(resolveActiveTab("codex", enabled)).toBe("codex");
-    expect(resolveActiveTab("claude", enabled)).toBe("overview");
+    expect(resolveActiveTab(mid("codex"), enabled)).toBe(mid("codex"));
+    expect(resolveActiveTab(mid("claude"), enabled)).toBe("overview");
 
-    expect(cycleTab("overview", enabled, 1)).toBe("codex");
-    expect(cycleTab("codex", enabled, 1)).toBe("opencode");
-    expect(cycleTab("opencode", enabled, 1)).toBe("overview");
-    expect(cycleTab("overview", enabled, -1)).toBe("opencode");
-    expect(cycleTab("claude", enabled, 1)).toBe("codex");
+    expect(cycleTab("overview", enabled, 1)).toBe(mid("codex"));
+    expect(cycleTab(mid("codex"), enabled, 1)).toBe(mid("opencode"));
+    expect(cycleTab(mid("opencode"), enabled, 1)).toBe("overview");
+    expect(cycleTab("overview", enabled, -1)).toBe(mid("opencode"));
+    expect(cycleTab(mid("claude"), enabled, 1)).toBe(mid("codex"));
     expect(cycleTab("overview", [], 1)).toBe("overview");
   });
 });

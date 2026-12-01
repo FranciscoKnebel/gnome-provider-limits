@@ -3,39 +3,31 @@ import GLib from "gi://GLib";
 
 import { providerRecord, type ProviderName } from "../constants.js";
 import {
+  MONITOR_KEYS,
+  asMonitorId,
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
-  asMonitorId,
-  defaultValuesFor,
-  isValidMonitorId,
-  migrationSeeds,
-  monitorPath,
   type LegacyProviderValues,
   type MonitorConfig,
   type MonitorId,
   type MonitorValues,
-} from "./monitors.js";
+  monitorPath,
+  uniqueValidMonitorIds,
+} from "./monitor-identity.js";
+import { legacyToMonitorValues, migrationSeeds } from "./monitor-source.js";
 import { isProviderName } from "./provider-settings.js";
-
-const MONITOR_KEYS = [
-  "provider",
-  "enabled",
-  "display-name",
-  "display-name-short",
-  "auth-path",
-  "cli-path",
-  "state-dir",
-  "status-fields",
-  "panel-fields",
-] as const;
 
 export type MonitorChangeHandler = (id: MonitorId, key: string) => void;
 
-function readValues(settings: Gio.Settings): MonitorValues {
+function readValues(settings: Gio.Settings): MonitorValues | null {
   const provider = settings.get_string("provider");
+  if (!isProviderName(provider)) return null;
+  const visibility = settings.get_string("visibility");
+  if (visibility !== "both" && visibility !== "panel-only") return null;
   return {
-    provider: isProviderName(provider) ? provider : "codex",
+    provider,
     enabled: settings.get_boolean("enabled"),
+    visibility,
     displayName: settings.get_string("display-name"),
     shortDisplayName: settings.get_string("display-name-short"),
     authPath: settings.get_string("auth-path"),
@@ -49,6 +41,7 @@ function readValues(settings: Gio.Settings): MonitorValues {
 function writeValues(settings: Gio.Settings, values: MonitorValues): void {
   settings.set_string("provider", values.provider);
   settings.set_boolean("enabled", values.enabled);
+  settings.set_string("visibility", values.visibility);
   settings.set_string("display-name", values.displayName);
   settings.set_string("display-name-short", values.shortDisplayName);
   settings.set_string("auth-path", values.authPath);
@@ -70,33 +63,50 @@ export class MonitorStore {
   }
 
   migrate(): void {
+    this.normalizeOrder();
     if (this._settings.get_int("settings-version") >= SETTINGS_VERSION) return;
 
     const legacy = providerRecord((provider) => this._readLegacy(provider));
     const seeds = migrationSeeds(legacy, this._settings.get_strv("providers-order"));
 
-    for (const seed of seeds) {
-      writeValues(this._open(seed.id), seed.values);
+    for (const [id, values] of seeds) {
+      writeValues(this._open(id), values);
     }
-    this._settings.set_strv(
-      "monitor-order",
-      seeds.map((seed) => seed.id),
-    );
+    this._setOrder(seeds.map(([id]) => id));
     this._settings.set_int("settings-version", SETTINGS_VERSION);
   }
 
-  list(): MonitorConfig[] {
-    const ids = this._settings.get_strv("monitor-order").filter(isValidMonitorId).map(asMonitorId);
-    const seen = new Set<MonitorId>();
-    const configs: MonitorConfig[] = [];
+  normalizeOrder(): void {
+    this._setOrder(this._settings.get_strv("monitor-order"));
+  }
 
-    for (const id of ids) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      configs.push({ id, ...readValues(this._open(id)) });
+  /** Every write of monitor-order goes through here, so reads never need repair. */
+  private _setOrder(values: readonly string[]): void {
+    const ids = uniqueValidMonitorIds(values);
+    const current = this._settings.get_strv("monitor-order");
+    if (ids.length !== current.length || ids.some((id, index) => id !== current[index])) {
+      this._settings.set_strv("monitor-order", ids);
     }
+  }
 
+  /** Pure read: never repairs persisted state as a side effect. */
+  list(): MonitorConfig[] {
+    const configs: MonitorConfig[] = [];
+    for (const id of uniqueValidMonitorIds(this._settings.get_strv("monitor-order"))) {
+      const config = this._read(id);
+      if (config) configs.push(config);
+    }
     return configs;
+  }
+
+  get(id: MonitorId): MonitorConfig | null {
+    const ids = uniqueValidMonitorIds(this._settings.get_strv("monitor-order"));
+    return ids.includes(id) ? this._read(id) : null;
+  }
+
+  private _read(id: MonitorId): MonitorConfig | null {
+    const values = readValues(this._open(id));
+    return values ? { id, ...values } : null;
   }
 
   settingsFor(id: MonitorId): Gio.Settings {
@@ -105,29 +115,19 @@ export class MonitorStore {
 
   add(provider: ProviderName): MonitorId {
     const id = asMonitorId(GLib.uuid_string_random());
-    const template = this._readLegacy(provider);
-    writeValues(this._open(id), {
-      ...defaultValuesFor(provider),
-      displayName: template.displayName || provider,
-      shortDisplayName: template.shortDisplayName || provider,
-      statusFields: template.statusFields,
-      panelFields: template.panelFields,
-    });
-    this._settings.set_strv("monitor-order", [...this._settings.get_strv("monitor-order"), id]);
+    const values = legacyToMonitorValues(provider, this._readLegacy(provider));
+    writeValues(this._open(id), { ...values, enabled: true, visibility: "both" });
+    this._setOrder([...this._settings.get_strv("monitor-order"), id]);
     return id;
   }
 
   remove(id: MonitorId): void {
+    this._setOrder(this._settings.get_strv("monitor-order").filter((value) => value !== id));
     this.unwatch(id);
     const instance = this._instances.get(id);
-    if (instance) {
-      for (const key of MONITOR_KEYS) instance.reset(key);
-      this._instances.delete(id);
-    }
-    this._settings.set_strv(
-      "monitor-order",
-      this._settings.get_strv("monitor-order").filter((value) => value !== id),
-    );
+    if (!instance) return;
+    for (const key of MONITOR_KEYS) instance.reset(key);
+    this._instances.delete(id);
   }
 
   onChange(handler: MonitorChangeHandler | null): void {

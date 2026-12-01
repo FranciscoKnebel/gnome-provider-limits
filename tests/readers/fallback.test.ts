@@ -1,4 +1,4 @@
-import { defaultValuesFor } from "../../src/helpers/monitors.js";
+import { asMonitorId } from "../../src/helpers/monitor-identity.js";
 import {
   BaseReader,
   FieldStatus,
@@ -19,6 +19,7 @@ import {
   mergeResetCredits,
   normalizeCodexResetCredits,
 } from "../../src/readers/codexParser.js";
+import { defaultValuesFor } from "../../src/readers/fields.js";
 import { openCodePartialError } from "../../src/readers/opencodeParser.js";
 
 class LastGoodTestReader extends BaseReader {
@@ -44,7 +45,7 @@ class LastGoodTestReader extends BaseReader {
 }
 
 describe("last-known-good", () => {
-  const monitor = { id: "codex", ...defaultValuesFor("codex") };
+  const monitor = { id: asMonitorId("codex"), ...defaultValuesFor("codex") };
   const field: FieldResult = {
     name: "used_percent_primary",
     value: 42,

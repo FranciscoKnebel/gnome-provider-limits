@@ -1,3 +1,4 @@
+import type { MonitorId } from "../helpers/monitor-identity.js";
 import { clampFillRatio } from "./fieldRows.js";
 
 const FILLED_SEGMENT = "▰";
@@ -11,34 +12,34 @@ export function formatSegmentedBar(ratio: number, segments = 8): string {
   return `${FILLED_SEGMENT.repeat(filled)}${EMPTY_SEGMENT.repeat(count - filled)}`;
 }
 
-export function resolveProviderExpanded<K extends string>(
-  key: K,
+export function resolveMonitorExpanded(
+  id: MonitorId,
   defaultExpanded: boolean,
-  overrides: ReadonlyMap<K, boolean>,
+  overrides: ReadonlyMap<MonitorId, boolean>,
 ): boolean {
-  const explicit = overrides.get(key);
+  const explicit = overrides.get(id);
   if (explicit !== undefined) return explicit;
   return defaultExpanded;
 }
 
-export function areAllProvidersExpanded<K extends string>(
-  keys: readonly K[],
+export function areAllMonitorsExpanded(
+  ids: readonly MonitorId[],
   defaultExpanded: boolean,
-  overrides: ReadonlyMap<K, boolean>,
+  overrides: ReadonlyMap<MonitorId, boolean>,
 ): boolean {
-  if (keys.length === 0) return false;
-  return keys.every((key) => resolveProviderExpanded(key, defaultExpanded, overrides));
+  if (ids.length === 0) return false;
+  return ids.every((id) => resolveMonitorExpanded(id, defaultExpanded, overrides));
 }
 
-export function toggleAllProvidersExpanded<K extends string>(
-  keys: readonly K[],
+export function toggleAllMonitorsExpanded(
+  ids: readonly MonitorId[],
   defaultExpanded: boolean,
-  overrides: ReadonlyMap<K, boolean>,
-): Map<K, boolean> {
-  const nextExpanded = !areAllProvidersExpanded(keys, defaultExpanded, overrides);
-  const next = new Map<K, boolean>(overrides);
-  for (const key of keys) {
-    next.set(key, nextExpanded);
+  overrides: ReadonlyMap<MonitorId, boolean>,
+): Map<MonitorId, boolean> {
+  const nextExpanded = !areAllMonitorsExpanded(ids, defaultExpanded, overrides);
+  const next = new Map<MonitorId, boolean>(overrides);
+  for (const id of ids) {
+    next.set(id, nextExpanded);
   }
   return next;
 }

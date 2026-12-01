@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorEnv } from "../helpers/monitors.js";
+import { monitorEnv } from "../helpers/monitor-source.js";
 import { resolveCodexHome } from "../helpers/paths.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
@@ -30,7 +30,7 @@ function isCodexLogRow(value: unknown): value is CodexLogRow {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export class CodexReader extends BaseReader {
+export class CodexReader extends BaseReader<"codex"> {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;

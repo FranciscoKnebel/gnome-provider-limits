@@ -3,7 +3,7 @@ import GLib from "gi://GLib";
 
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { cliPathFor, monitorCliEnv, monitorEnv } from "../helpers/monitors.js";
+import { monitorEnv } from "../helpers/monitor-source.js";
 import { resolveClaudeConfigDir } from "../helpers/paths.js";
 import { runSubprocess } from "../helpers/subprocess.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
@@ -27,7 +27,7 @@ const CLI_PROBE_TIMEOUT_SECONDS = 15;
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
-export class ClaudeReader extends BaseReader {
+export class ClaudeReader extends BaseReader<"claude"> {
   private _http: HttpClient | null = null;
   private _cancellable: Gio.Cancellable | null = null;
   private _destroyed = false;
@@ -169,7 +169,7 @@ export class ClaudeReader extends BaseReader {
   private async _readFromCli(
     cancellable: Gio.Cancellable | null,
   ): Promise<ClaudeUsagePayload | null> {
-    const cliPath = cliPathFor(this.monitor);
+    const cliPath = this.monitor.cliPath.trim() || "claude";
 
     let probeDir: string | null;
     try {
@@ -183,12 +183,16 @@ export class ClaudeReader extends BaseReader {
     // Drive the bare TUI: start with no tools, send /usage, then /exit.
     const inputLines = ["/usage", "/exit", ""].join("\n") + "\n";
 
+    const env: Record<string, string> = { LC_ALL: "C" };
+    const stateDir = monitorEnv(this.monitor, {}, GLib.get_home_dir()).CLAUDE_CONFIG_DIR;
+    if (stateDir) env.CLAUDE_CONFIG_DIR = stateDir;
+
     try {
       const result = await runSubprocess([cliPath, "--allowed-tools", ""], {
         input: inputLines,
         timeoutSeconds: CLI_PROBE_TIMEOUT_SECONDS,
         cwd: probeDir,
-        env: monitorCliEnv(this.monitor, GLib.get_home_dir()),
+        env,
         cancellable: cancellable ?? undefined,
       });
       return parseClaudeCliOutput(result.stdout);

@@ -7,11 +7,18 @@ import Gtk from "gi://Gtk?version=4.0";
 import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
+import {
+  asMonitorId,
+  isValidMonitorId,
+  type MonitorId,
+  uniqueValidMonitorIds,
+  type MonitorConfig,
+} from "../../helpers/monitor-identity.js";
+import { PROVIDER_META } from "../../helpers/monitor-source.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
-import { asMonitorId, isValidMonitorId } from "../../helpers/monitors.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
 import type { FieldDef, FieldType } from "../../readers/base.js";
-import { PROVIDER_FIELDS } from "../../readers/fields.js";
+import { defaultValuesFor, PROVIDER_FIELDS } from "../../readers/fields.js";
 import { gettext as _ } from "./gettext.js";
 import {
   bindSetting,
@@ -68,6 +75,7 @@ function stateDirectoryHint(provider: ProviderName): string {
 
 function buildFieldMatrixGroup(
   settings: Gio.Settings,
+  provider: ProviderName,
   available: readonly FieldDef[],
   locale: string,
   destroyCallbacks: (() => void)[],
@@ -80,8 +88,9 @@ function buildFieldMatrixGroup(
   const resetButton = new Gtk.Button({ label: _("Reset defaults"), valign: Gtk.Align.CENTER });
   resetButton.add_css_class("flat");
   resetButton.connect("clicked", () => {
-    settings.reset("status-fields");
-    settings.reset("panel-fields");
+    const defaults = defaultValuesFor(provider);
+    settings.set_strv("status-fields", [...defaults.statusFields]);
+    settings.set_strv("panel-fields", [...defaults.panelFields]);
   });
   group.set_header_suffix(resetButton);
 
@@ -230,6 +239,16 @@ function buildFieldOrderGroup(
   return group;
 }
 
+export interface MonitorRowOptions {
+  readonly monitor: MonitorConfig;
+  readonly orderSettings: Gio.Settings;
+  readonly index?: number;
+  readonly total?: number;
+  readonly onMove?: (offset: -1 | 1) => void;
+  readonly onRemove?: () => void;
+  readonly language?: string;
+}
+
 export const MonitorExpanderRow = GObject.registerClass(
   class MonitorExpanderRow extends Adw.ExpanderRow {
     declare _settings: Gio.Settings;
@@ -239,21 +258,12 @@ export const MonitorExpanderRow = GObject.registerClass(
     declare _destroyCallbacks: (() => void)[];
     declare _bindings: SettingsBinding[];
 
-    override _init(
-      settings: Gio.Settings,
-      provider: ProviderName,
-      displayName: string,
-      shortDisplayName: string,
-      monitorId: string,
-      index?: number,
-      totalCount?: number,
-      onMove?: (offset: -1 | 1) => void,
-      onRemove?: () => void,
-      language = "",
-    ) {
+    override _init(settings: Gio.Settings, options: MonitorRowOptions) {
+      const { monitor, orderSettings, onMove, onRemove, language = "" } = options;
+      const provider = monitor.provider;
       super._init({
-        title: displayName || provider,
-        subtitle: shortDisplayName || provider,
+        title: monitor.displayName || provider,
+        subtitle: monitor.shortDisplayName || provider,
         show_enable_switch: true,
       });
 
@@ -279,14 +289,15 @@ export const MonitorExpanderRow = GObject.registerClass(
 
       const dragHandle = new Gtk.Image({ icon_name: "list-drag-handle-symbolic" });
       this.add_prefix(dragHandle);
-      setupDragSource(this, monitorId);
+      setupDragSource(this, monitor.id);
+      setupDropTarget(this, orderSettings, "monitor-order", monitor.id);
 
-      if (onMove && index !== undefined && totalCount !== undefined) {
+      if (onMove && options.index !== undefined && options.total !== undefined) {
         const upButton = new Gtk.Button({
           icon_name: "go-up-symbolic",
           valign: Gtk.Align.CENTER,
           tooltip_text: _("Move monitor up"),
-          sensitive: index > 0,
+          sensitive: options.index > 0,
         });
         upButton.add_css_class("flat");
         upButton.connect("clicked", () => onMove(-1));
@@ -296,7 +307,7 @@ export const MonitorExpanderRow = GObject.registerClass(
           icon_name: "go-down-symbolic",
           valign: Gtk.Align.CENTER,
           tooltip_text: _("Move monitor down"),
-          sensitive: index < totalCount - 1,
+          sensitive: options.index < options.total - 1,
         });
         downButton.add_css_class("flat");
         downButton.connect("clicked", () => onMove(1));
@@ -344,7 +355,8 @@ export const MonitorExpanderRow = GObject.registerClass(
       bindSetting(this._settings, "display-name-short", shortNameRow, "text", this._bindings);
       this.add_row(shortNameRow);
 
-      if (this._provider === "google" || this._provider === "grok" || this._provider === "cursor") {
+      const meta = PROVIDER_META[this._provider];
+      if (meta.authPath) {
         const authRow = new Adw.EntryRow({
           title: _("Authentication file"),
           text: this._settings.get_string("auth-path") ?? "",
@@ -357,7 +369,8 @@ export const MonitorExpanderRow = GObject.registerClass(
         );
         bindSetting(this._settings, "auth-path", authRow, "text", this._bindings);
         this.add_row(authRow);
-      } else {
+      }
+      if (meta.stateDir) {
         const stateRow = new Adw.EntryRow({
           title: _("State directory"),
           text: this._settings.get_string("state-dir") ?? "",
@@ -369,7 +382,7 @@ export const MonitorExpanderRow = GObject.registerClass(
         this.add_row(stateRow);
       }
 
-      if (this._provider === "claude") {
+      if (meta.cliPath) {
         const cliRow = new Adw.EntryRow({
           title: _("CLI path"),
           text: this._settings.get_string("cli-path") ?? "",
@@ -378,8 +391,39 @@ export const MonitorExpanderRow = GObject.registerClass(
         this.add_row(cliRow);
       }
 
+      const visibilityRow = new Adw.ComboRow({
+        title: _("Visibility"),
+        model: Gtk.StringList.new([_("Status bar and panel"), _("Panel only")]),
+      });
+      let syncingVisibility = false;
+      const syncVisibility = () => {
+        if (syncingVisibility) return;
+        syncingVisibility = true;
+        try {
+          visibilityRow.selected = this._settings.get_string("visibility") === "panel-only" ? 1 : 0;
+        } finally {
+          syncingVisibility = false;
+        }
+      };
+      visibilityRow.connect("notify::selected", () => {
+        if (syncingVisibility) return;
+        const value = visibilityRow.selected === 1 ? "panel-only" : "both";
+        if (this._settings.get_string("visibility") !== value) {
+          this._settings.set_string("visibility", value);
+        }
+      });
+      this._signalIds.push(this._settings.connect("changed::visibility", syncVisibility));
+      syncVisibility();
+      this.add_row(visibilityRow);
+
       this.add_row(
-        buildFieldMatrixGroup(this._settings, available, locale, this._destroyCallbacks),
+        buildFieldMatrixGroup(
+          this._settings,
+          this._provider,
+          available,
+          locale,
+          this._destroyCallbacks,
+        ),
       );
       this.add_row(
         buildFieldOrderGroup(
@@ -452,36 +496,38 @@ export const MonitorsPage = GObject.registerClass(
           "Enable, configure, and reorder monitors. Expand one to edit its source and fields.",
         ),
       });
+      const monitors = new Map<MonitorId, MonitorConfig>();
       const { listBox, destroy } = buildReorderableList(
         this._settings,
         "monitor-order",
         (id, context) => {
-          if (!isValidMonitorId(id)) return null;
-          const monitorId = asMonitorId(id);
-          const monitor = this._store.list().find((candidate) => candidate.id === monitorId);
+          const monitor = monitors.get(asMonitorId(id));
           if (!monitor) return null;
-          return new MonitorExpanderRow(
-            this._store.settingsFor(monitorId),
-            monitor.provider,
-            monitor.displayName,
-            monitor.shortDisplayName,
-            id,
-            context.index,
-            context.visibleValues.length,
-            (offset) => {
+          return new MonitorExpanderRow(this._store.settingsFor(monitor.id), {
+            monitor,
+            orderSettings: this._settings,
+            index: context.index,
+            total: context.visibleValues.length,
+            language: this._language,
+            onMove: (offset) => {
               const current = this._settings.get_strv("monitor-order");
-              const reordered = moveAdjacentValue(current, context.visibleValues, id, offset);
+              const reordered = moveAdjacentValue(
+                current,
+                context.visibleValues,
+                monitor.id,
+                offset,
+              );
               if (reordered) this._settings.set_strv("monitor-order", reordered);
             },
-            () => this._store.remove(monitorId),
-            this._language,
-          );
+            onRemove: () => this._store.remove(monitor.id),
+          });
         },
         {
-          normalizeValues: (values) =>
-            values
-              .filter(isValidMonitorId)
-              .filter((value, index, all) => all.indexOf(value) === index),
+          beforeRender: () => {
+            monitors.clear();
+            for (const config of this._store.list()) monitors.set(config.id, config);
+          },
+          normalizeValues: uniqueValidMonitorIds,
           isRenderable: isValidMonitorId,
           emptyText: _("No monitors configured."),
         },
@@ -495,6 +541,7 @@ export const MonitorsPage = GObject.registerClass(
     cleanup(): void {
       for (const destroy of this._destroyCallbacks) destroy();
       this._destroyCallbacks = [];
+      this._store.destroy();
     }
   },
 );

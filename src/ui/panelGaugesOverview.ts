@@ -1,12 +1,11 @@
 import Clutter from "gi://Clutter";
-import type Gio from "gi://Gio";
 import St from "gi://St";
 import { ensureActorVisibleInScrollView } from "resource:///org/gnome/shell/misc/animationUtils.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
 import { clearChildren } from "../helpers/children.js";
 import { bindActivation } from "../helpers/keyboard.js";
-import type { MonitorId } from "../helpers/monitors.js";
+import type { MonitorId } from "../helpers/monitor-identity.js";
 import { connectRepaint, drawMiniCapsule } from "./cairoDrawing.js";
 import { buildOverviewRowModel, getAvailableTabs, loadingOverviewRow } from "./cockpitModel.js";
 import type { CockpitTab, OverviewBadgeKind, OverviewRowModel } from "./cockpitModel.js";
@@ -26,7 +25,6 @@ const BADGE_CLASS_BY_KIND: Record<OverviewBadgeKind, string> = {
 };
 
 export interface OverviewHost {
-  readonly settings: Gio.Settings;
   readonly shell: PanelShell;
   readonly t: (message: string) => string;
   selectTab(tab: CockpitTab, focusTabButton?: boolean): void;

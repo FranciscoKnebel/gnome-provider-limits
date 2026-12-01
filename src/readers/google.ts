@@ -4,9 +4,8 @@ import GLib from "gi://GLib";
 import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorAuthPath } from "../helpers/monitors.js";
+import { monitorSource } from "../helpers/monitor-source.js";
 import {
-  expandHomePath,
   resolveGoogleAdcAuthPaths,
   resolveGooglePrimaryAuthPaths,
   type Env,
@@ -140,7 +139,7 @@ const ABSENT_WINDOW_STATUS: Record<Exclude<GoogleWindow["state"], "present">, Ab
   malformed: FieldStatus.UNAVAILABLE,
 };
 
-export class GoogleReader extends BaseReader {
+export class GoogleReader extends BaseReader<"google"> {
   private _http: HttpClient | null = null;
   private _destroyed = false;
   private _cancellable: Gio.Cancellable | null = null;
@@ -409,7 +408,7 @@ export class GoogleReader extends BaseReader {
 
     try {
       const home = GLib.get_home_dir();
-      const customPath = monitorAuthPath(this.monitor, home) ?? "";
+      const customPath = monitorSource(this.monitor, home).authPath ?? "";
       pathsTried.push("auth-file");
 
       const env: Env = {
@@ -533,7 +532,7 @@ export class GoogleReader extends BaseReader {
       };
 
       if (customPath) {
-        await tryCandidatePaths([expandHomePath(customPath, home)], true);
+        await tryCandidatePaths([customPath], true);
       } else {
         let done = await tryCandidatePaths(resolveGooglePrimaryAuthPaths(env, home), false);
         if (!done && !cancellable.is_cancelled()) {

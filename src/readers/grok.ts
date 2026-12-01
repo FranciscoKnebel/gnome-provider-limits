@@ -4,7 +4,8 @@ import GLib from "gi://GLib";
 import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorAuthPath } from "../helpers/monitors.js";
+import { resolveAuthFilePath } from "../helpers/monitor-source.js";
+import { resolveGrokAuthPath } from "../helpers/paths.js";
 import { BaseReader, FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
 import { type GrokUsage, normalizeGrokUsagePayload, parseGrokAuth } from "./grokParser.js";
 
@@ -12,7 +13,7 @@ const GROK_BASE_URL = "https://cli-chat-proxy.grok.com/v1";
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
-export class GrokReader extends BaseReader {
+export class GrokReader extends BaseReader<"grok"> {
   private _http: HttpClient | null = null;
   private _destroyed = false;
   private readonly _cancellable = new Gio.Cancellable();
@@ -34,9 +35,13 @@ export class GrokReader extends BaseReader {
     const pathsTried = ["auth-file"];
     let auth = null;
     try {
-      const customPath = monitorAuthPath(this.monitor, GLib.get_home_dir());
-      const home = GLib.getenv("GROK_HOME")?.trim() || `${GLib.get_home_dir()}/.grok`;
-      const path = customPath || `${home}/auth.json`;
+      const homeDir = GLib.get_home_dir();
+      const path = resolveAuthFilePath(
+        this.monitor,
+        homeDir,
+        null,
+        resolveGrokAuthPath({ GROK_HOME: GLib.getenv("GROK_HOME") }, homeDir),
+      );
       const [contents] = await Gio.File.new_for_path(path).load_contents_async(this._cancellable);
       auth = parseGrokAuth(new TextDecoder().decode(contents));
     } catch {

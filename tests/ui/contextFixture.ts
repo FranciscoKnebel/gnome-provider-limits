@@ -1,13 +1,14 @@
 import type { ProviderName } from "../../src/constants.js";
+import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import {
   deriveDisplayModel,
   type DisplayModelOptions,
   type MonitorDisplayModel,
 } from "../../src/ui/displayModel.js";
-import type { ProviderViewContext, ViewPhase } from "../../src/ui/viewContext.js";
+import type { MonitorViewContext, ViewPhase } from "../../src/ui/viewContext.js";
 
-/** Derivation inputs plus a phase, kept out of the public ProviderViewContext. */
+/** Derivation inputs plus a phase, kept out of the public MonitorViewContext. */
 export interface ViewFixtureInput {
   readonly results: ReadonlyMap<ProviderName, ReaderResult>;
   readonly fieldDefs: Readonly<Record<ProviderName, readonly FieldDef[]>>;
@@ -22,7 +23,7 @@ export interface ViewFixtureInput {
 }
 
 /** Assemble the narrow context the renderers actually consume. */
-export function viewContextFromFixture(input: ViewFixtureInput): ProviderViewContext {
+export function viewContextFromFixture(input: ViewFixtureInput): MonitorViewContext {
   const optionsFor = (provider: ProviderName): DisplayModelOptions => ({
     fieldDefs: input.fieldDefs[provider],
     statusFields: input.statusFields[provider],
@@ -37,16 +38,19 @@ export function viewContextFromFixture(input: ViewFixtureInput): ProviderViewCon
   for (const provider of input.activeProviders) {
     const result = input.results.get(provider);
     if (!result) continue;
-    const model = deriveDisplayModel(provider, provider, result, optionsFor(provider));
+    const model = deriveDisplayModel(mid(provider), provider, result, optionsFor(provider));
     if (model) models.push(model);
   }
 
   return {
     phase: input.phase,
-    activeMonitors: input.activeProviders,
-    results: input.results,
-    displayNames: new Map(Object.entries(input.displayNames)),
+    activeMonitors: input.activeProviders.map(mid),
+    results: new Map([...input.results].map(([id, value]) => [mid(id), value])),
+    displayNames: new Map(
+      Object.entries(input.displayNames).map(([id, value]) => [mid(id), value]),
+    ),
     models,
+    visibility: new Map(input.activeProviders.map((provider) => [mid(provider), "both"])),
     locale: input.locale,
     t: input.t,
   };

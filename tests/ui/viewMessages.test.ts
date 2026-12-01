@@ -1,4 +1,4 @@
-import type { ProviderViewContext, ViewPhase } from "../../src/ui/viewContext.js";
+import type { MonitorViewContext, ViewPhase } from "../../src/ui/viewContext.js";
 import {
   cardsMessages,
   cardsRunningMessages,
@@ -41,13 +41,14 @@ function message(phase: ViewPhase, surface: Surface) {
   return messagesFor(surface)(phase, (text) => text);
 }
 
-function view(phase: ViewPhase): ProviderViewContext {
+function view(phase: ViewPhase): MonitorViewContext {
   return {
     phase,
     activeMonitors: [],
     results: new Map(),
     displayNames: new Map(),
     models: [],
+    visibility: new Map(),
     locale: "en",
     t: (text: string) => text,
   };
@@ -71,8 +72,8 @@ describe("viewMessages", () => {
     const empty = message("empty", "cards");
     expect(empty.kind).toBe("title");
     if (empty.kind === "title") {
-      expect(empty.title).toBe("No providers enabled");
-      expect(empty.subtitle).toBe("Enable a provider in Settings to monitor usage limits.");
+      expect(empty.title).toBe("No monitors configured");
+      expect(empty.subtitle).toBe("Add a monitor in Settings to track usage limits.");
     }
     const loading = message("loading", "cards");
     expect(loading.kind).toBe("title");
@@ -94,7 +95,7 @@ describe("viewMessages", () => {
     expect(empty.kind).toBe("title");
     expect(loading.kind).toBe("title");
     if (empty.kind === "title") {
-      expect(empty.title).toBe("No providers enabled. Open Settings to enable a provider.");
+      expect(empty.title).toBe("No monitors configured. Open Settings to add one.");
     }
     if (loading.kind === "title") expect(loading.title).toBe("Reading provider limits…");
   });
@@ -103,8 +104,8 @@ describe("viewMessages", () => {
     const empty = message("empty", "cockpit");
     expect(empty.kind).toBe("title");
     if (empty.kind === "title") {
-      expect(empty.title).toBe("No providers enabled");
-      expect(empty.subtitle).toBe("Enable a provider in Settings to monitor usage limits.");
+      expect(empty.title).toBe("No monitors configured");
+      expect(empty.subtitle).toBe("Add a monitor in Settings to track usage limits.");
     }
     const loading = message("loading", "cockpit");
     expect(loading.kind).toBe("title");
@@ -144,7 +145,7 @@ describe("viewMessages", () => {
     const result = messagesFor("matrix")("empty", (text) => `T:${text}`);
     expect(result.kind).toBe("title");
     if (result.kind === "title") {
-      expect(result.title).toBe("T:No providers enabled. Open Settings to enable a provider.");
+      expect(result.title).toBe("T:No monitors configured. Open Settings to add one.");
     }
   });
 });

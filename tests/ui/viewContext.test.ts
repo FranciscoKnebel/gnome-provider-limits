@@ -1,23 +1,28 @@
-import type Gio from "gi://Gio";
-
-import { asMonitorId, defaultValuesFor, type MonitorConfig } from "../../src/helpers/monitors.js";
+import {
+  asMonitorId,
+  asMonitorId as mid,
+  type MonitorConfig,
+  type MonitorVisibility,
+} from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus, type ReaderResult } from "../../src/readers/base.js";
-import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
-import { emptyViewContext, resolveViewPhase, viewContextFor } from "../../src/ui/viewContext.js";
+import { defaultValuesFor, PROVIDER_FIELDS } from "../../src/readers/fields.js";
+import {
+  emptyViewContext,
+  resolveViewPhase,
+  statusBarView,
+  viewContextFor,
+} from "../../src/ui/viewContext.js";
 
-function settingsWithOrder(order: readonly string[]): Gio.Settings {
-  // Minimal test double: viewContextFor only reads monitor-order from settings.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return {
-    get_strv: (key: string) => (key === "monitor-order" ? [...order] : []),
-  } as Gio.Settings;
-}
-
-function monitor(id: string, provider: "google" | "codex" = "google"): MonitorConfig {
+function monitor(
+  id: string,
+  provider: "google" | "codex" = "google",
+  visibility: MonitorVisibility = "both",
+): MonitorConfig {
   return {
     id: asMonitorId(id),
     ...defaultValuesFor(provider),
     provider,
+    visibility,
     displayName: `Monitor ${id}`,
     shortDisplayName: id,
     statusFields: ["used_percent_session"],
@@ -25,9 +30,8 @@ function monitor(id: string, provider: "google" | "codex" = "google"): MonitorCo
   };
 }
 
-function result(id: string, provider: "google" | "codex" = "google"): ReaderResult {
+function result(_id: string, provider: "google" | "codex" = "google"): ReaderResult {
   return {
-    monitorId: asMonitorId(id),
     provider,
     status: ReaderStatus.OK,
     fields: [
@@ -42,8 +46,8 @@ function result(id: string, provider: "google" | "codex" = "google"): ReaderResu
 describe("view context", () => {
   it("resolves phase from active monitors and results", () => {
     expect(resolveViewPhase([], new Map())).toBe("empty");
-    expect(resolveViewPhase(["m1"], new Map())).toBe("loading");
-    expect(resolveViewPhase(["m1"], new Map([["m1", result("m1")]]))).toBe("ready");
+    expect(resolveViewPhase([mid("m1")], new Map())).toBe("loading");
+    expect(resolveViewPhase([mid("m1")], new Map([[mid("m1"), result(mid("m1"))]]))).toBe("ready");
   });
 
   it("exposes a genuine empty context", () => {
@@ -55,15 +59,14 @@ describe("view context", () => {
 
   it("keeps two monitors of the same provider as distinct models", () => {
     const monitors = new Map([
-      ["m1", monitor("m1")],
-      ["m2", monitor("m2")],
+      [mid("m2"), monitor(mid("m2"))],
+      [mid("m1"), monitor(mid("m1"))],
     ]);
     const results = new Map([
-      ["m1", result("m1")],
-      ["m2", result("m2")],
+      [mid("m1"), result(mid("m1"))],
+      [mid("m2"), result(mid("m2"))],
     ]);
     const view = viewContextFor(
-      settingsWithOrder(["m2", "m1"]),
       monitors,
       new Map(),
       results,
@@ -72,30 +75,75 @@ describe("view context", () => {
       (text) => text,
     );
 
-    expect(view.activeMonitors).toEqual(["m2", "m1"]);
-    expect(view.models.map((model) => model.monitorId)).toEqual(["m2", "m1"]);
+    expect(view.activeMonitors).toEqual([mid("m2"), mid("m1")]);
+    expect(view.models.map((model) => model.monitorId)).toEqual([mid("m2"), mid("m1")]);
     expect(view.models.map((model) => model.provider)).toEqual(["google", "google"]);
-    expect(view.displayNames.get("m1")).toBe("Monitor m1");
-    expect(view.displayNames.get("m2")).toBe("Monitor m2");
+    expect(view.displayNames.get(mid("m1"))).toBe("Monitor m1");
+    expect(view.displayNames.get(mid("m2"))).toBe("Monitor m2");
   });
 
-  it("excludes disabled results and fills names for active monitors without a model", () => {
-    const disabled: ReaderResult = { ...result("m1"), status: ReaderStatus.DISABLED };
+  it("keeps panel-only monitors in the panel but out of the status bar", () => {
+    const monitors = new Map([
+      [mid("m1"), monitor(mid("m1"))],
+      [mid("m2"), monitor(mid("m2"), "google", "panel-only")],
+    ]);
+    const results = new Map([
+      [mid("m1"), result(mid("m1"))],
+      [mid("m2"), result(mid("m2"))],
+    ]);
     const view = viewContextFor(
-      settingsWithOrder(["m1", "m2"]),
-      new Map([
-        ["m1", monitor("m1")],
-        ["m2", monitor("m2")],
-      ]),
+      monitors,
       new Map(),
-      new Map([["m1", disabled]]),
+      results,
       PROVIDER_FIELDS,
       "en",
       (text) => text,
     );
 
-    expect(view.activeMonitors).toEqual(["m2"]);
-    expect(view.displayNames.has("m1")).toBeFalse();
-    expect(view.displayNames.get("m2")).toBe("Monitor m2");
+    expect(view.activeMonitors).toEqual([mid("m1"), mid("m2")]);
+    expect(view.models.map((model) => model.monitorId)).toEqual([mid("m1"), mid("m2")]);
+    expect(view.visibility.get(mid("m2"))).toBe("panel-only");
+
+    const bar = statusBarView(view);
+    expect(bar.activeMonitors).toEqual([mid("m1")]);
+    expect(bar.models.map((model) => model.monitorId)).toEqual([mid("m1")]);
+    expect(bar.results.has(mid("m2"))).toBeFalse();
+    expect(bar.phase).toBe("ready");
+  });
+
+  it("reports an empty status bar when every monitor is panel-only", () => {
+    const view = viewContextFor(
+      new Map([[mid("m1"), monitor(mid("m1"), "google", "panel-only")]]),
+      new Map(),
+      new Map([[mid("m1"), result(mid("m1"))]]),
+      PROVIDER_FIELDS,
+      "en",
+      (text) => text,
+    );
+
+    expect(view.phase).toBe("ready");
+    const bar = statusBarView(view);
+    expect(bar.activeMonitors).toEqual([]);
+    expect(bar.models).toEqual([]);
+    expect(bar.phase).toBe("empty");
+  });
+
+  it("excludes disabled results and fills names for active monitors without a model", () => {
+    const disabled: ReaderResult = { ...result(mid("m1")), status: ReaderStatus.DISABLED };
+    const view = viewContextFor(
+      new Map([
+        [mid("m1"), monitor(mid("m1"))],
+        [mid("m2"), monitor(mid("m2"))],
+      ]),
+      new Map(),
+      new Map([[mid("m1"), disabled]]),
+      PROVIDER_FIELDS,
+      "en",
+      (text) => text,
+    );
+
+    expect(view.activeMonitors).toEqual([mid("m2")]);
+    expect(view.displayNames.has(mid("m1"))).toBeFalse();
+    expect(view.displayNames.get(mid("m2"))).toBe("Monitor m2");
   });
 });

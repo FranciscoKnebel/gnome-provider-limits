@@ -3,6 +3,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROVIDER_NAMES, SCHEMA_ID } from "../src/constants.js";
+import { MONITOR_KEYS } from "../src/helpers/monitor-identity.js";
+import { defaultValuesFor } from "../src/readers/fields.js";
 
 const SRC_DIR = fileURLToPath(new URL("../../src", import.meta.url));
 const SCHEMA_PATH = fileURLToPath(
@@ -17,18 +19,6 @@ const PROVIDER_KEY_SUFFIXES = [
   "display-name",
   "display-name-short",
   "cli-path",
-  "status-fields",
-  "panel-fields",
-] as const;
-
-const MONITOR_KEYS = [
-  "provider",
-  "enabled",
-  "display-name",
-  "display-name-short",
-  "auth-path",
-  "cli-path",
-  "state-dir",
   "status-fields",
   "panel-fields",
 ] as const;
@@ -95,6 +85,18 @@ function templateKeySuffixesUsedInSource(): { suffix: string; file: string }[] {
   return found;
 }
 
+function schemaDefaultArray(xml: string, key: string): string[] {
+  const match = xml.match(
+    new RegExp(`<key name="${key}"[^>]*>\\s*<default>(\\[[^\\]]*\\])</default>`),
+  );
+  if (!match?.[1]) throw new Error(`missing default for ${key}`);
+  const parsed: unknown = JSON.parse(match[1].replace(/'/g, '"'));
+  if (!Array.isArray(parsed) || parsed.some((value) => typeof value !== "string")) {
+    throw new Error(`invalid default array for ${key}`);
+  }
+  return parsed;
+}
+
 describe("GSettings schema keys", () => {
   const providerKeys = PROVIDER_NAMES.flatMap((name) =>
     PROVIDER_KEY_SUFFIXES.map((suffix) => `${name}-${suffix}`),
@@ -149,5 +151,17 @@ describe("GSettings schema keys", () => {
     expect(missing)
       .withContext(`allowlisted keys missing from the schema: ${missing.join(", ")}`)
       .toEqual([]);
+  });
+
+  it("keeps legacy field defaults in parity with PROVIDER_DEFAULTS", () => {
+    for (const provider of PROVIDER_NAMES) {
+      const values = defaultValuesFor(provider);
+      expect(schemaDefaultArray(xml, `${provider}-status-fields`))
+        .withContext(`${provider} status fields`)
+        .toEqual([...values.statusFields]);
+      expect(schemaDefaultArray(xml, `${provider}-panel-fields`))
+        .withContext(`${provider} panel fields`)
+        .toEqual([...values.panelFields]);
+    }
   });
 });

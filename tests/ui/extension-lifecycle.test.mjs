@@ -4,7 +4,14 @@ import { assert, load, timers } from "../helpers/node-harness.mjs";
 
 function StubExtension() {}
 
-function indicator() {
+class StubMonitorReader {
+  read() {
+    return Promise.resolve({ fields: [], status: "ok" });
+  }
+  destroy() {}
+}
+
+function indicator(onChangeCapture) {
   const glib = timers();
   glib.getenv = () => null;
   let disposed = false;
@@ -20,11 +27,21 @@ function indicator() {
     },
     Extension: StubExtension,
     GLib: glib,
-    normalizeMonitorOrder: (values, known) => values.filter((value) => known.includes(value)),
+    READER_REBUILD_KEYS: new Set(["provider", "auth-path", "cli-path", "state-dir", "enabled"]),
     MonitorStore: class {
-      onChange() {}
+      migrate() {}
+      normalizeOrder() {}
+      onChange(fn) {
+        onChangeCapture?.(fn);
+      }
       list() {
         return [];
+      }
+      get() {
+        return null;
+      }
+      settingsFor() {
+        return null;
       }
       watch() {}
       unwatch() {}
@@ -37,6 +54,20 @@ function indicator() {
     PROVIDER_FIELDS: {},
     resolveLocale: () => "en",
     viewContextFor: () => ({ marker: "view" }),
+    CodexReader: class {
+      constructor(monitor) {
+        this.monitor = monitor;
+      }
+      read() {
+        return Promise.resolve({ fields: [], status: "ok" });
+      }
+      destroy() {}
+    },
+    ClaudeReader: StubMonitorReader,
+    OpenCodeReader: StubMonitorReader,
+    GrokReader: StubMonitorReader,
+    CursorReader: StubMonitorReader,
+    GoogleReader: StubMonitorReader,
     _: (message) => message,
   });
   const i = new K();
@@ -131,3 +162,51 @@ for (const elapsed of [0, 3000])
     await i.refresh();
     assert.equal(calls.length, before);
   });
+
+test("disabled monitors stay watched and are recreated when re-enabled", async () => {
+  let handler;
+  const { i } = indicator((fn) => {
+    handler = fn;
+  });
+  const configs = new Map([["codex", { id: "codex", provider: "codex", enabled: true }]]);
+  const watched = new Set();
+  let destroyed = 0;
+
+  i._monitors = new Map();
+  i._store = {
+    onChange(fn) {
+      handler = fn;
+    },
+    list: () => [...configs.values()],
+    get: (id) => configs.get(id) ?? null,
+    watch: (id) => watched.add(id),
+    unwatch: (id) => watched.delete(id),
+    destroy() {},
+  };
+  i._settings = {
+    get_strv: () => ["codex"],
+    get_int: () => 10,
+    get_string: () => "",
+    connect: () => 1,
+    disconnect() {},
+  };
+  i._connectSettingsSignals();
+  i._reconcileMonitors();
+  assert.equal(i._readers.size, 1, "enabled monitor gets a reader");
+  assert.ok(watched.has("codex"), "enabled monitor is watched");
+
+  configs.set("codex", { ...configs.get("codex"), enabled: false });
+  i._readers.get("codex").destroy = () => {
+    destroyed++;
+  };
+  handler("codex", "enabled");
+  assert.equal(i._readers.size, 0, "disabling drops the reader");
+  assert.equal(destroyed, 1, "the old reader is destroyed");
+  assert.ok(watched.has("codex"), "disabled monitor remains watched");
+
+  configs.set("codex", { ...configs.get("codex"), enabled: true });
+  handler("codex", "enabled");
+  assert.equal(i._readers.size, 1, "re-enabling recreates the reader");
+  assert.ok(watched.has("codex"), "monitor is still watched");
+  i.destroy();
+});

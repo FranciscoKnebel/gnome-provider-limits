@@ -1,4 +1,5 @@
 import { providerRecord, type ProviderName } from "../../src/constants.js";
+import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
 import {
@@ -22,7 +23,7 @@ import {
 import { applyHealthToneClass, applyToneClass, type HealthTone } from "../../src/ui/tone.js";
 import {
   resolveViewPhase,
-  type ProviderViewContext,
+  type MonitorViewContext,
   type ViewPhase,
 } from "../../src/ui/viewContext.js";
 import { cardsMessages, cardsRunningMessages, phaseResult } from "../../src/ui/viewMessages.js";
@@ -36,7 +37,7 @@ function cardFor(options: {
   panelFields: readonly string[];
   locale: string;
 }): MonitorDisplayModel {
-  const model = deriveDisplayModel(options.provider, options.provider, options.result, {
+  const model = deriveDisplayModel(mid(options.provider), options.provider, options.result, {
     fieldDefs: options.fieldDefs,
     statusFields: [],
     panelFields: options.panelFields,
@@ -82,7 +83,7 @@ function statusFieldsFor(provider: ProviderName): readonly string[] {
       : [];
 }
 
-function modelIdentity(models: ProviderViewContext["models"]): string[] {
+function modelIdentity(models: MonitorViewContext["models"]): string[] {
   return models.map((model) =>
     JSON.stringify([
       model.provider,
@@ -111,7 +112,7 @@ function statusResults(value: number): Map<ProviderName, ReaderResult> {
 function segmentsContext(
   results: ReadonlyMap<ProviderName, ReaderResult>,
   statusFields: (provider: ProviderName) => readonly string[],
-): ProviderViewContext {
+): MonitorViewContext {
   const order: readonly ProviderName[] = ["codex", "claude", "opencode", "grok"];
   const input: ViewFixtureInput = {
     results,
@@ -123,7 +124,10 @@ function segmentsContext(
     fieldDefs: PROVIDER_FIELDS,
     activeProviders: order,
     t: (text) => text,
-    phase: resolveViewPhase(order, results),
+    phase: resolveViewPhase(
+      order.map(mid),
+      new Map([...results].map(([id, value]) => [mid(id), value])),
+    ),
   };
   return viewContextFromFixture(input);
 }
@@ -135,7 +139,7 @@ function panelContext(options: {
   displayName?: (provider: ProviderName) => string;
   fieldDefs?: Readonly<Record<ProviderName, readonly FieldDef[]>>;
   phase?: ViewPhase;
-}): ProviderViewContext {
+}): MonitorViewContext {
   const name = (provider: ProviderName) => options.displayName?.(provider) ?? provider;
   const input: ViewFixtureInput = {
     results: options.results,
@@ -147,7 +151,12 @@ function panelContext(options: {
     panelFields: providerRecord(options.panelFields),
     locale: "en",
     t: (text) => text,
-    phase: options.phase ?? resolveViewPhase(options.providers, options.results),
+    phase:
+      options.phase ??
+      resolveViewPhase(
+        options.providers.map(mid),
+        new Map([...options.results].map(([id, value]) => [mid(id), value])),
+      ),
   };
   return viewContextFromFixture(input);
 }
@@ -607,7 +616,7 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
         expect(disabled.phase).toBe("empty");
         expect(disabled.message.kind).toBe("title");
         if (disabled.message.kind === "title") {
-          expect(disabled.message.title).toBe("No providers enabled");
+          expect(disabled.message.title).toBe("No monitors configured");
           expect(disabled.message.subtitle).toContain("Settings");
         }
       }

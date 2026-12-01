@@ -67,11 +67,7 @@ test("Panel swaps style sections on setting change and forwards render and runni
       this.running = running;
     }
   }
-  class GaugesStub extends SectionStub {
-    constructor(settings, shell) {
-      super(shell);
-    }
-  }
+  class GaugesStub extends SectionStub {}
   class CardsStub extends SectionStub {}
   class CompactStub extends SectionStub {
     constructor(shell, expandAll) {

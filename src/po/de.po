@@ -523,11 +523,11 @@ msgstr "Live"
 msgid "Unavailable"
 msgstr "Nicht verfügbar"
 
-msgid "No providers enabled"
-msgstr "Keine Anbieter aktiviert"
+msgid "No monitors configured"
+msgstr "Keine Monitore konfiguriert"
 
-msgid "Enable a provider in Settings to monitor usage limits."
-msgstr "Aktivieren Sie einen Anbieter in den Einstellungen, um die Nutzungsgrenzen zu überwachen."
+msgid "Add a monitor in Settings to track usage limits."
+msgstr "Fügen Sie in den Einstellungen einen Monitor hinzu, um Nutzungslimits zu verfolgen."
 
 msgid "Waiting for provider data…"
 msgstr "Warten auf Anbieterdaten…"
@@ -544,8 +544,8 @@ msgstr "Grenzen"
 msgid "Telemetry"
 msgstr "Telemetrie"
 
-msgid "No providers enabled. Open Settings to enable a provider."
-msgstr "Keine Anbieter aktiviert. Öffnen Sie die Einstellungen, um einen Anbieter zu aktivieren."
+msgid "No monitors configured. Open Settings to add one."
+msgstr "Keine Monitore konfiguriert. Öffnen Sie die Einstellungen, um einen hinzuzufügen."
 
 msgid "Reading provider limits…"
 msgstr "Anbieterlimits werden gelesen…"
@@ -698,4 +698,15 @@ msgstr "Monitore aktivieren, konfigurieren und neu anordnen. Einen aufklappen, u
 
 msgid "No monitors configured."
 msgstr "Keine Monitore konfiguriert."
+
+
+#: src/ui/prefs/monitor-page.ts
+msgid "Visibility"
+msgstr "Sichtbarkeit"
+
+msgid "Status bar and panel"
+msgstr "Statusleiste und Panel"
+
+msgid "Panel only"
+msgstr "Nur im Panel"
 

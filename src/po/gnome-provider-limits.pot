@@ -518,10 +518,10 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-msgid "No providers enabled"
+msgid "No monitors configured"
 msgstr ""
 
-msgid "Enable a provider in Settings to monitor usage limits."
+msgid "Add a monitor in Settings to track usage limits."
 msgstr ""
 
 msgid "Waiting for provider data…"
@@ -539,7 +539,7 @@ msgstr ""
 msgid "Telemetry"
 msgstr ""
 
-msgid "No providers enabled. Open Settings to enable a provider."
+msgid "No monitors configured. Open Settings to add one."
 msgstr ""
 
 msgid "Reading provider limits…"
@@ -692,5 +692,16 @@ msgid "Enable, configure, and reorder monitors. Expand one to edit its source an
 msgstr ""
 
 msgid "No monitors configured."
+msgstr ""
+
+
+#: src/ui/prefs/monitor-page.ts
+msgid "Visibility"
+msgstr ""
+
+msgid "Status bar and panel"
+msgstr ""
+
+msgid "Panel only"
 msgstr ""
 

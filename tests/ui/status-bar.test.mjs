@@ -2,24 +2,9 @@ import { test } from "node:test";
 
 import { assert, load } from "../helpers/node-harness.mjs";
 
-const PROVIDER_NAMES = ["codex", "claude", "opencode", "grok", "cursor", "google"];
-
-function loadProviderSettings() {
-  return load(
-    "src/helpers/provider-settings.ts",
-    "({ resolveActiveProviders, normalizeProvidersOrder, providerDisplayName, providerDisplayNameShort })",
-    {
-      PROVIDER_NAMES,
-      DEFAULT_PROVIDERS_ORDER: PROVIDER_NAMES,
-      ReaderStatus: { DISABLED: "disabled", OK: "ok" },
-    },
-  );
-}
-
 function loadViewContext() {
   const derivations = [];
   const api = load("src/ui/viewContext.ts", "({ viewContextFor, resolveViewPhase })", {
-    normalizeMonitorOrder: (values, known) => values.filter((value) => known.includes(value)),
     ReaderStatus: { DISABLED: "disabled", OK: "ok" },
     deriveDisplayModel: (monitorId, provider, result, options) => {
       derivations.push({ monitorId, provider, result, options });
@@ -29,37 +14,8 @@ function loadViewContext() {
   return { ...api, derivations: () => derivations };
 }
 
-function settingsWith(values) {
-  return {
-    get_strv: (key) => values[key] ?? [],
-    get_boolean: (key) => values[key] === true,
-    get_string: (key) => values[key] ?? "",
-  };
-}
-
-test("active providers have one canonical selector across rendering paths", () => {
-  const { resolveActiveProviders } = loadProviderSettings();
-  const settings = settingsWith({
-    "providers-order": ["claude", "codex"],
-    "claude-enabled": true,
-  });
-  const readers = new Map([["codex", {}]]);
-  const results = new Map([
-    ["claude", { status: "disabled" }],
-    ["google", { status: "ok" }],
-  ]);
-
-  assert.deepEqual(Array.from(resolveActiveProviders(settings, readers, results)), [
-    "codex",
-    "google",
-  ]);
-  assert.deepEqual(Array.from(resolveActiveProviders(settings, new Map(), results)), ["google"]);
-  assert.deepEqual(Array.from(resolveActiveProviders(settingsWith({}), new Map(), new Map())), []);
-});
-
 test("the view snapshot exposes one consistent set of monitor settings", () => {
   const { viewContextFor, derivations } = loadViewContext();
-  const settings = settingsWith({ "monitor-order": ["opencode", "codex"] });
   const monitors = new Map([
     [
       "opencode",
@@ -92,15 +48,7 @@ test("the view snapshot exposes one consistent set of monitor settings", () => {
     ["codex", { status: "ok" }],
   ]);
   const fieldDefs = { codex: [{ name: "used_percent_primary" }] };
-  const view = viewContextFor(
-    settings,
-    monitors,
-    readers,
-    results,
-    fieldDefs,
-    "en",
-    (text) => text,
-  );
+  const view = viewContextFor(monitors, readers, results, fieldDefs, "en", (text) => text);
 
   assert.deepEqual(Array.from(view.activeMonitors), ["opencode", "codex"]);
   assert.equal(view.phase, "ready");
@@ -116,6 +64,7 @@ test("the view snapshot exposes one consistent set of monitor settings", () => {
     "phase",
     "results",
     "t",
+    "visibility",
   ]);
 
   const calls = derivations();

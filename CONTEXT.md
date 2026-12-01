@@ -22,6 +22,13 @@ Used as the key for readers, results and display models. Legacy Monitors are
 seeded with `legacy-<provider>` IDs during migration; new ones get a UUID.
 _Avoid_: Provider name (as an identity key).
 
+**Visibility**:
+Per-Monitor choice of where it is rendered: `both` (status bar and panel) or
+`panel-only` (expanded panel only). The canonical view keeps all Monitors for
+the panel and a filtered projection for the status bar, so a panel-only Monitor
+still refreshes and still appears in the panel.
+_Avoid_: Enabled (which controls whether a Monitor is read at all), zone.
+
 **Reader**:
 Component of the extension that knows where and how to read a specific
 provider's local state, and normalize it to the common shape displayed in the
@@ -48,9 +55,10 @@ Provider, assembled into `PROVIDER_FIELDS` and distilled at the type level into
 `FieldName`. Each entry carries name, label, type, category (limit or
 telemetry), an optional `valueKind` (`used` or `remaining`, for percent fields)
 and an optional `resetField` pairing. The default zone is not part
-of it: the GSettings schema `<default>` arrays (`<provider>-status-fields` and
-`<provider>-panel-fields`) remain the single source of truth for where a Field
-appears by default, and are copied into a Monitor when it is created.
+of it: `PROVIDER_DEFAULTS` in `src/readers/fields.ts` is the single source of
+truth for default display names and default field zones. It seeds new Monitors
+and backs the "Reset defaults" action in preferences. The legacy GSettings
+arrays mirror it for downgrade compatibility.
 _Avoid_: Field registry, default zone metadata, duplicate field list.
 
 **Field Status**:
@@ -113,8 +121,9 @@ _Avoid_: Style switch, theme manager, catalog (when referring to the registry).
 Per-monitor configuration that defines which fields to display, in which zone
 (status bar or panel) and in which order, plus which local account is read.
 The legacy `<provider>-*` GSettings keys remain as per-provider templates used
-to seed new Monitors and to support downgrade; runtime code reads the
-relocatable monitor schema instead.
+to seed new Monitors and as the migration source; runtime code reads the
+relocatable monitor schema instead. They are not kept in sync after migration,
+so a downgrade restores only the pre-migration configuration.
 _Avoid_: Profile, preset, provider configuration.
 
 **Limit Field**:

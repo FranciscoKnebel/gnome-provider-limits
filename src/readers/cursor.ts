@@ -5,7 +5,7 @@ import { gettext as _ } from "../helpers/gettext.js";
 import { HttpClient, TokenError } from "../helpers/http.js";
 import { readCursorKeyringCredential } from "../helpers/keyring.js";
 import { logWarn } from "../helpers/log.js";
-import { monitorAuthPath } from "../helpers/monitors.js";
+import { monitorSource } from "../helpers/monitor-source.js";
 import { resolveCursorAuthPaths } from "../helpers/paths.js";
 import { BaseReader, FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
 import {
@@ -47,7 +47,7 @@ function hasErrorMatches(
   );
 }
 
-export class CursorReader extends BaseReader {
+export class CursorReader extends BaseReader<"cursor"> {
   private _http: HttpClient | null = null;
   private _destroyed = false;
   private _cancellable: Gio.Cancellable | null = null;
@@ -102,7 +102,7 @@ export class CursorReader extends BaseReader {
     pathsTried: string[],
   ): Promise<CursorAuth | null> {
     const home = GLib.get_home_dir();
-    const customPath = monitorAuthPath(this.monitor, home);
+    const customPath = monitorSource(this.monitor, home).authPath;
     pathsTried.push("auth-file");
 
     let storedInOsKeyring = false;
