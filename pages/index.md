@@ -17,7 +17,7 @@ header:
 [![CI](https://img.shields.io/github/actions/workflow/status/FranciscoKnebel/gnome-provider-limits/ci.yml?branch=main&label=CI&logo=github)](https://github.com/FranciscoKnebel/gnome-provider-limits/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/FranciscoKnebel/gnome-provider-limits/gh-pages/coverage.json)](https://github.com/FranciscoKnebel/gnome-provider-limits/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/FranciscoKnebel/gnome-provider-limits)](https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest)
-[![GNOME Shell](https://img.shields.io/badge/GNOME_Shell-45--50-4a86cf)](https://extensions.gnome.org)
+[![GNOME Shell](https://img.shields.io/badge/GNOME_Shell-45--51-4a86cf)](https://extensions.gnome.org)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 ## Why
@@ -53,7 +53,7 @@ This extension reads the local files that AI tools already save to your disk, su
 
 ## Requirements
 
-- **GNOME Shell** version 45 to 50
+- **GNOME Shell** version 45 to 51
 - **Node.js** version 22 or newer (needed for build only)
 - **glib-compile-schemas** (from `libglib2.0-dev-bin` or equivalent)
 - **gnome-extensions** CLI (installed with GNOME Shell)

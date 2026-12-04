@@ -6,7 +6,8 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
 import { formatTimestampTemplate } from "../formatters.js";
 import { gettext as _ } from "../helpers/gettext.js";
-import { setScrollViewChild } from "../helpers/scroll.js";
+import { isScrollableActor, setScrollViewChild } from "../helpers/scroll.js";
+import { boxLayoutOrientation } from "./boxLayout.js";
 import type { PanelFooterActors } from "./panelFooter.js";
 import type { PanelStyleSpec } from "./styles.js";
 import type { MonitorViewContext } from "./viewContext.js";
@@ -109,8 +110,12 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
     });
     this._scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
     this.addMenuItem(this._body);
-    this.box.remove_child(this._body.actor);
-    setScrollViewChild(this._scroll, this._body.actor);
+    const bodyActor = this._body.actor;
+    if (!isScrollableActor(bodyActor)) {
+      throw new Error("PopupMenu body must implement St.Scrollable");
+    }
+    this.box.remove_child(bodyActor);
+    setScrollViewChild(this._scroll, bodyActor);
     this.box.add_child(this._scroll);
 
     this._scroll.connect("notify::mapped", () => {
@@ -167,7 +172,7 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
   addEmptyStateRow(title: string, subtitle?: string): St.Label {
     const row = this.addStaticRow();
     const box = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "pl-empty-state",
     });

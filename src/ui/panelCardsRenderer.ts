@@ -1,6 +1,7 @@
 import Clutter from "gi://Clutter";
 import St from "gi://St";
 
+import { boxLayoutOrientation } from "./boxLayout.js";
 import type { MonitorDisplayModel } from "./displayModel.js";
 import { createErrorLabel } from "./errorLabel.js";
 import type { FieldView } from "./fieldViews.js";
@@ -64,7 +65,7 @@ export class CardsPanelSection extends PanelStyleSection {
     host.accessible_name = `${displayName} (${badgeText})`;
 
     const card = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "pl-provider-card",
     });
@@ -180,7 +181,7 @@ export class CardsPanelSection extends PanelStyleSection {
     const hasValue = view.fillPercent !== undefined;
 
     const container = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "pl-progress-row",
     });
@@ -279,7 +280,7 @@ export class CardsPanelSection extends PanelStyleSection {
     const errorText = view.errorText;
 
     const container = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "pl-kv-row",
     });

@@ -6,6 +6,7 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { clearChildren } from "../helpers/children.js";
 import { bindActivation } from "../helpers/keyboard.js";
 import type { MonitorId } from "../helpers/monitor-identity.js";
+import { boxLayoutOrientation } from "./boxLayout.js";
 import { connectRepaint, drawMiniCapsule } from "./cairoDrawing.js";
 import { buildOverviewRowModel, getAvailableTabs, loadingOverviewRow } from "./cockpitModel.js";
 import type { CockpitTab, OverviewBadgeKind, OverviewRowModel } from "./cockpitModel.js";
@@ -173,7 +174,7 @@ class OverviewRowsRenderer {
     });
 
     const outer = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "pl-overview-content",
     });

@@ -1,5 +1,5 @@
 import Clutter from "gi://Clutter";
-import type St from "gi://St";
+import St from "gi://St";
 
 export type ActivationPointerSignal = "clicked" | "button-release-event";
 
@@ -31,7 +31,15 @@ export function bindActivation(
     return Clutter.EVENT_STOP;
   };
   const pointerSignals = binding.pointerSignals ?? ["clicked"];
-  for (const signal of pointerSignals) actor.connect(signal, activate);
+  for (const signal of pointerSignals) {
+    if (signal === "clicked") {
+      if (!(actor instanceof St.Button))
+        throw new TypeError("The clicked signal requires a St.Button");
+      actor.connect("clicked", activate);
+    } else {
+      actor.connect("button-release-event", activate);
+    }
+  }
   actor.connect("key-press-event", (_actor: Clutter.Actor, event: Clutter.Event) => {
     if (isActivationKey(event.get_key_symbol())) {
       onActivate();

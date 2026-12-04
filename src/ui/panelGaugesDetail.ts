@@ -3,6 +3,7 @@ import St from "gi://St";
 import type * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
 import { gettext as _ } from "../helpers/gettext.js";
+import { boxLayoutOrientation } from "./boxLayout.js";
 import { connectRepaint, drawRadialGauge } from "./cairoDrawing.js";
 import { chunkGauges, chunkPairs, computeGaugeGeometry } from "./cockpitModel.js";
 import { type Diagnostic, type MonitorDisplayModel } from "./displayModel.js";
@@ -102,7 +103,7 @@ export class DetailRenderer {
     if (diagnostic.kind !== null && message !== null) {
       const row = this._addRow(null);
       const box = new St.BoxLayout({
-        vertical: true,
+        ...boxLayoutOrientation(true),
         x_expand: true,
         style_class:
           diagnostic.kind === "error"
@@ -187,7 +188,7 @@ export class DetailRenderer {
 
   private _buildGaugeCard(gauge: GaugeRenderItem): St.BoxLayout {
     const card = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "pl-gauge-card",
     });
@@ -259,7 +260,7 @@ export class DetailRenderer {
 
   private _buildBentoTile(view: FieldView): St.BoxLayout {
     const tile = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "pl-bento-tile",
     });
