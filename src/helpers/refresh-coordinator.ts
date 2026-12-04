@@ -1,4 +1,5 @@
 import { type BaseReader, type ReaderResult, ReaderStatus } from "../readers/base.js";
+import { maskSecrets } from "./log.js";
 import type { AnyMonitorConfig, MonitorId } from "./monitor-identity.js";
 import { readerResultsEqual } from "./reader.js";
 
@@ -49,13 +50,14 @@ export class RefreshCoordinator {
       const settled = await Promise.allSettled(
         entries.map((entry) => entry.reader.read({ force: options?.force ?? false })),
       );
+      if (generation !== this.generation || this.destroyed) return;
       let changed = false;
       const next = new Map<MonitorId, ReaderResult>();
       for (const [index, result] of settled.entries()) {
         const entry = entries[index];
         if (!entry) continue;
         const monitor = this.deps.monitors().get(entry.id);
-        if (!monitor || !this.deps.readers().has(entry.id)) continue;
+        if (!monitor || this.deps.readers().get(entry.id) !== entry.reader) continue;
         const prior = previous.get(entry.id);
         if (result.status === "rejected") {
           this.deps.onError(monitor.provider, result.reason);
@@ -64,8 +66,9 @@ export class RefreshCoordinator {
             status: ReaderStatus.ERROR,
             fields: [],
             lastUpdated: this.deps.now(),
-            lastError:
+            lastError: maskSecrets(
               result.reason instanceof Error ? result.reason.message : String(result.reason),
+            ),
             pathsTried: [],
             fromCache: false,
           });
@@ -75,7 +78,6 @@ export class RefreshCoordinator {
           if (!prior || !readerResultsEqual(prior, result.value)) changed = true;
         }
       }
-      if (generation !== this.generation || this.destroyed) return;
       for (const [id, result] of previous) {
         if (!next.has(id) && this.deps.readers().has(id)) next.set(id, result);
       }

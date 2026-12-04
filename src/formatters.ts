@@ -117,7 +117,11 @@ function formatTokens(value: unknown, zone: FieldZone, locale: string): string {
   const formatted = abs >= 100 * divisor ? Math.round(scaled).toString() : scaled.toFixed(1);
 
   if (zone === "panel") {
-    return `${num.toLocaleString(locale)} (${formatted}${suffix})`;
+    try {
+      return `${num.toLocaleString(locale)} (${formatted}${suffix})`;
+    } catch {
+      return `${Math.round(num)} (${formatted}${suffix})`;
+    }
   }
   return `${formatted}${suffix}`;
 }

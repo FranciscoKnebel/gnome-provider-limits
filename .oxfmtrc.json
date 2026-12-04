@@ -11,6 +11,7 @@
   "ignorePatterns": [
     "dist/",
     "dist-test/",
+    "docs/",
     "node_modules/",
     "coverage/",
     ".worktrees/",

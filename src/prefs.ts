@@ -62,10 +62,12 @@ export default class ProviderLimitsPreferences extends ExtensionPreferences {
   ): Promise<void> {
     state.building = true;
     this._removeAllPages(window, state);
-    await this._buildWindow(window, settings, state);
-    if (state.destroyed) return;
-    state.building = false;
-    this._schedulePendingLanguageChange(window, settings, state);
+    try {
+      await this._buildWindow(window, settings, state);
+    } finally {
+      state.building = false;
+      this._schedulePendingLanguageChange(window, settings, state);
+    }
   }
 
   private async _buildWindow(
@@ -129,10 +131,7 @@ export default class ProviderLimitsPreferences extends ExtensionPreferences {
       this._scheduleWindowRebuild(window, settings, state);
     });
 
-    await this._buildWindow(window, settings, state);
-    if (state.destroyed) return;
-    state.building = false;
-    this._schedulePendingLanguageChange(window, settings, state);
+    await this._rebuildWindow(window, settings, state);
   }
 
   private _schedulePendingLanguageChange(

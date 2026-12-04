@@ -149,6 +149,11 @@ describe("formatters", () => {
         }
       }
     });
+    it("falls back safely when panel token formatting receives an invalid locale", () => {
+      expect(formatField({ type: "tokens", value: 2_500_000, zone: "panel", locale: "C" })).toBe(
+        "2500000 (2.5M)",
+      );
+    });
   });
 
   describe("formatTimestampTemplate", () => {

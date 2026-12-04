@@ -178,6 +178,15 @@ const ProviderLimitsIndicator = GObject.registerClass(
       for (const key of ["status-bar-style", "panel-style"]) {
         this._settingsChangedIds.push(this._settings.connect(`changed::${key}`, onRender));
       }
+      for (const key of [
+        "refresh-short-interval-seconds",
+        "refresh-long-interval-seconds",
+        "refresh-stable-reads-threshold",
+      ]) {
+        this._settingsChangedIds.push(
+          this._settings.connect(`changed::${key}`, () => this._restartRefreshTimer()),
+        );
+      }
       this._settingsChangedIds.push(
         this._settings.connect(`changed::language`, () => {
           void this._applyLanguageOverride()
@@ -346,8 +355,17 @@ const ProviderLimitsIndicator = GObject.registerClass(
   },
 );
 
+type IndicatorBox = "left" | "right";
+
+function resolveIndicatorBox(position: string): IndicatorBox {
+  return position === "left" ? "left" : "right";
+}
+
 export default class ProviderLimitsExtension extends Extension {
-  private _indicator: InstanceType<typeof ProviderLimitsIndicator> | null = null;
+  private _mounted: {
+    indicator: InstanceType<typeof ProviderLimitsIndicator>;
+    box: IndicatorBox;
+  } | null = null;
   private _settings: Gio.Settings | null = null;
   private _positionChangedId = 0;
   private _startupLanguageChangedId = 0;
@@ -372,12 +390,13 @@ export default class ProviderLimitsExtension extends Extension {
       if (generation !== this._enableGeneration || this._settings !== settings) return;
       settings.disconnect(this._startupLanguageChangedId);
       this._startupLanguageChangedId = 0;
-      this._indicator = new ProviderLimitsIndicator(this);
-      this._registerIndicator(settings.get_string("status-bar-position"));
+      this._mountIndicator(resolveIndicatorBox(settings.get_string("status-bar-position")));
       this._positionChangedId = settings.connect("changed::status-bar-position", () => {
-        if (!this._indicator || !this._settings) return;
-        Reflect.deleteProperty(Main.panel.statusArea, PROVIDER_LIMITS_UUID);
-        this._registerIndicator(this._settings.get_string("status-bar-position"));
+        if (generation !== this._enableGeneration || !this._mounted || !this._settings) return;
+        const nextBox = resolveIndicatorBox(this._settings.get_string("status-bar-position"));
+        if (nextBox === this._mounted.box) return;
+        this._unmountIndicator();
+        this._mountIndicator(nextBox);
       });
     };
     void initialize().catch((error: unknown) => {
@@ -391,17 +410,23 @@ export default class ProviderLimitsExtension extends Extension {
     });
   }
 
-  private _registerIndicator(position: string): void {
-    if (!this._indicator) return;
-    const box = position === "left" ? "left" : "right";
+  private _mountIndicator(box: IndicatorBox): void {
+    const indicator = new ProviderLimitsIndicator(this);
+    this._mounted = { indicator, box };
     Main.panel.addToStatusArea(
       PROVIDER_LIMITS_UUID,
       // @ts-expect-error GJS registerClass casts our class to Button at runtime;
       //    the custom _init signature prevents structural assignability here.
-      this._indicator,
+      indicator,
       0,
       box,
     );
+  }
+
+  private _unmountIndicator(): void {
+    const mounted = this._mounted;
+    this._mounted = null;
+    mounted?.indicator.destroy();
   }
 
   private _selfHealLanguage(settings: Gio.Settings): void {
@@ -432,7 +457,6 @@ export default class ProviderLimitsExtension extends Extension {
     }
     this._positionChangedId = 0;
     this._settings = null;
-    this._indicator?.destroy();
-    this._indicator = null;
+    this._unmountIndicator();
   }
 }

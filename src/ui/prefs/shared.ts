@@ -133,8 +133,10 @@ export function buildReorderableList(
 
   let isRendering = false;
 
+  let destroyed = false;
+
   const render = () => {
-    if (isRendering) return;
+    if (destroyed || isRendering) return;
     isRendering = true;
     try {
       options?.beforeRender?.();
@@ -174,7 +176,10 @@ export function buildReorderableList(
     listBox,
     render,
     destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
       settings.disconnect(changedId);
+      clearListBox(listBox);
     },
   };
 }
