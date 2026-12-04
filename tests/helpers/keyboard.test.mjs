@@ -2,6 +2,19 @@ import { test } from "node:test";
 
 import { assert, load } from "./node-harness.mjs";
 
+class Button {
+  handlers = new Map();
+  connect(name, fn) {
+    const list = this.handlers.get(name) ?? [];
+    list.push(fn);
+    this.handlers.set(name, list);
+    return list.length;
+  }
+  fire(name, ...args) {
+    return (this.handlers.get(name) ?? []).map((fn) => fn(this, ...args));
+  }
+}
+
 test("keyboard activation is shared across buttons and key-press fallbacks", () => {
   const Clutter = {
     KEY_Return: 1,
@@ -14,7 +27,7 @@ test("keyboard activation is shared across buttons and key-press fallbacks", () 
   const { isActivationKey, bindActivation } = load(
     "src/helpers/keyboard.ts",
     "({ isActivationKey, bindActivation })",
-    { Clutter },
+    { Clutter, St: { Button } },
   );
 
   assert.equal(isActivationKey(Clutter.KEY_Return), true);
@@ -22,21 +35,9 @@ test("keyboard activation is shared across buttons and key-press fallbacks", () 
   assert.equal(isActivationKey(Clutter.KEY_space), true);
   assert.equal(isActivationKey(Clutter.KEY_Left), false);
 
-  class Actor {
-    handlers = new Map();
-    connect(name, fn) {
-      const list = this.handlers.get(name) ?? [];
-      list.push(fn);
-      this.handlers.set(name, list);
-      return list.length;
-    }
-    fire(name, ...args) {
-      return (this.handlers.get(name) ?? []).map((fn) => fn(this, ...args));
-    }
-  }
   let activations = 0;
   const forwarded = [];
-  const actor = new Actor();
+  const actor = new Button();
   bindActivation(actor, () => activations++, {
     pointerSignals: ["clicked"],
     onOtherKey: (e) => {
@@ -66,22 +67,13 @@ test("keyboard binding activates exactly once per click with the shipped default
     EVENT_STOP: 1,
     EVENT_PROPAGATE: 0,
   };
-  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", { Clutter });
+  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", {
+    Clutter,
+    St: { Button },
+  });
 
-  class Actor {
-    handlers = new Map();
-    connect(name, fn) {
-      const list = this.handlers.get(name) ?? [];
-      list.push(fn);
-      this.handlers.set(name, list);
-      return list.length;
-    }
-    fire(name, ...args) {
-      return (this.handlers.get(name) ?? []).map((fn) => fn(this, ...args));
-    }
-  }
   let activations = 0;
-  const actor = new Actor();
+  const actor = new Button();
   bindActivation(actor, () => activations++);
 
   assert.deepEqual([...actor.handlers.keys()], ["clicked", "key-press-event"]);

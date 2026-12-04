@@ -5,6 +5,7 @@ import { gettext as _ } from "../helpers/gettext.js";
 import { bindActivation } from "../helpers/keyboard.js";
 import type { MonitorId } from "../helpers/monitor-identity.js";
 import { ReaderStatus } from "../readers/base.js";
+import { boxLayoutOrientation } from "./boxLayout.js";
 import { type MonitorDisplayModel } from "./displayModel.js";
 import { createErrorLabel } from "./errorLabel.js";
 import { clampFillRatio } from "./fieldRows.js";
@@ -182,7 +183,7 @@ export class CompactPanelSection extends PanelStyleSection {
     });
 
     const headerStack = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "provider-limits-header-stack",
     });
@@ -283,7 +284,7 @@ export class CompactPanelSection extends PanelStyleSection {
     detailRow.add_style_class_name("provider-limits-matrix-detail");
 
     const table = new St.BoxLayout({
-      vertical: true,
+      ...boxLayoutOrientation(true),
       x_expand: true,
       style_class: "provider-limits-matrix-table",
     });

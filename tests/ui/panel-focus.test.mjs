@@ -301,6 +301,7 @@ function loadCompact() {
     {
       Clutter,
       St: { BoxLayout: StageActor, Label: StageActor, Widget: StageActor, Button: StageActor },
+      boxLayoutOrientation: (vertical) => ({ vertical }),
       _: (text) => text,
       bindActivation: (target, callback, options) => {
         activations.set(target, { callback, options });

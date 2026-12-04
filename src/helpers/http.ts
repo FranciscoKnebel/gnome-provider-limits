@@ -246,7 +246,7 @@ export class HttpClient {
       const statusCode = message.get_status();
       const bodyText = this._decodeBytes(bytes).trim();
 
-      if (statusCode < 200 || statusCode >= 300) {
+      if (statusCode < Soup.Status.OK || statusCode >= Soup.Status.MULTIPLE_CHOICES) {
         throw this._errorForStatus(
           statusCode,
           this._parseBody(bodyText),

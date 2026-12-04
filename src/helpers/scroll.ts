@@ -10,7 +10,10 @@ function isLegacyScrollView(scroll: St.ScrollView): scroll is LegacyScrollView {
 }
 
 /** Attach an actor to a ScrollView on both modern and GNOME 45 shells. */
-export function setScrollViewChild(scroll: St.ScrollView, actor: St.Widget & St.Scrollable): void {
+export function setScrollViewChild(
+  scroll: St.ScrollView,
+  actor: Clutter.Actor & St.Scrollable,
+): void {
   if (typeof scroll.set_child === "function") {
     scroll.set_child(actor);
     return;
