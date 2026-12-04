@@ -1,4 +1,5 @@
 import Clutter from "gi://Clutter";
+import GObject from "gi://GObject";
 import St from "gi://St";
 import { ensureActorVisibleInScrollView } from "resource:///org/gnome/shell/misc/animationUtils.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -6,7 +7,7 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
 import { formatTimestampTemplate } from "../formatters.js";
 import { gettext as _ } from "../helpers/gettext.js";
-import { isScrollableActor, setScrollViewChild } from "../helpers/scroll.js";
+import { setScrollViewChild } from "../helpers/scroll.js";
 import { boxLayoutOrientation } from "./boxLayout.js";
 import type { PanelFooterActors } from "./panelFooter.js";
 import type { PanelStyleSpec } from "./styles.js";
@@ -111,7 +112,7 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
     this._scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
     this.addMenuItem(this._body);
     const bodyActor = this._body.actor;
-    if (!isScrollableActor(bodyActor)) {
+    if (!GObject.type_is_a(bodyActor, St.Scrollable)) {
       throw new Error("PopupMenu body must implement St.Scrollable");
     }
     this.box.remove_child(bodyActor);

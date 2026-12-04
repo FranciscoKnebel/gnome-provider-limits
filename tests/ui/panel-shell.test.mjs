@@ -105,7 +105,10 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
     EVENT_STOP: 1,
     EVENT_PROPAGATE: 0,
   };
-  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", { Clutter });
+  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", {
+    Clutter,
+    St: { Button: Actor },
+  });
   const footerGlobals = {
     Clutter,
     _: (message) => message,
@@ -138,10 +141,10 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
   });
   const { PanelShell } = load("src/ui/panelShell.ts", "({ PanelShell })", {
     Clutter,
+    GObject: { type_is_a: () => true },
     _: footerGlobals._,
     St: footerGlobals.St,
     boxLayoutOrientation: (vertical) => ({ vertical }),
-    isScrollableActor: () => true,
     Main: {
       layoutManager: {
         findMonitorForActor: () => null,

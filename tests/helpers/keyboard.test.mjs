@@ -2,7 +2,18 @@ import { test } from "node:test";
 
 import { assert, load } from "./node-harness.mjs";
 
-class Button {}
+class Button {
+  handlers = new Map();
+  connect(name, fn) {
+    const list = this.handlers.get(name) ?? [];
+    list.push(fn);
+    this.handlers.set(name, list);
+    return list.length;
+  }
+  fire(name, ...args) {
+    return (this.handlers.get(name) ?? []).map((fn) => fn(this, ...args));
+  }
+}
 
 test("keyboard activation is shared across buttons and key-press fallbacks", () => {
   const Clutter = {
@@ -24,21 +35,9 @@ test("keyboard activation is shared across buttons and key-press fallbacks", () 
   assert.equal(isActivationKey(Clutter.KEY_space), true);
   assert.equal(isActivationKey(Clutter.KEY_Left), false);
 
-  class Actor extends Button {
-    handlers = new Map();
-    connect(name, fn) {
-      const list = this.handlers.get(name) ?? [];
-      list.push(fn);
-      this.handlers.set(name, list);
-      return list.length;
-    }
-    fire(name, ...args) {
-      return (this.handlers.get(name) ?? []).map((fn) => fn(this, ...args));
-    }
-  }
   let activations = 0;
   const forwarded = [];
-  const actor = new Actor();
+  const actor = new Button();
   bindActivation(actor, () => activations++, {
     pointerSignals: ["clicked"],
     onOtherKey: (e) => {
@@ -73,20 +72,8 @@ test("keyboard binding activates exactly once per click with the shipped default
     St: { Button },
   });
 
-  class Actor extends Button {
-    handlers = new Map();
-    connect(name, fn) {
-      const list = this.handlers.get(name) ?? [];
-      list.push(fn);
-      this.handlers.set(name, list);
-      return list.length;
-    }
-    fire(name, ...args) {
-      return (this.handlers.get(name) ?? []).map((fn) => fn(this, ...args));
-    }
-  }
   let activations = 0;
-  const actor = new Actor();
+  const actor = new Button();
   bindActivation(actor, () => activations++);
 
   assert.deepEqual([...actor.handlers.keys()], ["clicked", "key-press-event"]);
