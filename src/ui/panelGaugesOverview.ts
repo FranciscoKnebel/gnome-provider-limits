@@ -124,17 +124,17 @@ interface OverviewRowsContext {
 
 /** Rebuilds the overview body rows and their mini bars from canonical models. */
 class OverviewRowsRenderer {
-  private readonly _rows = new Map<MonitorId, PopupMenu.PopupBaseMenuItem>();
   private _focusedMonitor: MonitorId | null = null;
 
   constructor(private readonly host: OverviewHost) {}
 
   render(context: OverviewRowsContext): void {
-    const focusedMonitor =
-      [...this._rows].find(([, item]) => item.has_key_focus())?.[0] ?? this._focusedMonitor;
-    this._rows.clear();
+    const focusedMonitor = this._focusedMonitor;
+    this._focusedMonitor = null;
+    this.host.shell.clearBody();
 
     const byMonitor = new Map(context.models.map((model) => [model.monitorId, model]));
+    let focusedRow: PopupMenu.PopupBaseMenuItem | null = null;
     for (const monitorId of context.enabledMonitors) {
       const model = byMonitor.get(monitorId);
       const row = this._addRow(
@@ -142,12 +142,10 @@ class OverviewRowsRenderer {
           ? buildOverviewRowModel(model)
           : loadingOverviewRow(monitorId, context.displayNames.get(monitorId) ?? monitorId),
       );
-      this._rows.set(monitorId, row);
+      if (monitorId === focusedMonitor) focusedRow = row;
     }
 
-    if (focusedMonitor !== null) {
-      this._rows.get(focusedMonitor)?.grab_key_focus?.();
-    }
+    focusedRow?.grab_key_focus?.();
   }
 
   private _addRow(model: OverviewRowModel): PopupMenu.PopupBaseMenuItem {

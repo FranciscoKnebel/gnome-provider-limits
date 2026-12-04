@@ -111,4 +111,40 @@ describe("RefreshCoordinator", () => {
     expect(events.length).toBe(count);
     expect(coordinator.results.size).toBe(0);
   });
+  it("ignores superseded rejections, replaced readers, and masks secrets in lastError", async () => {
+    const { coordinator, readers, events } = setup();
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstPromise = new Promise<ReaderResult>((_resolve, reject) => {
+      rejectFirst = reject;
+    });
+    const firstReader = { read: () => firstPromise };
+    readers.set(id, firstReader);
+    const old = coordinator.refresh();
+
+    const replacementReader = { read: () => Promise.resolve(result(5)) };
+    readers.set(id, replacementReader);
+    const latest = coordinator.refresh();
+    await latest;
+    rejectFirst(new Error("old reader destroyed"));
+    await old;
+    expect(events).not.toContain("error:codex");
+    expect(coordinator.results.get(id)).toEqual(result(5));
+
+    const third = deferred();
+    const thirdReader = { read: () => third.promise };
+    readers.set(id, thirdReader);
+    const inFlight = coordinator.refresh();
+    readers.set(id, { read: () => Promise.resolve(result(9)) });
+    third.resolve(result(6));
+    await inFlight;
+    expect(coordinator.results.get(id)).toEqual(result(5));
+
+    readers.set(id, {
+      read: () =>
+        Promise.reject(new Error("failed with Authorization: Bearer supersecretvalue123")),
+    });
+    await coordinator.refresh();
+    expect(coordinator.results.get(id)?.lastError).not.toContain("supersecretvalue123");
+    expect(coordinator.results.get(id)?.lastError).toContain("<redacted>");
+  });
 });

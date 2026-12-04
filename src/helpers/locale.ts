@@ -1,9 +1,19 @@
+function normalizeCandidate(value: string | null | undefined): string {
+  const base = value?.trim().split(/[.@]/)[0]?.trim() ?? "";
+  if (!base) return "";
+  if (/^(?:c|posix)$/i.test(base)) return "en";
+  return base.replace(/_/g, "-");
+}
+
 export function resolveLocale(
   settingsLang: string,
   envLcMessages: string | null,
   envLang: string | null,
 ): string {
-  const raw =
-    settingsLang?.trim() || envLcMessages?.split(".")[0] || envLang?.split(".")[0] || "en";
-  return raw.replace(/_/g, "-");
+  return (
+    normalizeCandidate(settingsLang) ||
+    normalizeCandidate(envLcMessages) ||
+    normalizeCandidate(envLang) ||
+    "en"
+  );
 }

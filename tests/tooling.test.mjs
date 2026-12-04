@@ -23,6 +23,7 @@ test("oxfmt configuration uses schema-backed options", () => {
   assert.equal(config.tabWidth, 2);
   assert.equal(config.useTabs, false);
   assert.equal(config.endOfLine, "lf");
+  assert.ok(config.ignorePatterns.includes("docs/"), "oxfmt must ignore the docs/ submodule");
 });
 
 test("oxlint configuration uses schema-backed options", () => {
@@ -33,6 +34,7 @@ test("oxlint configuration uses schema-backed options", () => {
   assert.ok(config.plugins.includes("import"), "oxlint import plugin must be enabled");
   assert.equal(config.rules["import/no-cycle"], "error");
   assert.equal(config.rules["typescript/no-unsafe-type-assertion"], "error");
+  assert.ok(config.ignorePatterns.includes("docs/"), "oxlint must ignore the docs/ submodule");
 });
 
 test("quality scripts enforce the configured gates", () => {

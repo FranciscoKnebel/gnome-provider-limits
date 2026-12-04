@@ -65,6 +65,7 @@ class Actor {
     this.stage.set(this);
   }
   has_key_focus() {
+    if (this.destroyed) throw new Error("Actor has been disposed");
     return this.stage.current === this;
   }
   queue_repaint() {}
@@ -140,6 +141,9 @@ function loadOverview() {
     shell: {
       addHeaderItem: (item) => headerItems.push(item),
       addBodyItem: (item) => bodyItems.push(item),
+      clearBody: () => {
+        for (const item of bodyItems.splice(0)) item.destroy();
+      },
       scrollView: {},
     },
     t: (text) => text,
@@ -181,10 +185,11 @@ function loadOverview() {
     Clutter,
     St,
     PopupMenu: { PopupBaseMenuItem: StageActor },
+    boxLayoutOrientation: () => ({}),
     clearChildren,
     bindActivation,
     getAvailableTabs: (enabledProviders) => ["overview", ...enabledProviders],
-    buildOverviewRowModel: overviewModel,
+    buildOverviewRowModel: (model) => overviewModel(model.monitorId),
     loadingOverviewRow: (monitorId, name) => ({ ...overviewModel(monitorId), displayName: name }),
     applyHealthToneClass: () => {},
     applyToneClass: () => {},
@@ -274,6 +279,42 @@ test("gauges tab bar does not steal focus from actors outside the tab bar", () =
     ]),
   );
   assert.equal(stage.current, footer, "an unfocused tab bar stays unfocused after a rebuild");
+});
+
+test("gauges overview captures focus before body clear without touching disposed actors", () => {
+  const { stage, host, bodyItems, OverviewRenderer } = loadOverview();
+  const renderer = new OverviewRenderer(host);
+  const models = [
+    {
+      monitorId: "codex",
+      provider: "codex",
+      displayName: "Codex",
+      facts: {
+        health: { state: "ok", tone: "ok" },
+        badges: [],
+        usage: { primaryPercent: 40, secondaryPercent: null },
+        callout: null,
+        views: { primary: [], secondary: [] },
+      },
+    },
+  ];
+  const displayNames = new Map([["codex", "Codex"]]);
+  renderer.render({ models, enabledMonitors: ["codex"], displayNames });
+  const firstRow = bodyItems[0];
+  firstRow.grab_key_focus();
+
+  renderer.render({ models, enabledMonitors: ["codex"], displayNames });
+  assert.equal(firstRow.destroyed, true);
+  assert.notEqual(bodyItems[0], firstRow);
+  assert.equal(stage.current, bodyItems[0], "focus is restored after clearBody destroys old rows");
+
+  host.shell.clearBody();
+  renderer.render({ models, enabledMonitors: ["codex"], displayNames });
+  assert.equal(
+    stage.current,
+    null,
+    "clearing the body for another view drops overview focus so later renders do not steal focus",
+  );
 });
 
 function loadCompact() {

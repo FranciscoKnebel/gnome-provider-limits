@@ -5,6 +5,7 @@ import { providerRecord, type ProviderName } from "../constants.js";
 import {
   MONITOR_KEYS,
   asMonitorId,
+  isValidMonitorId,
   MONITOR_SCHEMA_ID,
   SETTINGS_VERSION,
   type LegacyProviderValues,
@@ -133,8 +134,8 @@ export class MonitorStore {
   remove(id: MonitorId): void {
     this._setOrder(this._settings.get_strv("monitor-order").filter((value) => value !== id));
     this.unwatch(id);
-    const instance = this._instances.get(id);
-    if (!instance) return;
+    if (!isValidMonitorId(id)) return;
+    const instance = this._open(id);
     for (const key of MONITOR_KEYS) instance.reset(key);
     this._instances.delete(id);
   }

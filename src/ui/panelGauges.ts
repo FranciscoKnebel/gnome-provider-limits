@@ -15,7 +15,7 @@ import {
   type PanelRenderContext,
   type PanelShell,
 } from "./panelShell.js";
-import { emptyViewContext, type MonitorViewContext, type ViewPhase } from "./viewContext.js";
+import { emptyViewContext, type ViewPhase } from "./viewContext.js";
 import { cockpitMessages } from "./viewMessages.js";
 
 type BodyState =
@@ -75,9 +75,14 @@ export class GaugesPanelSection extends PanelStyleSection {
     this._overview.syncTabHeader(enabledMonitors, context.view.models, context.view.displayNames);
 
     const nextState = this._resolveBodyState(context.view.phase, results);
-    const view: MonitorViewContext =
-      nextState.kind === "empty" ? { ...context.view, phase: nextState.phase } : context.view;
-    if (addPlaceholderIfNeeded(this.shell, view, cockpitMessages)) return;
+    if (nextState.kind === "empty") {
+      addPlaceholderIfNeeded(
+        this.shell,
+        { ...context.view, phase: nextState.phase },
+        cockpitMessages,
+      );
+      return;
+    }
 
     if (nextState.kind === "overview") {
       this._overview.render({
@@ -88,12 +93,11 @@ export class GaugesPanelSection extends PanelStyleSection {
       return;
     }
 
-    if (nextState.kind === "detail") {
-      const model = context.view.models.find(
-        (candidate) => candidate.monitorId === nextState.monitorId,
-      );
-      if (model) this._detail.render({ model, locale });
-    }
+    this.shell.clearBody();
+    const model = context.view.models.find(
+      (candidate) => candidate.monitorId === nextState.monitorId,
+    );
+    if (model) this._detail.render({ model, locale });
   }
 
   private _resolveBodyState(

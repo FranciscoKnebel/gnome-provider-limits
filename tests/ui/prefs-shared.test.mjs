@@ -98,9 +98,11 @@ test("rebuilding the providers list cleans up rows instead of leaking settings h
   assert.equal(h.active.size, 3, "handlers do not accumulate across rebuilds");
 
   list.destroy();
-  assert.equal(h.active.size, 2, "destroy releases only the list-level handler");
-  for (const child of list.listBox.children) child.cleanup();
-  assert.equal(h.active.size, 0, "the rows release their own handlers");
+  assert.equal(h.active.size, 0, "destroy releases the list-level handler and cleans up all rows");
+  assert.equal(list.listBox.children.length, 0, "destroy clears the list box");
+  list.destroy();
+  list.render();
+  assert.equal(h.active.size, 0, "double destroy and post-destroy render are no-ops");
 });
 
 test("row cleanup is idempotent when a detached row is also destroyed", () => {
@@ -118,7 +120,6 @@ test("row cleanup is idempotent when a detached row is also destroyed", () => {
   assert.deepEqual(h.cleanups, ["codex"], "cleaning an already-cleaned row stays a no-op");
 
   list.destroy();
-  assert.equal(h.active.size, 1, "destroy leaves the replacement row handler intact");
-  list.listBox.get_first_child().cleanup();
-  assert.equal(h.active.size, 0);
+  assert.equal(h.active.size, 0, "destroy cleans up the replacement row handler");
+  assert.equal(list.listBox.children.length, 0);
 });

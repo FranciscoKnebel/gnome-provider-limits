@@ -134,6 +134,28 @@ export async function run() {
     store.destroy();
   });
 
+  await test("removing a monitor resets dconf keys even when unopened on that store", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const writer = new MonitorStore(settings, `${ROOT}/src`);
+    const id = writer.add("google");
+    writer.settingsFor(id).set_string("display-name", "Custom Google");
+    writer.destroy();
+
+    const remover = new MonitorStore(settings, `${ROOT}/src`);
+    remover.remove(id);
+    remover.destroy();
+
+    const verifier = new MonitorStore(settings, `${ROOT}/src`);
+    assertEqual(
+      verifier.settingsFor(id).get_string("display-name"),
+      "",
+      "removed monitor display-name should be reset to default",
+    );
+    verifier.destroy();
+  });
+
   await test("schema rejects invalid provider and visibility values", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);

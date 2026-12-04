@@ -19,6 +19,7 @@ function indicator(onChangeCapture) {
   const RefreshCoordinator = load("src/helpers/refresh-coordinator.ts", "RefreshCoordinator", {
     readerResultsEqual: (a, b) => JSON.stringify(a.fields) === JSON.stringify(b.fields),
     ReaderStatus: { ERROR: "error" },
+    maskSecrets: (value) => value,
   });
   const K = load("src/extension.ts", "ProviderLimitsIndicator", {
     GObject: { registerClass: (k) => k },
@@ -287,4 +288,121 @@ test("removing a disabled Monitor releases its watch", () => {
   i._reconcileMonitors();
   assert.equal(watched.has("codex"), false);
   i.destroy();
+});
+
+test("refresh interval settings changes reschedule the active timer", () => {
+  const { i, glib } = indicator();
+  const handlers = new Map();
+  let interval = 300;
+  i._settings = {
+    get_int: () => interval,
+    get_string: () => "",
+    connect: (signal, fn) => {
+      handlers.set(signal, fn);
+      return handlers.size;
+    },
+    disconnect() {},
+  };
+  i._connectSettingsSignals();
+  i._restartRefreshTimer();
+  const initialSourceId = i._refreshSourceId;
+  assert.ok(initialSourceId !== null);
+
+  for (const key of [
+    "changed::refresh-short-interval-seconds",
+    "changed::refresh-long-interval-seconds",
+    "changed::refresh-stable-reads-threshold",
+  ]) {
+    assert.ok(handlers.has(key), `must listen to ${key}`);
+    const prevId = i._refreshSourceId;
+    interval = 15;
+    handlers.get(key)();
+    assert.notEqual(i._refreshSourceId, prevId, `${key} replaces the scheduled timer`);
+    assert.equal(glib.sources.size, 1, "previous timer source is removed");
+  }
+  i.destroy();
+});
+
+test("status-bar-position change destroys and recreates indicator cleanly", async () => {
+  const handlers = new Map();
+  let position = "right";
+  const settings = {
+    get_string: (key) => (key === "status-bar-position" ? position : ""),
+    connect: (signal, fn) => {
+      handlers.set(signal, fn);
+      return handlers.size;
+    },
+    disconnect() {},
+  };
+  const statusArea = {};
+  const added = [];
+  const destroyed = [];
+  let created = 0;
+  const IndicatorStub = class {
+    constructor() {
+      this.id = ++created;
+      this.uuid = null;
+    }
+    destroy() {
+      destroyed.push(this.id);
+      if (this.uuid) delete statusArea[this.uuid];
+    }
+  };
+  const ExtensionClass = load("src/extension.ts", "ProviderLimitsExtension", {
+    GObject: { registerClass: () => IndicatorStub },
+    PanelMenu: { Button: StubExtension },
+    Extension: class {
+      constructor() {
+        this.path = "/tmp/ext";
+      }
+      getSettings() {
+        return settings;
+      }
+    },
+    GLib: {
+      build_filenamev: (parts) => parts.join("/"),
+      file_test: () => true,
+    },
+    Main: {
+      panel: {
+        statusArea,
+        addToStatusArea(uuid, ind, _pos, box) {
+          assert.equal(
+            statusArea[uuid],
+            undefined,
+            "previous indicator must be unregistered first",
+          );
+          ind.uuid = uuid;
+          statusArea[uuid] = ind;
+          added.push({ ind, box });
+        },
+      },
+    },
+    PROVIDER_LIMITS_UUID: "provider-limits",
+    GETTEXT_DOMAIN: "gnome-provider-limits",
+    configureTranslations: async () => {},
+    logError: (msg, err) => {
+      throw new Error(`${msg}: ${err}`);
+    },
+  });
+
+  const ext = new ExtensionClass();
+  ext.enable();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(added.length, 1);
+  assert.equal(added[0].box, "right");
+
+  position = "right";
+  handlers.get("changed::status-bar-position")();
+  assert.equal(added.length, 1, "unchanged effective box does not recreate indicator");
+
+  position = "left";
+  handlers.get("changed::status-bar-position")();
+  assert.deepEqual(destroyed, [1]);
+  assert.equal(added.length, 2);
+  assert.equal(added[1].box, "left");
+  assert.equal(added[1].ind.id, 2);
+
+  ext.disable();
+  assert.deepEqual(destroyed, [1, 2]);
 });
