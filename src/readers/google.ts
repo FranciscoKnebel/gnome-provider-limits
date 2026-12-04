@@ -2,8 +2,9 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { gettext as _ } from "../helpers/gettext.js";
-import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
+import { HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
+import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { monitorSource } from "../helpers/monitor-source.js";
 import {
   resolveGoogleAdcAuthPaths,
@@ -11,7 +12,6 @@ import {
   type Env,
 } from "../helpers/paths.js";
 import {
-  BaseReader,
   FieldStatus,
   type FieldResult,
   type AbsentFieldStatus,
@@ -39,6 +39,7 @@ import {
   type GoogleWindow,
   type GoogleWindowId,
 } from "./googleParser.js";
+import { ScopedReader } from "./scoped.js";
 
 function hasErrorMatches(
   value: unknown,
@@ -139,28 +140,9 @@ const ABSENT_WINDOW_STATUS: Record<Exclude<GoogleWindow["state"], "present">, Ab
   malformed: FieldStatus.UNAVAILABLE,
 };
 
-export class GoogleReader extends BaseReader<"google"> {
-  private _http: HttpClient | null = null;
-  private _destroyed = false;
-  private _cancellable: Gio.Cancellable | null = null;
-
-  override destroy(): void {
-    this._destroyed = true;
-    this._cancellable?.cancel();
-    this._cancellable = null;
-    this._http?.destroy();
-    this._http = null;
-    super.destroy();
-  }
-
-  private _assertAlive(): void {
-    if (this._destroyed) throw new Error("Google Reader destroyed");
-  }
-
-  private _getHttp(): HttpClient | null {
-    if (this._destroyed) return null;
-    if (!this._http) this._http = new HttpClient();
-    return this._http;
+export class GoogleReader extends ScopedReader<"google"> {
+  constructor(monitor: MonitorConfig<"google">) {
+    super(monitor, "Google");
   }
 
   private async _discoverT3AntigravityTokenPaths(
@@ -183,12 +165,12 @@ export class GoogleReader extends BaseReader<"google"> {
         priority,
         cancellable,
       );
-      this._assertAlive();
+      this._assertActive(cancellable);
       try {
-        while (!cancellable.is_cancelled()) {
+        for (;;) {
           const infos = await enumerator.next_files_async(32, priority, cancellable);
-          this._assertAlive();
-          if (cancellable.is_cancelled() || infos.length === 0) break;
+          this._assertActive(cancellable);
+          if (infos.length === 0) break;
 
           for (const info of infos) {
             if (info.get_file_type() !== dirType) continue;
@@ -206,13 +188,11 @@ export class GoogleReader extends BaseReader<"google"> {
                 priority,
                 cancellable,
               );
-              this._assertAlive();
-              if (cancellable.is_cancelled()) break;
+              this._assertActive(cancellable);
               const mtime = tokenInfo.get_modification_date_time()?.to_unix() ?? 0;
               entries.push({ path: tokenPath, mtime });
             } catch {
-              this._assertAlive();
-              if (cancellable.is_cancelled()) break;
+              this._assertActive(cancellable);
             }
           }
         }
@@ -222,14 +202,13 @@ export class GoogleReader extends BaseReader<"google"> {
         } catch {
           // Ignore close errors during cleanup.
         }
-        this._assertAlive();
       }
     } catch {
-      this._assertAlive();
+      this._assertActive(cancellable);
       return [];
     }
 
-    if (cancellable.is_cancelled()) return [];
+    this._assertActive(cancellable);
     return entries.toSorted((a, b) => b.mtime - a.mtime).map((e) => e.path);
   }
 
@@ -240,12 +219,10 @@ export class GoogleReader extends BaseReader<"google"> {
   ): Promise<GoogleAuth | null> {
     try {
       const [contents] = await Gio.File.new_for_path(path).load_contents_async(cancellable);
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       return parseGoogleAuth(new TextDecoder().decode(contents));
     } catch (error) {
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       const isNotFound =
         hasErrorMatches(error) && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND);
       if (warnIfMissing || !isNotFound) {
@@ -263,7 +240,6 @@ export class GoogleReader extends BaseReader<"google"> {
     if (!auth.refreshToken || !auth.clientId || !auth.clientSecret) return null;
     pushOnce(pathsTried, "oauth-refresh");
     const http = this._getHttp();
-    if (!http) return null;
     let response: unknown;
     try {
       response = await http.postForm(
@@ -293,8 +269,7 @@ export class GoogleReader extends BaseReader<"google"> {
       }
       throw error;
     }
-    this._assertAlive();
-    if (cancellable.is_cancelled()) return null;
+    this._assertActive(cancellable);
     return parseGoogleTokenResponse(response);
   }
 
@@ -308,7 +283,6 @@ export class GoogleReader extends BaseReader<"google"> {
     const body = projectId ? { project: projectId } : {};
     const requestedAtMs = Date.now();
     const http = this._getHttp();
-    if (!http) return null;
 
     let summary: GoogleUsage | null = null;
     try {
@@ -321,13 +295,11 @@ export class GoogleReader extends BaseReader<"google"> {
           noRedirect: true,
         },
       );
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       summary = normalizeGoogleQuotaSummary(summaryRaw, requestedAtMs);
       if (summary && hasActiveGoogleUsage(summary)) return summary;
     } catch (error) {
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       if (error instanceof TokenError && error.statusCode === 401) throw error;
       logWarn("google quota summary request failed", error);
     }
@@ -338,16 +310,14 @@ export class GoogleReader extends BaseReader<"google"> {
         cancellable,
         noRedirect: true,
       });
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       const merged = mergeGoogleUsage(
         normalizeGoogleAvailableModels(modelsRaw, requestedAtMs),
         summary,
       );
       return hasUsableGoogleUsage(merged) ? merged : null;
     } catch (error) {
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       if (summary && hasUsableGoogleUsage(summary)) return summary;
       if (error instanceof TokenError && error.statusCode === 401) throw error;
       logWarn("google models request failed", error);
@@ -368,7 +338,6 @@ export class GoogleReader extends BaseReader<"google"> {
     for (const endpoint of endpoints) {
       try {
         const current = await this._fetchEndpointUsage(endpoint, token, projectId, cancellable);
-        if (cancellable.is_cancelled()) return { usage: null, endpointUsed };
         if (current) {
           if (!combined || (!hasActiveGoogleUsage(combined) && hasActiveGoogleUsage(current))) {
             endpointUsed = endpoint;
@@ -382,8 +351,7 @@ export class GoogleReader extends BaseReader<"google"> {
           }
         }
       } catch (error) {
-        this._assertAlive();
-        if (cancellable.is_cancelled()) return { usage: null, endpointUsed };
+        this._assertActive(cancellable);
         if (error instanceof TokenError && error.statusCode === 401 && !combined) {
           throw error;
         }
@@ -399,14 +367,9 @@ export class GoogleReader extends BaseReader<"google"> {
   }
 
   async read(): Promise<ReaderResult> {
-    this._assertAlive();
-    this._cancellable?.cancel();
-    const cancellable = new Gio.Cancellable();
-    this._cancellable = cancellable;
     const pathsTried: string[] = [];
-    const cancelledResult = () => this._errorResult("Google: read cancelled.", pathsTried);
 
-    try {
+    return this._runRead(pathsTried, async (cancellable) => {
       const home = GLib.get_home_dir();
       const customPath = monitorSource(this.monitor, home).authPath ?? "";
       pathsTried.push("auth-file");
@@ -435,7 +398,6 @@ export class GoogleReader extends BaseReader<"google"> {
           seenPaths.add(candidate);
 
           const auth = await this._readAuthFile(candidate, cancellable, warnIfMissing);
-          if (cancellable.is_cancelled()) return true;
           if (!auth) continue;
 
           sawValidAuthFile = true;
@@ -445,8 +407,7 @@ export class GoogleReader extends BaseReader<"google"> {
             try {
               accessToken = await this._refreshAccessToken(auth, cancellable, pathsTried);
             } catch (error) {
-              this._assertAlive();
-              if (cancellable.is_cancelled()) return true;
+              this._assertActive(cancellable);
               logWarn("google oauth token refresh failed", error);
               if (error instanceof TokenError) {
                 sawTokenRejection = true;
@@ -455,7 +416,6 @@ export class GoogleReader extends BaseReader<"google"> {
               fatalQuotaError = error;
               return true;
             }
-            if (cancellable.is_cancelled()) return true;
             if (!accessToken) {
               sawTokenRejection = true;
               continue;
@@ -477,16 +437,13 @@ export class GoogleReader extends BaseReader<"google"> {
               endpoints,
               cancellable,
             );
-            if (cancellable.is_cancelled()) return true;
             usage = outcome.usage;
             endpointUsed = outcome.endpointUsed;
           } catch (error) {
-            this._assertAlive();
-            if (cancellable.is_cancelled()) return true;
+            this._assertActive(cancellable);
             if (error instanceof TokenError && auth.accessToken && auth.refreshToken) {
               try {
                 const refreshed = await this._refreshAccessToken(auth, cancellable, pathsTried);
-                if (cancellable.is_cancelled()) return true;
                 if (!refreshed) {
                   sawTokenRejection = true;
                   continue;
@@ -498,12 +455,10 @@ export class GoogleReader extends BaseReader<"google"> {
                   endpoints,
                   cancellable,
                 );
-                if (cancellable.is_cancelled()) return true;
                 usage = retryOutcome.usage;
                 endpointUsed = retryOutcome.endpointUsed;
               } catch (retryError) {
-                this._assertAlive();
-                if (cancellable.is_cancelled()) return true;
+                this._assertActive(cancellable);
                 logWarn("google quota request failed", retryError);
                 if (retryError instanceof TokenError) {
                   sawTokenRejection = true;
@@ -535,19 +490,16 @@ export class GoogleReader extends BaseReader<"google"> {
         await tryCandidatePaths([customPath], true);
       } else {
         let done = await tryCandidatePaths(resolveGooglePrimaryAuthPaths(env, home), false);
-        if (!done && !cancellable.is_cancelled()) {
+        if (!done) {
           const t3Paths = await this._discoverT3AntigravityTokenPaths(home, cancellable);
-          if (!cancellable.is_cancelled() && t3Paths.length > 0) {
+          if (t3Paths.length > 0) {
             done = await tryCandidatePaths(t3Paths, false);
           }
         }
-        if (!done && !cancellable.is_cancelled()) {
+        if (!done) {
           await tryCandidatePaths(resolveGoogleAdcAuthPaths(env, home), false);
         }
       }
-
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return cancelledResult();
 
       if (!resolved) {
         if (!sawValidAuthFile) {
@@ -573,7 +525,6 @@ export class GoogleReader extends BaseReader<"google"> {
       let tier: GoogleTier | null = null;
       pushOnce(pathsTried, "tier-api");
       const http = this._getHttp();
-      if (!http) return cancelledResult();
       try {
         const tierPayload = await http.postJson(
           `${endpointUsed}/v1internal:loadCodeAssist`,
@@ -586,17 +537,12 @@ export class GoogleReader extends BaseReader<"google"> {
             noRedirect: true,
           },
         );
-        this._assertAlive();
-        if (cancellable.is_cancelled()) return cancelledResult();
+        this._assertActive(cancellable);
         tier = parseGoogleTier(tierPayload);
       } catch (error) {
-        this._assertAlive();
-        if (cancellable.is_cancelled()) return cancelledResult();
+        this._assertActive(cancellable);
         logWarn("google subscription tier unavailable", error);
       }
-
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return cancelledResult();
 
       const fields = this._fieldsFromUsage(usage, tier, endpointUsed);
 
@@ -605,11 +551,7 @@ export class GoogleReader extends BaseReader<"google"> {
         pathsTried,
         _("Google: subscription quota unavailable. Try again later."),
       );
-    } finally {
-      if (this._cancellable === cancellable) {
-        this._cancellable = null;
-      }
-    }
+    });
   }
 
   private _fieldsFromUsage(

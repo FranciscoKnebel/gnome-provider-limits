@@ -2,12 +2,13 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { gettext as _ } from "../helpers/gettext.js";
-import { HttpClient, TokenError } from "../helpers/http.js";
+import { TokenError } from "../helpers/http.js";
 import { readCursorKeyringCredential } from "../helpers/keyring.js";
 import { logWarn } from "../helpers/log.js";
+import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { monitorSource } from "../helpers/monitor-source.js";
 import { resolveCursorAuthPaths } from "../helpers/paths.js";
-import { BaseReader, FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
+import { FieldStatus, type FieldResult, type ReaderResult } from "./base.js";
 import {
   CURSOR_BACKEND_URL,
   normalizeCursorUsagePayload,
@@ -20,6 +21,7 @@ import {
   type CursorAuthFile,
   type CursorUsage,
 } from "./cursorParser.js";
+import { ScopedReader } from "./scoped.js";
 
 const CURSOR_EXCHANGE_URL = `${CURSOR_BACKEND_URL}/auth/exchange_user_api_key`;
 const CURSOR_USAGE_URL = `${CURSOR_BACKEND_URL}/aiserver.v1.DashboardService/GetCurrentPeriodUsage`;
@@ -47,28 +49,9 @@ function hasErrorMatches(
   );
 }
 
-export class CursorReader extends BaseReader<"cursor"> {
-  private _http: HttpClient | null = null;
-  private _destroyed = false;
-  private _cancellable: Gio.Cancellable | null = null;
-
-  override destroy(): void {
-    this._destroyed = true;
-    this._cancellable?.cancel();
-    this._cancellable = null;
-    this._http?.destroy();
-    this._http = null;
-    super.destroy();
-  }
-
-  private _assertAlive(): void {
-    if (this._destroyed) throw new Error("Cursor Reader destroyed");
-  }
-
-  private _getHttp(): HttpClient | null {
-    if (this._destroyed) return null;
-    if (!this._http) this._http = new HttpClient();
-    return this._http;
+export class CursorReader extends ScopedReader<"cursor"> {
+  constructor(monitor: MonitorConfig<"cursor">) {
+    super(monitor, "Cursor");
   }
 
   protected async _readKeyringCredential(cancellable: Gio.Cancellable): Promise<string | null> {
@@ -82,12 +65,10 @@ export class CursorReader extends BaseReader<"cursor"> {
   ): Promise<CursorAuthFile | null> {
     try {
       const [contents] = await Gio.File.new_for_path(path).load_contents_async(cancellable);
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       return parseCursorAuthFile(new TextDecoder().decode(contents));
     } catch (error) {
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return null;
+      this._assertActive(cancellable);
       const isNotFound =
         hasErrorMatches(error) && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND);
       if (warnIfMissing || !isNotFound) {
@@ -109,7 +90,6 @@ export class CursorReader extends BaseReader<"cursor"> {
 
     if (customPath) {
       const file = await this._readAuthFile(customPath, cancellable, true);
-      if (cancellable.is_cancelled()) return null;
       if (!file) return null;
       if (file.auth) return file.auth;
       storedInOsKeyring = file.storedInOsKeyring;
@@ -124,7 +104,6 @@ export class CursorReader extends BaseReader<"cursor"> {
 
       for (const candidate of candidates) {
         const file = await this._readAuthFile(candidate, cancellable, false);
-        if (cancellable.is_cancelled()) return null;
         if (!file) continue;
         storedInOsKeyring ||= file.storedInOsKeyring;
         if (file.auth) return file.auth;
@@ -146,8 +125,7 @@ export class CursorReader extends BaseReader<"cursor"> {
 
     pathsTried.push("auth-keyring");
     const secret = await this._readKeyringCredential(cancellable);
-    this._assertAlive();
-    if (cancellable.is_cancelled()) return null;
+    this._assertActive(cancellable);
     if (!secret) return null;
     return parseCursorAuth(secret);
   }
@@ -159,7 +137,6 @@ export class CursorReader extends BaseReader<"cursor"> {
   ): Promise<string | null> {
     pathsTried.push("token-exchange");
     const http = this._getHttp();
-    if (!http) return null;
     const response = await http.postJson(
       CURSOR_EXCHANGE_URL,
       {},
@@ -172,164 +149,145 @@ export class CursorReader extends BaseReader<"cursor"> {
         noRedirect: true,
       },
     );
-    this._assertAlive();
+    this._assertActive(cancellable);
     return parseCursorExchangeResponse(response);
   }
 
   async read(): Promise<ReaderResult> {
-    this._assertAlive();
-    this._cancellable?.cancel();
-    const cancellable = new Gio.Cancellable();
-    this._cancellable = cancellable;
-
     const pathsTried: string[] = [];
-    const cancelledResult = () => this._errorResult("Cursor: read cancelled.", pathsTried);
 
-    const auth = await this._loadAuth(cancellable, pathsTried);
-    this._assertAlive();
-    if (cancellable.is_cancelled()) return cancelledResult();
-
-    if (!auth) {
-      return this._lastGoodOrError(
-        _("Cursor: no valid login. Run `cursor-agent login` to sign in."),
-        pathsTried,
-      );
-    }
-
-    const http = this._getHttp();
-    if (!http) return cancelledResult();
-
-    let bearerToken = auth.accessToken;
-    if (!bearerToken) {
-      if (!auth.apiKey) {
+    return this._runRead(pathsTried, async (cancellable) => {
+      const auth = await this._loadAuth(cancellable, pathsTried);
+      if (!auth) {
         return this._lastGoodOrError(
-          _("Cursor: login rejected. Run `cursor-agent login` to sign in again."),
+          _("Cursor: no valid login. Run `cursor-agent login` to sign in."),
           pathsTried,
         );
       }
-      try {
-        bearerToken = await this._exchangeApiKey(auth.apiKey, cancellable, pathsTried);
-      } catch (error) {
-        this._assertAlive();
-        if (cancellable.is_cancelled()) return cancelledResult();
-        logWarn("cursor token exchange failed", error);
-        return this._lastGoodOrError(
-          error instanceof TokenError
-            ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
-            : _("Cursor: subscription credits unavailable. Try again later."),
-          pathsTried,
-        );
-      }
-      if (cancellable.is_cancelled()) return cancelledResult();
+
+      const http = this._getHttp();
+      let bearerToken = auth.accessToken;
       if (!bearerToken) {
-        return this._lastGoodOrError(
-          _("Cursor: login rejected. Run `cursor-agent login` to sign in again."),
-          pathsTried,
-        );
-      }
-    }
-
-    pathsTried.push("usage-api");
-    let payload: unknown;
-    try {
-      payload = await http.postJson(
-        CURSOR_USAGE_URL,
-        {},
-        {
-          headers: makeRpcHeaders(bearerToken),
-          cancellable,
-          noRedirect: true,
-        },
-      );
-    } catch (error) {
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return cancelledResult();
-      if (error instanceof TokenError && auth.accessToken && auth.apiKey) {
-        try {
-          const exchanged = await this._exchangeApiKey(auth.apiKey, cancellable, pathsTried);
-          if (cancellable.is_cancelled()) return cancelledResult();
-          if (!exchanged) {
-            return this._lastGoodOrError(
-              _("Cursor: login rejected. Run `cursor-agent login` to sign in again."),
-              pathsTried,
-            );
-          }
-          bearerToken = exchanged;
-          payload = await http.postJson(
-            CURSOR_USAGE_URL,
-            {},
-            {
-              headers: makeRpcHeaders(bearerToken),
-              cancellable,
-              noRedirect: true,
-            },
-          );
-        } catch (retryError) {
-          this._assertAlive();
-          if (cancellable.is_cancelled()) return cancelledResult();
-          logWarn("cursor subscription usage request failed", retryError);
+        if (!auth.apiKey) {
           return this._lastGoodOrError(
-            retryError instanceof TokenError
+            _("Cursor: login rejected. Run `cursor-agent login` to sign in again."),
+            pathsTried,
+          );
+        }
+        try {
+          bearerToken = await this._exchangeApiKey(auth.apiKey, cancellable, pathsTried);
+        } catch (error) {
+          this._assertActive(cancellable);
+          logWarn("cursor token exchange failed", error);
+          return this._lastGoodOrError(
+            error instanceof TokenError
               ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
               : _("Cursor: subscription credits unavailable. Try again later."),
             pathsTried,
           );
         }
-      } else {
-        logWarn("cursor subscription usage request failed", error);
+        if (!bearerToken) {
+          return this._lastGoodOrError(
+            _("Cursor: login rejected. Run `cursor-agent login` to sign in again."),
+            pathsTried,
+          );
+        }
+      }
+
+      pathsTried.push("usage-api");
+      let payload: unknown;
+      try {
+        payload = await http.postJson(
+          CURSOR_USAGE_URL,
+          {},
+          {
+            headers: makeRpcHeaders(bearerToken),
+            cancellable,
+            noRedirect: true,
+          },
+        );
+      } catch (error) {
+        this._assertActive(cancellable);
+        if (error instanceof TokenError && auth.accessToken && auth.apiKey) {
+          try {
+            const exchanged = await this._exchangeApiKey(auth.apiKey, cancellable, pathsTried);
+            if (!exchanged) {
+              return this._lastGoodOrError(
+                _("Cursor: login rejected. Run `cursor-agent login` to sign in again."),
+                pathsTried,
+              );
+            }
+            bearerToken = exchanged;
+            payload = await http.postJson(
+              CURSOR_USAGE_URL,
+              {},
+              {
+                headers: makeRpcHeaders(bearerToken),
+                cancellable,
+                noRedirect: true,
+              },
+            );
+          } catch (retryError) {
+            this._assertActive(cancellable);
+            logWarn("cursor subscription usage request failed", retryError);
+            return this._lastGoodOrError(
+              retryError instanceof TokenError
+                ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
+                : _("Cursor: subscription credits unavailable. Try again later."),
+              pathsTried,
+            );
+          }
+        } else {
+          logWarn("cursor subscription usage request failed", error);
+          return this._lastGoodOrError(
+            error instanceof TokenError
+              ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
+              : _("Cursor: subscription credits unavailable. Try again later."),
+            pathsTried,
+          );
+        }
+      }
+
+      this._assertActive(cancellable);
+      const usage = normalizeCursorUsagePayload(payload);
+      if (!usage) {
         return this._lastGoodOrError(
-          error instanceof TokenError
-            ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
-            : _("Cursor: subscription credits unavailable. Try again later."),
+          _("Cursor: subscription credits unavailable. Try again later."),
           pathsTried,
         );
       }
-    }
 
-    this._assertAlive();
-    if (cancellable.is_cancelled()) return cancelledResult();
-    const usage = normalizeCursorUsagePayload(payload);
-    if (!usage) {
-      return this._lastGoodOrError(
-        _("Cursor: subscription credits unavailable. Try again later."),
+      let plan: string | null = null;
+      let planResetAt: number | null = null;
+      pathsTried.push("plan-api");
+      try {
+        const planPayload = await http.postJson(
+          CURSOR_PLAN_URL,
+          {},
+          {
+            headers: makeRpcHeaders(bearerToken),
+            cancellable,
+            noRedirect: true,
+          },
+        );
+        this._assertActive(cancellable);
+        const info = parseCursorPlanInfo(planPayload);
+        plan = info.planName;
+        planResetAt = info.resetAt;
+      } catch (error) {
+        this._assertActive(cancellable);
+        logWarn("cursor subscription plan unavailable", error);
+      }
+
+      const resetAtCredits = usage.resetAtCredits ?? planResetAt;
+      const fields = this._fieldsFromUsage(usage, plan, resetAtCredits);
+
+      return this._finalizeResult(
+        this._classifyResult(fields, pathsTried, "Cursor"),
         pathsTried,
+        _("Cursor: subscription credits unavailable. Try again later."),
       );
-    }
-
-    let plan: string | null = null;
-    let planResetAt: number | null = null;
-    pathsTried.push("plan-api");
-    try {
-      const planPayload = await http.postJson(
-        CURSOR_PLAN_URL,
-        {},
-        {
-          headers: makeRpcHeaders(bearerToken),
-          cancellable,
-          noRedirect: true,
-        },
-      );
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return cancelledResult();
-      const info = parseCursorPlanInfo(planPayload);
-      plan = info.planName;
-      planResetAt = info.resetAt;
-    } catch (error) {
-      this._assertAlive();
-      if (cancellable.is_cancelled()) return cancelledResult();
-      logWarn("cursor subscription plan unavailable", error);
-    }
-
-    this._assertAlive();
-    if (cancellable.is_cancelled()) return cancelledResult();
-    const resetAtCredits = usage.resetAtCredits ?? planResetAt;
-    const fields = this._fieldsFromUsage(usage, plan, resetAtCredits);
-
-    return this._finalizeResult(
-      this._classifyResult(fields, pathsTried, "Cursor"),
-      pathsTried,
-      _("Cursor: subscription credits unavailable. Try again later."),
-    );
+    });
   }
 
   private _fieldsFromUsage(

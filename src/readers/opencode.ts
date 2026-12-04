@@ -1,13 +1,13 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { HttpClient, TokenError } from "../helpers/http.js";
+import { TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
+import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { monitorDataDir, monitorSource } from "../helpers/monitor-source.js";
-import { ReadScope } from "../helpers/read-scope.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
-import { BaseReader, FieldStatus } from "./base.js";
+import { FieldStatus } from "./base.js";
 import {
   type OpenCodeDbRow,
   type OpenCodeDiskTelemetry,
@@ -19,6 +19,7 @@ import {
   parseOpenCodeAuthKey,
   parseOpenCodeCredential,
 } from "./opencodeParser.js";
+import { ScopedReader } from "./scoped.js";
 
 const OPENCODE_ALL_PATHS_FAILED =
   "OpenCode: no usage data. Run `opencode auth login` and start OpenCode Go.";
@@ -53,65 +54,50 @@ function asDbRow(row: Record<string, unknown> | null): OpenCodeDbRow | null {
   };
 }
 
-export class OpenCodeReader extends BaseReader<"opencode"> {
-  private _http: HttpClient | null = null;
-  private readonly _scope = new ReadScope("OpenCode");
-
-  override destroy(): void {
-    this._scope.destroy();
-    this._http?.destroy();
-    this._http = null;
-    super.destroy();
+export class OpenCodeReader extends ScopedReader<"opencode"> {
+  constructor(monitor: MonitorConfig<"opencode">) {
+    super(monitor, "OpenCode");
   }
 
   async read(_options?: ReadOptions): Promise<ReaderResult> {
     const pathsTried = ["usage-api", "disk"];
 
-    return this._scope.run(
-      async (cancellable) => {
-        const [usageOutcome, telemetryOutcome] = await Promise.allSettled([
-          this._readUsage(cancellable),
-          this._readDiskTelemetry(cancellable),
-        ]);
-        this._scope.assertActive(cancellable);
+    return this._runRead(pathsTried, async (cancellable) => {
+      const [usageOutcome, telemetryOutcome] = await Promise.allSettled([
+        this._readUsage(cancellable),
+        this._readDiskTelemetry(cancellable),
+      ]);
+      this._assertActive(cancellable);
 
-        const failures: OpenCodeSourceFailure[] = [];
-        let usage: OpenCodeUsage | null = null;
-        let telemetry: OpenCodeDiskTelemetry | null = null;
+      const failures: OpenCodeSourceFailure[] = [];
+      let usage: OpenCodeUsage | null = null;
+      let telemetry: OpenCodeDiskTelemetry | null = null;
 
-        if (usageOutcome.status === "fulfilled") {
-          usage = usageOutcome.value;
-        } else {
-          failures.push({ source: "usage-api", reason: usageOutcome.reason });
-          logWarn("opencode usage-api failed", usageOutcome.reason);
-        }
+      if (usageOutcome.status === "fulfilled") {
+        usage = usageOutcome.value;
+      } else {
+        failures.push({ source: "usage-api", reason: usageOutcome.reason });
+        logWarn("opencode usage-api failed", usageOutcome.reason);
+      }
 
-        if (telemetryOutcome.status === "fulfilled") {
-          telemetry = telemetryOutcome.value;
-        } else {
-          failures.push({ source: "disk", reason: telemetryOutcome.reason });
-          logWarn("opencode disk read failed", telemetryOutcome.reason);
-        }
+      if (telemetryOutcome.status === "fulfilled") {
+        telemetry = telemetryOutcome.value;
+      } else {
+        failures.push({ source: "disk", reason: telemetryOutcome.reason });
+        logWarn("opencode disk read failed", telemetryOutcome.reason);
+      }
 
-        if (!usage && !telemetry) {
-          return this._lastGoodOrError(OPENCODE_ALL_PATHS_FAILED, pathsTried);
-        }
+      if (!usage && !telemetry) {
+        return this._lastGoodOrError(OPENCODE_ALL_PATHS_FAILED, pathsTried);
+      }
 
-        const lastError = openCodePartialError(usage !== null, telemetry !== null, failures);
-        return this._finalizeResult(
-          this._parseResult(usage, telemetry, pathsTried, lastError ?? undefined),
-          pathsTried,
-          OPENCODE_ALL_PATHS_FAILED,
-        );
-      },
-      () => this._errorResult("OpenCode: read cancelled.", pathsTried),
-    );
-  }
-
-  private _getHttp(): HttpClient | null {
-    if (this._scope.destroyed) return null;
-    if (!this._http) this._http = new HttpClient();
-    return this._http;
+      const lastError = openCodePartialError(usage !== null, telemetry !== null, failures);
+      return this._finalizeResult(
+        this._parseResult(usage, telemetry, pathsTried, lastError ?? undefined),
+        pathsTried,
+        OPENCODE_ALL_PATHS_FAILED,
+      );
+    });
   }
 
   private _dataDir(): string {
@@ -122,14 +108,12 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
     );
   }
 
-  private async _availableCredentials(
-    cancellable: Gio.Cancellable | null = null,
-  ): Promise<OpenCodeCredential[]> {
+  private async _availableCredentials(cancellable: Gio.Cancellable): Promise<OpenCodeCredential[]> {
     const credentials: OpenCodeCredential[] = [];
 
     const databaseToken = await this._readV2Credential(cancellable);
     if (databaseToken) credentials.push({ source: "v2-database", token: databaseToken });
-    if (cancellable?.is_cancelled()) return credentials;
+    if (cancellable.is_cancelled()) return credentials;
 
     const authFileToken = await this._readV1Credential(cancellable);
     if (authFileToken) credentials.push({ source: "v1-auth-file", token: authFileToken });
@@ -143,14 +127,12 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
     return credentials;
   }
 
-  private async _readV2Credential(
-    cancellable: Gio.Cancellable | null = null,
-  ): Promise<string | null> {
+  private async _readV2Credential(cancellable: Gio.Cancellable): Promise<string | null> {
     const dbPath = GLib.build_filenamev([this._dataDir(), "opencode.db"]);
     const rows = await querySqlite(dbPath, OPENCODE_CREDENTIAL_SQL, {
       timeoutSeconds: 5,
       cache: false,
-      cancellable: cancellable ?? undefined,
+      cancellable,
     });
     if (!Array.isArray(rows)) return null;
     for (const row of rows) {
@@ -163,7 +145,7 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
     return null;
   }
 
-  private async _readV1Credential(cancellable: Gio.Cancellable | null): Promise<string | null> {
+  private async _readV1Credential(cancellable: Gio.Cancellable): Promise<string | null> {
     try {
       const file = Gio.File.new_for_path(GLib.build_filenamev([this._dataDir(), "auth.json"]));
       const [contents] = await file.load_contents_async(cancellable);
@@ -173,14 +155,12 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
     }
   }
 
-  private async _readUsage(
-    cancellable: Gio.Cancellable | null = null,
-  ): Promise<OpenCodeUsage | null> {
+  private async _readUsage(cancellable: Gio.Cancellable): Promise<OpenCodeUsage | null> {
     const credentials = await this._availableCredentials(cancellable);
     let firstError: unknown = null;
 
     for (const credential of credentials) {
-      if (cancellable?.is_cancelled()) break;
+      if (cancellable.is_cancelled()) break;
       try {
         const usage = await this._fetchUsage(credential.token, cancellable);
         if (usage) return usage;
@@ -196,24 +176,23 @@ export class OpenCodeReader extends BaseReader<"opencode"> {
 
   private async _fetchUsage(
     key: string,
-    cancellable: Gio.Cancellable | null = null,
+    cancellable: Gio.Cancellable,
   ): Promise<OpenCodeUsage | null> {
     const http = this._getHttp();
-    if (!http) return null;
 
     const payload = await http.getJson(OPENCODE_USAGE_URL, {
       headers: { Authorization: `Bearer ${key}` },
-      cancellable: cancellable ?? undefined,
+      cancellable,
       noRedirect: true,
     });
     return normalizeOpenCodeUsagePayload(payload);
   }
 
   private async _readDiskTelemetry(
-    cancellable: Gio.Cancellable | null = null,
+    cancellable: Gio.Cancellable,
   ): Promise<OpenCodeDiskTelemetry | null> {
     const dbPath = GLib.build_filenamev([this._dataDir(), "opencode.db"]);
-    const queryOptions = { timeoutSeconds: 5, cancellable: cancellable ?? undefined };
+    const queryOptions = { timeoutSeconds: 5, cancellable };
     const [sessions, costs] = await Promise.all([
       querySqlite(dbPath, "SELECT COUNT(*) AS sessions_count FROM session", queryOptions),
       querySqlite(

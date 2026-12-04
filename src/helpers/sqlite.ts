@@ -204,6 +204,10 @@ function awaitEntry(
   });
 }
 
+function logSqliteUnavailable(error: unknown, cancellable?: Gio.Cancellable): void {
+  if (!cancellable?.is_cancelled()) logWarn("sqlite query unavailable", error);
+}
+
 async function trackEntry(
   cacheKey: string,
   entry: CacheEntry,
@@ -217,7 +221,7 @@ async function trackEntry(
     return result;
   } catch (error) {
     if (cache.get(cacheKey) === entry) cache.delete(cacheKey);
-    if (!entry.cancellable.is_cancelled()) logWarn("sqlite query unavailable", error);
+    logSqliteUnavailable(error, entry.cancellable);
     return [];
   }
 }
@@ -231,7 +235,7 @@ async function runQueryWithFallback(
   try {
     return await runQuery(dbPath, query, timeoutSeconds, cancellable);
   } catch (error) {
-    if (!cancellable?.is_cancelled()) logWarn("sqlite query unavailable", error);
+    logSqliteUnavailable(error, cancellable);
     return [];
   }
 }
