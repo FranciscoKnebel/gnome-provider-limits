@@ -140,6 +140,8 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
     Clutter,
     _: footerGlobals._,
     St: footerGlobals.St,
+    boxLayoutOrientation: (vertical) => ({ vertical }),
+    isScrollableActor: () => true,
     Main: {
       layoutManager: {
         findMonitorForActor: () => null,

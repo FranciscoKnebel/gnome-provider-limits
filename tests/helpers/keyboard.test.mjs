@@ -2,6 +2,8 @@ import { test } from "node:test";
 
 import { assert, load } from "./node-harness.mjs";
 
+class Button {}
+
 test("keyboard activation is shared across buttons and key-press fallbacks", () => {
   const Clutter = {
     KEY_Return: 1,
@@ -14,7 +16,7 @@ test("keyboard activation is shared across buttons and key-press fallbacks", () 
   const { isActivationKey, bindActivation } = load(
     "src/helpers/keyboard.ts",
     "({ isActivationKey, bindActivation })",
-    { Clutter },
+    { Clutter, St: { Button } },
   );
 
   assert.equal(isActivationKey(Clutter.KEY_Return), true);
@@ -22,7 +24,7 @@ test("keyboard activation is shared across buttons and key-press fallbacks", () 
   assert.equal(isActivationKey(Clutter.KEY_space), true);
   assert.equal(isActivationKey(Clutter.KEY_Left), false);
 
-  class Actor {
+  class Actor extends Button {
     handlers = new Map();
     connect(name, fn) {
       const list = this.handlers.get(name) ?? [];
@@ -66,9 +68,12 @@ test("keyboard binding activates exactly once per click with the shipped default
     EVENT_STOP: 1,
     EVENT_PROPAGATE: 0,
   };
-  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", { Clutter });
+  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", {
+    Clutter,
+    St: { Button },
+  });
 
-  class Actor {
+  class Actor extends Button {
     handlers = new Map();
     connect(name, fn) {
       const list = this.handlers.get(name) ?? [];

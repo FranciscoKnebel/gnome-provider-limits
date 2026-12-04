@@ -81,6 +81,7 @@ function loadCompact() {
       activations.set(target, { callback, options });
     },
     ReaderStatus: { PARTIAL: "partial" },
+    boxLayoutOrientation: (vertical) => ({ vertical }),
     clampFillRatio,
     ...matrixPlan,
     PanelStyleSection,
