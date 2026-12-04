@@ -82,10 +82,12 @@ test("HTTP error construction through actual Codex Reader logging excludes provi
     console: { warn: (...args) => output.push(args) },
     Error,
   });
+  const ReadScope = load("src/helpers/read-scope.ts", "ReadScope", { Gio: gio });
   const K = load("src/readers/codex.ts", "CodexReader", {
     CODEX_FIELDS: [],
     Gio: gio,
     BaseReader: StubClass,
+    ReadScope,
     HttpError,
     TokenError,
     ...logs,

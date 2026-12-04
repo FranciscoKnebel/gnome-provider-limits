@@ -1,6 +1,7 @@
 import {
   normalizeOpenCodeDbRow,
   normalizeOpenCodeUsagePayload,
+  openCodePartialError,
   parseOpenCodeAuthKey,
   parseOpenCodeCredential,
 } from "../../src/readers/opencodeParser.js";
@@ -159,6 +160,16 @@ describe("opencodeParser", () => {
       expect(normalizeOpenCodeUsagePayload("nope")).toBeNull();
       expect(normalizeOpenCodeUsagePayload({ usage: {} })).toBeNull();
       expect(normalizeOpenCodeUsagePayload({ usage: { rolling: {} } })).toBeNull();
+    });
+  });
+
+  describe("openCodePartialError", () => {
+    it("masks secrets in both Error and string rejection reasons", () => {
+      const result = openCodePartialError(true, false, [
+        { source: "disk", reason: new Error("Authorization: Bearer secret-tok-123") },
+        { source: "usage-api", reason: "Bearer another-secret-456" },
+      ]);
+      expect(result).toBe("disk: Authorization: <redacted>; usage-api: <redacted>");
     });
   });
 });

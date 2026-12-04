@@ -244,5 +244,55 @@ export async function run() {
     assertEqual(destroyed, true);
     assertEqual(reader._http, null);
   });
+
+  await test("GrokReader cancels overlapping reads and sets noRedirect on requests", async () => {
+    const seenOptions = [];
+    let resolveFirst;
+    let markFirstStarted;
+    const firstBillingStarted = new Promise((resolve) => {
+      markFirstStarted = resolve;
+    });
+    let calls = 0;
+    const reader = newReader((url, options) => {
+      seenOptions.push({ url, noRedirect: options.noRedirect, cancellable: options.cancellable });
+      calls++;
+      if (calls === 1) {
+        markFirstStarted();
+        return new Promise((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(
+        url.endsWith("/settings")
+          ? { subscription_tier_display: "SuperGrok" }
+          : {
+              config: {
+                creditUsagePercent: 42,
+                currentPeriod: { end: "2026-06-01T00:00:00Z" },
+                prepaidBalance: { val: 500 },
+                isUnifiedBillingUser: true,
+              },
+            },
+      );
+    });
+    mockAuth("token-1");
+    const firstRead = reader.read();
+    await firstBillingStarted;
+    const secondRead = reader.read();
+    const second = await secondRead;
+    assertEqual(second.status, "ok");
+    assertEqual(
+      seenOptions[0].cancellable.is_cancelled(),
+      true,
+      "first read cancellable cancelled",
+    );
+    assertEqual(seenOptions[0].noRedirect, true, "billing request sets noRedirect");
+    assertEqual(seenOptions[1].noRedirect, true, "second billing request sets noRedirect");
+    resolveFirst({ config: { creditUsagePercent: 99 } });
+    const first = await firstRead;
+    assertEqual(first.status, "error");
+    assertEqual(first.lastError, "Grok: read cancelled.");
+    reader.destroy();
+  });
   return results;
 }

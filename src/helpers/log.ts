@@ -82,6 +82,7 @@ const ERROR_TYPES = new Set([
   "NetworkError",
   "ProtocolError",
   "SubprocessError",
+  "SubprocessTimeoutError",
   "TypeError",
   "SyntaxError",
 ]);

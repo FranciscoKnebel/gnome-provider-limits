@@ -13,8 +13,10 @@ for (const phase of ["auth", "billing", "settings"])
     let requests = 0;
     let clients = 0;
     let destroyed = 0;
+    const ReadScope = load("src/helpers/read-scope.ts", "ReadScope", { Gio: gio });
     const K = load("src/readers/grok.ts", "GrokReader", {
       GROK_FIELDS: [],
+      ReadScope,
       Gio: {
         ...gio,
         File: {

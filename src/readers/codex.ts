@@ -5,6 +5,7 @@ import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
 import { monitorEnv } from "../helpers/monitor-source.js";
 import { resolveCodexHome } from "../helpers/paths.js";
+import { ReadScope } from "../helpers/read-scope.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
 import { BaseReader, FieldStatus } from "./base.js";
@@ -32,69 +33,69 @@ function isCodexLogRow(value: unknown): value is CodexLogRow {
 
 export class CodexReader extends BaseReader<"codex"> {
   private _http: HttpClient | null = null;
-  private _cancellable: Gio.Cancellable | null = null;
-  private _destroyed = false;
+  private readonly _scope = new ReadScope("Codex");
 
   async read(_options?: ReadOptions): Promise<ReaderResult> {
-    this._cancellable?.cancel();
-    const cancellable = new Gio.Cancellable();
-    this._cancellable = cancellable;
     const pathsTried: string[] = [];
 
-    // Path 1: OAuth API
-    try {
-      pathsTried.push("oauth-api");
-      const auth = await this._readAuth(cancellable);
-      if (auth) {
-        const [payload, details] = await Promise.all([
-          this._fetchUsage(auth.token, cancellable),
-          this._fetchResetCredits(auth.token, auth.accountId, cancellable),
-        ]);
-        if (payload) {
-          return this._finalizeResult(
-            this._parsePayload(mergeResetCredits(payload, details), pathsTried),
-            pathsTried,
-            CODEX_ALL_PATHS_FAILED,
-          );
+    return this._scope.run(
+      async (cancellable) => {
+        // Path 1: OAuth API
+        try {
+          pathsTried.push("oauth-api");
+          const auth = await this._readAuth(cancellable);
+          this._scope.assertActive(cancellable);
+          if (auth) {
+            const [payload, details] = await Promise.all([
+              this._fetchUsage(auth.token, cancellable),
+              this._fetchResetCredits(auth.token, auth.accountId, cancellable),
+            ]);
+            this._scope.assertActive(cancellable);
+            if (payload) {
+              return this._finalizeResult(
+                this._parsePayload(mergeResetCredits(payload, details), pathsTried),
+                pathsTried,
+                CODEX_ALL_PATHS_FAILED,
+              );
+            }
+          }
+        } catch (error) {
+          this._scope.assertActive(cancellable);
+          logWarn("codex oauth-api failed", error);
         }
-      }
-    } catch (error) {
-      logWarn("codex oauth-api failed", error);
-    }
 
-    if (cancellable.is_cancelled()) {
-      return this._errorResult("Codex: read cancelled.", pathsTried);
-    }
+        // Path 2: disk fallback
+        try {
+          pathsTried.push("disk");
+          const payload = await this._readFromDisk(cancellable);
+          this._scope.assertActive(cancellable);
+          if (payload) {
+            return this._finalizeResult(
+              this._parsePayload(payload, pathsTried),
+              pathsTried,
+              CODEX_ALL_PATHS_FAILED,
+            );
+          }
+        } catch (error) {
+          this._scope.assertActive(cancellable);
+          logWarn("codex disk fallback failed", error);
+        }
 
-    // Path 2: disk fallback
-    try {
-      pathsTried.push("disk");
-      const payload = await this._readFromDisk();
-      if (payload) {
-        return this._finalizeResult(
-          this._parsePayload(payload, pathsTried),
-          pathsTried,
-          CODEX_ALL_PATHS_FAILED,
-        );
-      }
-    } catch (error) {
-      logWarn("codex disk fallback failed", error);
-    }
-
-    return this._lastGoodOrError(CODEX_ALL_PATHS_FAILED, pathsTried);
+        return this._lastGoodOrError(CODEX_ALL_PATHS_FAILED, pathsTried);
+      },
+      () => this._errorResult("Codex: read cancelled.", pathsTried),
+    );
   }
 
   override destroy(): void {
-    this._destroyed = true;
-    this._cancellable?.cancel();
-    this._cancellable = null;
+    this._scope.destroy();
     this._http?.destroy();
     this._http = null;
     super.destroy();
   }
 
   private _getHttp(): HttpClient | null {
-    if (this._destroyed) return null;
+    if (this._scope.destroyed) return null;
     if (!this._http) this._http = new HttpClient();
     return this._http;
   }
@@ -136,6 +137,7 @@ export class CodexReader extends BaseReader<"codex"> {
       const payload = await http.getJson(CODEX_USAGE_URL, {
         headers: { Authorization: `Bearer ${token}` },
         cancellable: cancellable ?? undefined,
+        noRedirect: true,
       });
       return normalizeCodexOauthPayload(payload);
     } catch (error) {
@@ -166,19 +168,23 @@ export class CodexReader extends BaseReader<"codex"> {
       const payload = await http.getJson(CODEX_RESET_CREDITS_URL, {
         headers,
         cancellable: cancellable ?? undefined,
+        noRedirect: true,
       });
       return normalizeCodexResetCredits(payload);
     } catch (error) {
+      if (cancellable?.is_cancelled()) return null;
       logWarn("codex reset-credits failed", error);
       return null;
     }
   }
 
-  private async _readFromDisk(): Promise<CodexRateLimitsPayload | null> {
+  private async _readFromDisk(
+    cancellable: Gio.Cancellable,
+  ): Promise<CodexRateLimitsPayload | null> {
     const rows = await querySqlite(
       GLib.build_filenamev([this._codexHome(), "logs_2.sqlite"]),
       "SELECT feedback_log_body FROM logs WHERE feedback_log_body LIKE '%codex.rate_limits%' ORDER BY ts DESC LIMIT 1",
-      { timeoutSeconds: 5 },
+      { timeoutSeconds: 5, cancellable },
     );
 
     const firstRow: unknown = Array.isArray(rows) ? rows[0] : undefined;

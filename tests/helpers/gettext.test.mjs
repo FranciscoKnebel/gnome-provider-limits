@@ -42,6 +42,7 @@ test("Language override, system selection, self-heal and disable preserve shared
       FileTest: { EXISTS: 1 },
     },
     GETTEXT_DOMAIN: "gnome-provider-limits",
+    clearSqliteCache() {},
     log() {},
   });
   const extension = new K();
