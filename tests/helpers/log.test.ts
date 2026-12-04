@@ -222,4 +222,13 @@ describe("logging boundaries", () => {
       { type: "Error" },
     ]);
   });
+
+  it("preserves SubprocessTimeoutError type in errorSummary", () => {
+    const warn = spyOn(console, "warn");
+    const timeout = Object.assign(new Error("Command timed out after 5s"), {
+      name: "SubprocessTimeoutError",
+    });
+    logWarn("probe timed out", timeout);
+    expect(warn.calls.mostRecent().args[1]).toEqual({ type: "SubprocessTimeoutError" });
+  });
 });

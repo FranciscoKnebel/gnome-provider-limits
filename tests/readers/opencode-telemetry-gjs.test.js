@@ -1,3 +1,4 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { assert, assertEqual } from "../helpers/assert.js";
@@ -27,7 +28,8 @@ export async function run() {
       db,
       fixture,
     ]);
-    const telemetry = await reader._readDiskTelemetry();
+    const cancellable = new Gio.Cancellable();
+    const telemetry = await reader._readDiskTelemetry(cancellable);
     assert(telemetry !== null, "telemetry must be available");
     assertEqual(telemetry.sessionsCount, 3);
     assertEqual(telemetry.totalCost, 3.75);
@@ -39,11 +41,22 @@ export async function run() {
     ]);
     const { clearSqliteCache } = await import("../../dist/helpers/sqlite.js");
     clearSqliteCache();
-    const partial = await reader._readDiskTelemetry();
+    const partial = await reader._readDiskTelemetry(cancellable);
     assertEqual(partial.sessionsCount, 3);
     assertEqual(partial.totalCost, null);
     const result = reader._parseResult(null, partial, ["disk"]);
     assertEqual(result.fields.find((field) => field.name === "total_cost").status, "unavailable");
+
+    clearSqliteCache();
+    const firstRead = reader.read();
+    const secondRead = reader.read();
+    const [firstResult, secondResult] = await Promise.all([firstRead, secondRead]);
+    assertEqual(firstResult.status, "error");
+    assertEqual(firstResult.lastError, "OpenCode: read cancelled.");
+    assert(
+      secondResult.status === "ok" || secondResult.status === "partial",
+      "second overlapping OpenCode read completes with SQLite telemetry",
+    );
     return [{ name, passed: true }];
   } catch (error) {
     return [{ name, passed: false, error: String(error) }];

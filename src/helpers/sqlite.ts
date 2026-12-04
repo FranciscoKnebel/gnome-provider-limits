@@ -1,3 +1,4 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { SQLITE_CACHE_TTL_SECONDS } from "../constants.js";
@@ -7,6 +8,8 @@ import { runSubprocess } from "./subprocess.js";
 interface CacheEntry {
   promise: Promise<unknown>;
   expiresAt: number | null;
+  cancellable: Gio.Cancellable;
+  waiters: number;
 }
 
 const cache = new Map<string, CacheEntry>();
@@ -113,33 +116,96 @@ if immutable_snapshot is not None:
 print(json.dumps(rows, default=str))
 `;
 
+export interface SqliteQueryOptions {
+  timeoutSeconds?: number | undefined;
+  cache?: boolean | undefined;
+  cancellable?: Gio.Cancellable | undefined;
+}
+
 // The cache key drops the caller's timeoutSeconds: a timeout is a transport
 // concern of the first overlapping caller, not part of the query result.
 export async function querySqlite(
   dbPath: string,
   query: string,
-  options?: { timeoutSeconds?: number; cache?: boolean },
+  options?: SqliteQueryOptions,
 ): Promise<unknown> {
+  if (options?.cancellable?.is_cancelled()) return [];
   if (!GLib.file_test(dbPath, GLib.FileTest.EXISTS)) return [];
 
-  const cacheKey = `${dbPath}:${query}`;
+  const timeoutSeconds = options?.timeoutSeconds ?? 10;
   // Credential queries opt out: their rows hold secrets that must not outlive the read.
   const useCache = options?.cache !== false;
-  const cached = useCache ? cache.get(cacheKey) : undefined;
-  if (cached && (cached.expiresAt === null || cached.expiresAt > Date.now())) {
+  if (!useCache) {
+    return runQueryWithFallback(dbPath, query, timeoutSeconds, options?.cancellable);
+  }
+
+  const cacheKey = `${dbPath}:${query}`;
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expiresAt !== null && cached.expiresAt > Date.now()) {
     return cached.promise;
   }
 
-  const timeoutSeconds = options?.timeoutSeconds ?? 10;
-  const entry: CacheEntry = { promise: Promise.resolve(), expiresAt: null };
-  entry.promise = trackEntry(cacheKey, entry, dbPath, query, timeoutSeconds);
-  if (useCache) cache.set(cacheKey, entry);
+  let entry: CacheEntry;
+  if (cached && cached.expiresAt === null && !cached.cancellable.is_cancelled()) {
+    entry = cached;
+  } else {
+    entry = {
+      promise: Promise.resolve([]),
+      expiresAt: null,
+      cancellable: new Gio.Cancellable(),
+      waiters: 0,
+    };
+    entry.promise = trackEntry(cacheKey, entry, dbPath, query, timeoutSeconds);
+    cache.set(cacheKey, entry);
+  }
 
-  return entry.promise;
+  return awaitEntry(cacheKey, entry, options?.cancellable);
 }
 
 export function clearSqliteCache(): void {
+  for (const entry of cache.values()) {
+    if (entry.expiresAt === null) entry.cancellable.cancel();
+  }
   cache.clear();
+}
+
+function awaitEntry(
+  cacheKey: string,
+  entry: CacheEntry,
+  callerCancellable?: Gio.Cancellable,
+): Promise<unknown> {
+  if (!callerCancellable) {
+    entry.waiters++;
+    return entry.promise.finally(() => {
+      entry.waiters = Math.max(0, entry.waiters - 1);
+    });
+  }
+  entry.waiters++;
+  return new Promise((resolve) => {
+    let settled = false;
+    let cancelId = 0;
+    const finish = (value: unknown, cancelled: boolean) => {
+      if (settled) return;
+      settled = true;
+      // Never call g_cancellable_disconnect inside its own cancelled callback (deadlocks GLib mutex).
+      if (!cancelled && cancelId !== 0) {
+        callerCancellable.disconnect(cancelId);
+        cancelId = 0;
+      }
+      entry.waiters = Math.max(0, entry.waiters - 1);
+      if (cancelled && entry.expiresAt === null && entry.waiters === 0) {
+        if (cache.get(cacheKey) === entry) cache.delete(cacheKey);
+        entry.cancellable.cancel();
+      }
+      resolve(value);
+    };
+    cancelId = callerCancellable.connect(() => finish([], true));
+    void entry.promise.then((value) => finish(value, false));
+  });
+}
+
+function logSqliteUnavailable(error: unknown, cancellable?: Gio.Cancellable): void {
+  if (!cancellable?.is_cancelled()) logWarn("sqlite query unavailable", error);
 }
 
 async function trackEntry(
@@ -150,12 +216,13 @@ async function trackEntry(
   timeoutSeconds: number,
 ): Promise<unknown> {
   try {
-    const result = await runQueryWithFallback(dbPath, query, timeoutSeconds);
+    const result = await runQuery(dbPath, query, timeoutSeconds, entry.cancellable);
     entry.expiresAt = Date.now() + SQLITE_CACHE_TTL_SECONDS * 1000;
     return result;
   } catch (error) {
     if (cache.get(cacheKey) === entry) cache.delete(cacheKey);
-    throw error;
+    logSqliteUnavailable(error, entry.cancellable);
+    return [];
   }
 }
 
@@ -163,18 +230,25 @@ async function runQueryWithFallback(
   dbPath: string,
   query: string,
   timeoutSeconds: number,
+  cancellable?: Gio.Cancellable,
 ): Promise<unknown> {
   try {
-    return await runQuery(dbPath, query, timeoutSeconds);
+    return await runQuery(dbPath, query, timeoutSeconds, cancellable);
   } catch (error) {
-    logWarn("sqlite query unavailable", error);
+    logSqliteUnavailable(error, cancellable);
     return [];
   }
 }
 
-async function runQuery(dbPath: string, query: string, timeoutSeconds: number): Promise<unknown> {
+async function runQuery(
+  dbPath: string,
+  query: string,
+  timeoutSeconds: number,
+  cancellable?: Gio.Cancellable,
+): Promise<unknown> {
   const result = await runSubprocess(["python3", "-B", "-c", PYTHON_SCRIPT, dbPath, query], {
     timeoutSeconds,
+    cancellable,
   });
 
   try {

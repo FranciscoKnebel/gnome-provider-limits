@@ -4,6 +4,23 @@ import { assert, gio, load } from "../helpers/node-harness.mjs";
 
 class MockTokenError extends Error {}
 
+function makeScopedReader(HttpClient, GioStub = gio) {
+  const BaseReader = class {
+    destroy() {}
+    _lastGoodOrError() {
+      return {};
+    }
+    _errorResult() {
+      return {};
+    }
+  };
+  return load("src/readers/scoped.ts", "ScopedReader", {
+    Gio: GioStub,
+    BaseReader,
+    HttpClient,
+  });
+}
+
 for (const phase of ["auth", "billing", "settings"])
   test(`Grok destruction during ${phase} prevents further requests`, async () => {
     let release;
@@ -13,8 +30,27 @@ for (const phase of ["auth", "billing", "settings"])
     let requests = 0;
     let clients = 0;
     let destroyed = 0;
+    const HttpClient = class {
+      constructor() {
+        clients++;
+      }
+      destroy() {
+        destroyed++;
+      }
+      async getJson(url) {
+        requests++;
+        if (
+          (phase === "billing" && url.includes("billing")) ||
+          (phase === "settings" && url.includes("settings"))
+        )
+          await waiting;
+        return {};
+      }
+    };
+    const ScopedReader = makeScopedReader(HttpClient);
     const K = load("src/readers/grok.ts", "GrokReader", {
       GROK_FIELDS: [],
+      ScopedReader,
       Gio: {
         ...gio,
         File: {
@@ -34,29 +70,6 @@ for (const phase of ["auth", "billing", "settings"])
         stateDir: monitor.stateDir ?? null,
         authPath: monitor.authPath ?? null,
       }),
-      BaseReader: class {
-        destroy() {}
-        _lastGoodOrError() {
-          return {};
-        }
-      },
-      HttpClient: class {
-        constructor() {
-          clients++;
-        }
-        destroy() {
-          destroyed++;
-        }
-        async getJson(url) {
-          requests++;
-          if (
-            (phase === "billing" && url.includes("billing")) ||
-            (phase === "settings" && url.includes("settings"))
-          )
-            await waiting;
-          return {};
-        }
-      },
       parseGrokAuth: () => ({ token: "synthetic" }),
       normalizeGrokUsagePayload: () => ({ usedPercent: 1 }),
       logWarn() {},
@@ -88,8 +101,28 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
     let requests = 0;
     let clients = 0;
     let destroyed = 0;
+    const HttpClient = class {
+      constructor() {
+        clients++;
+      }
+      destroy() {
+        destroyed++;
+      }
+      async postJson(url) {
+        requests++;
+        if (
+          (phase === "exchange" && url.includes("exchange_user_api_key")) ||
+          (phase === "usage" && url.includes("GetCurrentPeriodUsage")) ||
+          (phase === "plan" && url.includes("GetPlanInfo"))
+        )
+          await waiting;
+        return { accessToken: "synthetic-token" };
+      }
+    };
+    const ScopedReader = makeScopedReader(HttpClient);
     const K = load("src/readers/cursor.ts", "CursorReader", {
       CURSOR_FIELDS: [],
+      ScopedReader,
       Gio: {
         ...gio,
         File: {
@@ -108,30 +141,6 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
         stateDir: monitor.stateDir ?? null,
         authPath: monitor.authPath ?? null,
       }),
-      BaseReader: class {
-        destroy() {}
-        _lastGoodOrError() {
-          return {};
-        }
-      },
-      HttpClient: class {
-        constructor() {
-          clients++;
-        }
-        destroy() {
-          destroyed++;
-        }
-        async postJson(url) {
-          requests++;
-          if (
-            (phase === "exchange" && url.includes("exchange_user_api_key")) ||
-            (phase === "usage" && url.includes("GetCurrentPeriodUsage")) ||
-            (phase === "plan" && url.includes("GetPlanInfo"))
-          )
-            await waiting;
-          return { accessToken: "synthetic-token" };
-        }
-      },
       CURSOR_BACKEND_URL: "https://api2.cursor.sh",
       expandHomePath: (p) => p,
       resolveCursorAuthPaths: () => ["/synthetic/auth.json"],
@@ -175,8 +184,32 @@ for (const phase of ["auth", "refresh", "quota", "tier"])
     let requests = 0;
     let clients = 0;
     let destroyed = 0;
+    const HttpClient = class {
+      constructor() {
+        clients++;
+      }
+      destroy() {
+        destroyed++;
+      }
+      async postForm() {
+        requests++;
+        if (phase === "refresh") await waiting;
+        return { access_token: "synthetic-access" };
+      }
+      async postJson(url) {
+        requests++;
+        if (
+          (phase === "quota" && url.includes("retrieveUserQuotaSummary")) ||
+          (phase === "tier" && url.includes("loadCodeAssist"))
+        )
+          await waiting;
+        return {};
+      }
+    };
+    const ScopedReader = makeScopedReader(HttpClient);
     const K = load("src/readers/google.ts", "GoogleReader", {
       GOOGLE_FIELDS: [],
+      ScopedReader,
       Gio: {
         _promisify() {},
         Cancellable: class {
@@ -215,37 +248,6 @@ for (const phase of ["auth", "refresh", "quota", "tier"])
         stateDir: monitor.stateDir ?? null,
         authPath: monitor.authPath ?? null,
       }),
-      BaseReader: class {
-        destroy() {}
-        _lastGoodOrError() {
-          return {};
-        }
-        _errorResult() {
-          return {};
-        }
-      },
-      HttpClient: class {
-        constructor() {
-          clients++;
-        }
-        destroy() {
-          destroyed++;
-        }
-        async postForm() {
-          requests++;
-          if (phase === "refresh") await waiting;
-          return { access_token: "synthetic-access" };
-        }
-        async postJson(url) {
-          requests++;
-          if (
-            (phase === "quota" && url.includes("retrieveUserQuotaSummary")) ||
-            (phase === "tier" && url.includes("loadCodeAssist"))
-          )
-            await waiting;
-          return {};
-        }
-      },
       GOOGLE_OAUTH_TOKEN_URL: "https://oauth2.googleapis.com/token",
       GOOGLE_WINDOW_IDS: ["session", "weekly", "thirdPartySession", "thirdPartyWeekly"],
       expandHomePath: (p) => p,

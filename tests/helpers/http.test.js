@@ -554,6 +554,29 @@ export async function run() {
     });
     assertEqual(formRes.ok, true, "postForm should parse response");
     assertEqual(captured[1].method, "POST", "postForm should use POST");
+    assertEqual(
+      captured[1].flags & Soup.MessageFlags.NO_REDIRECT,
+      0,
+      "unauthenticated request without noRedirect should not set NO_REDIRECT",
+    );
+
+    await client.getJson("https://example.com/auth", {
+      headers: { authorization: "Bearer secret-token" },
+    });
+    assert(
+      (captured[2].flags & Soup.MessageFlags.NO_REDIRECT) !== 0,
+      "Authorization header should enable NO_REDIRECT by default",
+    );
+
+    await client.getJson("https://example.com/auth-opt-out", {
+      headers: { Authorization: "Bearer secret-token" },
+      noRedirect: false,
+    });
+    assertEqual(
+      captured[3].flags & Soup.MessageFlags.NO_REDIRECT,
+      0,
+      "explicit noRedirect: false should override the Authorization default",
+    );
 
     results.push({ name: "postJson, postForm, and noRedirect work", passed: true });
     client.destroy();

@@ -1,3 +1,5 @@
+import { maskSecrets } from "../helpers/log.js";
+
 export interface OpenCodeDbRow {
   total_cost: number | null;
   sessions_count: number | null;
@@ -70,9 +72,9 @@ export function openCodePartialError(
     return failures
       .map(
         (failure) =>
-          `${failure.source}: ${
-            failure.reason instanceof Error ? failure.reason.message : String(failure.reason)
-          }`,
+          `${failure.source}: ${maskSecrets(
+            failure.reason instanceof Error ? failure.reason.message : String(failure.reason),
+          )}`,
       )
       .join("; ");
   }

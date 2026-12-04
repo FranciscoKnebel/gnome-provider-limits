@@ -1,3 +1,4 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { assert, assertEqual } from "../helpers/assert.js";
@@ -35,7 +36,8 @@ export async function run() {
       JSON.stringify({ "opencode-go": { type: "api", key: "sk-legacy-token" } }),
     );
 
-    const credentials = await reader._availableCredentials(null);
+    const cancellable = new Gio.Cancellable();
+    const credentials = await reader._availableCredentials(cancellable);
     assertEqual(credentials.map((c) => c.source).join(","), "v2-database,v1-auth-file");
     assertEqual(credentials[0].token, "st-active-token");
     assertEqual(credentials[1].token, "sk-legacy-token");
@@ -52,14 +54,14 @@ export async function run() {
       },
       destroy: () => {},
     });
-    const usage = await reader._readUsage(null);
+    const usage = await reader._readUsage(cancellable);
     assert(usage !== null, "a rejected v2 token must fall back to the v1 credential");
     assertEqual(usage.rolling.percent, 12);
     assertEqual(attempted.join(","), "Bearer st-active-token,Bearer sk-legacy-token");
 
     await runSql(db, "DELETE FROM credential");
     clearSqliteCache();
-    const v1Only = await reader._availableCredentials(null);
+    const v1Only = await reader._availableCredentials(cancellable);
     assertEqual(v1Only.map((c) => c.source).join(","), "v1-auth-file");
     return [{ name, passed: true }];
   } catch (error) {

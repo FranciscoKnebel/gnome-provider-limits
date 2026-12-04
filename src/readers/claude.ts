@@ -1,13 +1,14 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { HttpClient, HttpError, TokenError } from "../helpers/http.js";
+import { HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
+import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { monitorEnv } from "../helpers/monitor-source.js";
 import { resolveClaudeConfigDir } from "../helpers/paths.js";
 import { runSubprocess } from "../helpers/subprocess.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
-import { BaseReader, FieldStatus } from "./base.js";
+import { FieldStatus } from "./base.js";
 import {
   type ClaudeUsagePayload,
   normalizeClaudeUsagePayload,
@@ -20,6 +21,7 @@ import {
   parseClaudeCredentials,
   shouldProbeCli,
 } from "./claudeProbe.js";
+import { ScopedReader } from "./scoped.js";
 
 const CLAUDE_ALL_PATHS_FAILED = "Claude: all paths failed. Run `claude` to refresh credentials.";
 const CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
@@ -27,90 +29,78 @@ const CLI_PROBE_TIMEOUT_SECONDS = 15;
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
-export class ClaudeReader extends BaseReader<"claude"> {
-  private _http: HttpClient | null = null;
-  private _cancellable: Gio.Cancellable | null = null;
-  private _destroyed = false;
+export class ClaudeReader extends ScopedReader<"claude"> {
   private _lastCliFailureAt: number | null = null;
 
-  override destroy(): void {
-    this._destroyed = true;
-    this._cancellable?.cancel();
-    this._cancellable = null;
-    this._http?.destroy();
-    this._http = null;
-    super.destroy();
+  constructor(monitor: MonitorConfig<"claude">) {
+    super(monitor, "Claude");
   }
 
   async read(options?: ReadOptions): Promise<ReaderResult> {
-    this._cancellable?.cancel();
-    const cancellable = new Gio.Cancellable();
-    this._cancellable = cancellable;
     const pathsTried: string[] = [];
 
-    // Path 1: OAuth API
-    try {
-      pathsTried.push("oauth-api");
-      const auth = await this._readAuthToken(cancellable);
-      if (auth && !isCredentialExpired(auth.expiresAtMs, Date.now())) {
-        const payload = await this._fetchUsage(auth.token, cancellable);
-        if (payload) {
-          return this._finalizeResult(
-            this._parsePayload(payload, pathsTried),
-            pathsTried,
-            CLAUDE_ALL_PATHS_FAILED,
-          );
-        }
-      }
-    } catch (error) {
-      logWarn("claude oauth-api failed", error);
-    }
-
-    if (cancellable.is_cancelled()) {
-      return this._errorResult("Claude: read cancelled.", pathsTried);
-    }
-
-    // Path 2: CLI PTY fallback
-    const force = options?.force ?? false;
-    if (
-      shouldProbeCli({
-        now: Date.now(),
-        lastFailureAt: this._lastCliFailureAt,
-        force,
-      })
-    ) {
+    return this._runRead(pathsTried, async (cancellable) => {
+      // Path 1: OAuth API
       try {
-        pathsTried.push("cli-pty");
-        const payload = await this._readFromCli(cancellable);
-        this._lastCliFailureAt = nextCliFailureAt({
-          payload,
-          cancelled: cancellable.is_cancelled(),
-          now: Date.now(),
-          previous: this._lastCliFailureAt,
-        });
-        if (payload) {
-          return this._finalizeResult(
-            this._parsePayload(payload, pathsTried),
-            pathsTried,
-            CLAUDE_ALL_PATHS_FAILED,
-          );
+        pathsTried.push("oauth-api");
+        const auth = await this._readAuthToken(cancellable);
+        this._assertActive(cancellable);
+        if (auth && !isCredentialExpired(auth.expiresAtMs, Date.now())) {
+          const payload = await this._fetchUsage(auth.token, cancellable);
+          this._assertActive(cancellable);
+          if (payload) {
+            return this._finalizeResult(
+              this._parsePayload(payload, pathsTried),
+              pathsTried,
+              CLAUDE_ALL_PATHS_FAILED,
+            );
+          }
         }
       } catch (error) {
-        this._lastCliFailureAt = nextCliFailureAt({
-          payload: null,
-          cancelled: cancellable.is_cancelled(),
-          now: Date.now(),
-          previous: this._lastCliFailureAt,
-        });
-        logWarn("claude cli-pty fallback failed", error);
+        this._assertActive(cancellable);
+        logWarn("claude oauth-api failed", error);
       }
-    }
 
-    if (cancellable.is_cancelled()) {
-      return this._errorResult("Claude: read cancelled.", pathsTried);
-    }
+      // Path 2: CLI PTY fallback
+      const force = options?.force ?? false;
+      if (
+        shouldProbeCli({
+          now: Date.now(),
+          lastFailureAt: this._lastCliFailureAt,
+          force,
+        })
+      ) {
+        try {
+          pathsTried.push("cli-pty");
+          const payload = await this._readFromCli(cancellable);
+          this._assertActive(cancellable);
+          this._lastCliFailureAt = nextCliFailureAt({
+            payload,
+            cancelled: false,
+            now: Date.now(),
+            previous: this._lastCliFailureAt,
+          });
+          if (payload) {
+            return this._finalizeResult(
+              this._parsePayload(payload, pathsTried),
+              pathsTried,
+              CLAUDE_ALL_PATHS_FAILED,
+            );
+          }
+        } catch (error) {
+          this._assertActive(cancellable);
+          this._lastCliFailureAt = nextCliFailureAt({
+            payload: null,
+            cancelled: false,
+            now: Date.now(),
+            previous: this._lastCliFailureAt,
+          });
+          logWarn("claude cli-pty fallback failed", error);
+        }
+      }
 
-    return this._lastGoodOrError(CLAUDE_ALL_PATHS_FAILED, pathsTried);
+      return this._lastGoodOrError(CLAUDE_ALL_PATHS_FAILED, pathsTried);
+    });
   }
 
   private _credentialsPath(): string {
@@ -123,13 +113,7 @@ export class ClaudeReader extends BaseReader<"claude"> {
     return GLib.build_filenamev([resolveClaudeConfigDir(env, home), ".credentials.json"]);
   }
 
-  private _getHttp(): HttpClient | null {
-    if (this._destroyed) return null;
-    if (!this._http) this._http = new HttpClient();
-    return this._http;
-  }
-
-  private async _readAuthToken(cancellable: Gio.Cancellable | null): Promise<ClaudeAuth | null> {
+  private async _readAuthToken(cancellable: Gio.Cancellable): Promise<ClaudeAuth | null> {
     const file = Gio.File.new_for_path(this._credentialsPath());
     const [contents] = await file.load_contents_async(cancellable);
     const text = new TextDecoder().decode(contents);
@@ -139,10 +123,9 @@ export class ClaudeReader extends BaseReader<"claude"> {
 
   private async _fetchUsage(
     token: string,
-    cancellable: Gio.Cancellable | null,
+    cancellable: Gio.Cancellable,
   ): Promise<ClaudeUsagePayload | null> {
     const http = this._getHttp();
-    if (!http) return null;
 
     try {
       const payload = await http.getJson(CLAUDE_USAGE_URL, {
@@ -150,7 +133,8 @@ export class ClaudeReader extends BaseReader<"claude"> {
           Authorization: `Bearer ${token}`,
           "anthropic-beta": "oauth-2025-04-20",
         },
-        cancellable: cancellable ?? undefined,
+        cancellable,
+        noRedirect: true,
       });
       return normalizeClaudeUsagePayload(payload);
     } catch (error) {
@@ -166,9 +150,7 @@ export class ClaudeReader extends BaseReader<"claude"> {
     }
   }
 
-  private async _readFromCli(
-    cancellable: Gio.Cancellable | null,
-  ): Promise<ClaudeUsagePayload | null> {
+  private async _readFromCli(cancellable: Gio.Cancellable): Promise<ClaudeUsagePayload | null> {
     const cliPath = this.monitor.cliPath.trim() || "claude";
 
     let probeDir: string | null;
@@ -193,7 +175,7 @@ export class ClaudeReader extends BaseReader<"claude"> {
         timeoutSeconds: CLI_PROBE_TIMEOUT_SECONDS,
         cwd: probeDir,
         env,
-        cancellable: cancellable ?? undefined,
+        cancellable,
       });
       return parseClaudeCliOutput(result.stdout);
     } finally {
@@ -209,16 +191,20 @@ export class ClaudeReader extends BaseReader<"claude"> {
         Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
         null,
       );
-      let info: Gio.FileInfo | null;
-      while ((info = enumerator.next_file(null)) !== null) {
-        const child = dir.get_child(info.get_name());
-        if (info.get_file_type() === Gio.FileType.DIRECTORY) {
-          this._removeProbeDir(child.get_path() ?? path);
-        } else {
-          child.delete(null);
+      try {
+        let info: Gio.FileInfo | null;
+        while ((info = enumerator.next_file(null)) !== null) {
+          const child = dir.get_child(info.get_name());
+          if (info.get_file_type() === Gio.FileType.DIRECTORY) {
+            const childPath = child.get_path();
+            if (childPath && childPath !== path) this._removeProbeDir(childPath);
+          } else {
+            child.delete(null);
+          }
         }
+      } finally {
+        enumerator.close(null);
       }
-      enumerator.close(null);
       GLib.rmdir(path);
     } catch (error) {
       logWarn("claude cli probe cleanup failed", error);

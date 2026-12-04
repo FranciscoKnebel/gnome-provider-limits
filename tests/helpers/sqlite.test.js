@@ -311,5 +311,86 @@ export async function run() {
     results.push({ name: "invalid database returns no rows", passed: false, error: String(e) });
   }
 
+  // Test: failed query is not cached and recovers immediately once the database is valid
+  try {
+    const tmpDb = tempDbPath("no-cache-error");
+    const query = "SELECT * FROM test ORDER BY id";
+    await runPython(WRITE_TEXT_SCRIPT, [tmpDb]);
+
+    clearSqliteCache();
+    const failed = await querySqlite(tmpDb, query);
+    assertDeepEqual(failed, [], "corrupt database returns empty array");
+
+    removeFiles([tmpDb]);
+    await runPython(CREATE_DB_SCRIPT, [tmpDb, "2"]);
+    const recovered = await querySqlite(tmpDb, query);
+    assertEqual(recovered.length, 2, "failed query must not be cached across retries");
+
+    removeFiles([tmpDb, ...sidecarPaths(tmpDb)]);
+    results.push({ name: "failed sqlite query is not cached", passed: true });
+  } catch (e) {
+    results.push({ name: "failed sqlite query is not cached", passed: false, error: String(e) });
+  }
+
+  // Test: cancelling one concurrent caller does not abort a second waiter on the same query
+  try {
+    const tmpDb = tempDbPath("cancel-one-waiter");
+    await runPython(CREATE_DB_SCRIPT, [tmpDb, "2"]);
+    const query = "SELECT * FROM test ORDER BY id";
+
+    clearSqliteCache();
+    const cancelFirst = new Gio.Cancellable();
+    const cancelSecond = new Gio.Cancellable();
+    const firstPromise = querySqlite(tmpDb, query, { cancellable: cancelFirst });
+    const secondPromise = querySqlite(tmpDb, query, { cancellable: cancelSecond });
+    cancelFirst.cancel();
+
+    const [firstRows, secondRows] = await Promise.all([firstPromise, secondPromise]);
+    assertDeepEqual(firstRows, [], "cancelled caller receives empty rows immediately");
+    assertEqual(secondRows.length, 2, "remaining caller still receives query results");
+
+    removeFiles([tmpDb, ...sidecarPaths(tmpDb)]);
+    results.push({
+      name: "cancelling one concurrent sqlite waiter preserves other waiters",
+      passed: true,
+    });
+  } catch (e) {
+    results.push({
+      name: "cancelling one concurrent sqlite waiter preserves other waiters",
+      passed: false,
+      error: String(e),
+    });
+  }
+
+  // Test: cancelling the sole waiter evicts the cache entry so a subsequent read succeeds
+  try {
+    const tmpDb = tempDbPath("cancel-sole-waiter");
+    await runPython(CREATE_DB_SCRIPT, [tmpDb, "2"]);
+    const query = "SELECT * FROM test ORDER BY id";
+
+    clearSqliteCache();
+    const cancelOnly = new Gio.Cancellable();
+    const cancelledPromise = querySqlite(tmpDb, query, { cancellable: cancelOnly });
+    cancelOnly.cancel();
+    assertDeepEqual(await cancelledPromise, [], "sole cancelled caller resolves to empty rows");
+
+    const freshRows = await querySqlite(tmpDb, query);
+    assertEqual(freshRows.length, 2, "subsequent query after sole cancellation reads fresh rows");
+
+    clearSqliteCache();
+    const inFlight = querySqlite(tmpDb, query);
+    clearSqliteCache();
+    assertDeepEqual(await inFlight, [], "clearSqliteCache cancels in-flight query");
+
+    removeFiles([tmpDb, ...sidecarPaths(tmpDb)]);
+    results.push({ name: "sole-waiter and clearSqliteCache cancellation work", passed: true });
+  } catch (e) {
+    results.push({
+      name: "sole-waiter and clearSqliteCache cancellation work",
+      passed: false,
+      error: String(e),
+    });
+  }
+
   return results;
 }

@@ -82,10 +82,15 @@ test("HTTP error construction through actual Codex Reader logging excludes provi
     console: { warn: (...args) => output.push(args) },
     Error,
   });
+  const ScopedReader = load("src/readers/scoped.ts", "ScopedReader", {
+    Gio: gio,
+    BaseReader: StubClass,
+    HttpClient,
+  });
   const K = load("src/readers/codex.ts", "CodexReader", {
     CODEX_FIELDS: [],
     Gio: gio,
-    BaseReader: StubClass,
+    ScopedReader,
     HttpError,
     TokenError,
     ...logs,
@@ -100,7 +105,7 @@ test("HTTP error construction through actual Codex Reader logging excludes provi
       });
     },
   };
-  assert.equal(await reader._fetchUsage("synthetic-not-a-real-token", null), null);
+  assert.equal(await reader._fetchUsage("synthetic-not-a-real-token", new gio.Cancellable()), null);
   const captured = JSON.stringify(output);
   assert.match(captured, /TokenError/);
   assert.match(captured, /403/);

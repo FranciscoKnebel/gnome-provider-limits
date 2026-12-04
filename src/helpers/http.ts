@@ -78,6 +78,11 @@ interface EncodedBody {
   bytes: Uint8Array;
 }
 
+function hasAuthorizationHeader(headers: Record<string, string> | undefined): boolean {
+  if (!headers) return false;
+  return Object.keys(headers).some((key) => key.toLowerCase() === "authorization");
+}
+
 export class HttpClient {
   private readonly _session: Soup.Session;
   private readonly _lifetime = new Gio.Cancellable();
@@ -167,7 +172,8 @@ export class HttpClient {
       if (remainingMs <= 0) throw new NetworkError("Request deadline exceeded");
       attempt++;
       const message = Soup.Message.new(method, url);
-      if (options?.noRedirect) message.set_flags(Soup.MessageFlags.NO_REDIRECT);
+      const noRedirect = options?.noRedirect ?? hasAuthorizationHeader(options?.headers);
+      if (noRedirect) message.set_flags(Soup.MessageFlags.NO_REDIRECT);
       this._applyHeaders(message, options?.headers);
       if (body) {
         message.set_request_body_from_bytes(body.contentType, new GLib.Bytes(body.bytes));

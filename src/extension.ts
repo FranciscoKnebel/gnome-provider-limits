@@ -16,6 +16,7 @@ import { type AnyMonitorConfig, type MonitorId } from "./helpers/monitor-identit
 import { MonitorStore } from "./helpers/monitor-store.js";
 import { RefreshCoordinator } from "./helpers/refresh-coordinator.js";
 import { currentRefreshInterval } from "./helpers/refresh.js";
+import { clearSqliteCache } from "./helpers/sqlite.js";
 import type { BaseReader } from "./readers/base.js";
 import { ClaudeReader } from "./readers/claude.js";
 import { CodexReader } from "./readers/codex.js";
@@ -458,5 +459,6 @@ export default class ProviderLimitsExtension extends Extension {
     this._positionChangedId = 0;
     this._settings = null;
     this._unmountIndicator();
+    clearSqliteCache();
   }
 }

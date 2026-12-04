@@ -337,6 +337,7 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   const statusArea = {};
   const added = [];
   const destroyed = [];
+  let sqliteCacheCleared = 0;
   let created = 0;
   const IndicatorStub = class {
     constructor() {
@@ -381,6 +382,9 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
     PROVIDER_LIMITS_UUID: "provider-limits",
     GETTEXT_DOMAIN: "gnome-provider-limits",
     configureTranslations: async () => {},
+    clearSqliteCache: () => {
+      sqliteCacheCleared++;
+    },
     logError: (msg, err) => {
       throw new Error(`${msg}: ${err}`);
     },
@@ -405,4 +409,5 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
 
   ext.disable();
   assert.deepEqual(destroyed, [1, 2]);
+  assert.equal(sqliteCacheCleared, 1, "disable clears the SQLite cache");
 });
