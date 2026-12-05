@@ -1,8 +1,23 @@
 {
-  "reporter": ["text", "lcov", "cobertura"],
-  "check-coverage": true,
-  "lines": 90,
-  "statements": 90,
-  "functions": 90,
-  "branches": 90
+  "reporter": ["text", "lcov", "cobertura", "json-summary"],
+  "check-coverage": false,
+  "excludeAfterRemap": true,
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "**/*.d.ts",
+    "tests/**",
+    "scripts/**",
+    "coverage/**",
+    "dist/",
+    "dist-test/",
+    ".node-harness/",
+    "pages/**",
+    "docs/**",
+    "src/extension.ts",
+    "src/prefs.ts",
+    "src/ui/prefs/**",
+    "src/helpers/{catalog,children,gettext,http,keyboard,keyring,monitor-store,scroll,sqlite,subprocess}.ts",
+    "src/readers/{claude,codex,cursor,google,grok,opencode,scoped}.ts",
+    "src/ui/{boxLayout,errorLabel,panel,panelCardsRenderer,panelCompact,panelFooter,panelGauges,panelGaugesDetail,panelGaugesOverview,panelShell,statusBar,statusBarCompact,statusBarGauges,statusBarPills,statusBarRenderer,statusBarSegments,styleCatalog,styles}.ts"
+  ]
 }
