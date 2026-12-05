@@ -161,6 +161,20 @@ describe("opencodeParser", () => {
       expect(normalizeOpenCodeUsagePayload({ usage: {} })).toBeNull();
       expect(normalizeOpenCodeUsagePayload({ usage: { rolling: {} } })).toBeNull();
     });
+
+    it("rejects non-numeric percent values while keeping numeric strings", () => {
+      for (const percent of ["", "  ", true, [], {}]) {
+        const usage = normalizeOpenCodeUsagePayload({
+          rolling: { status: "ok", percent },
+        });
+        expect(usage?.rolling?.percent).toBeNull();
+      }
+
+      const numericString = normalizeOpenCodeUsagePayload({
+        rolling: { status: "ok", percent: "12" },
+      });
+      expect(numericString?.rolling?.percent).toBe(12);
+    });
   });
 
   describe("openCodePartialError", () => {
