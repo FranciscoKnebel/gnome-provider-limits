@@ -33,14 +33,16 @@ npm ci
 
 See [`package.json`](package.json) under `scripts` for the full list. Key ones:
 
-| Command                | Description                                       |
-| ---------------------- | ------------------------------------------------- |
-| `npm run typecheck`    | `tsc --noEmit` for src and tests                  |
-| `npm run lint`         | oxlint, fails on warnings                         |
-| `npm run check:static` | typecheck + lint + format + i18n + tooling config |
-| `npm run check`        | `check:static` + catalogs + Node + Jasmine        |
-| `npm run check:all`    | `npm run check` + GJS suite (skips without gjs)   |
-| `npm run test`         | Build test bundle and run jasmine                 |
+| Command                      | Description                                       |
+| ---------------------------- | ------------------------------------------------- |
+| `npm run typecheck`          | `tsc --noEmit` for src and tests                  |
+| `npm run lint`               | oxlint, fails on warnings                         |
+| `npm run check:static`       | typecheck + lint + format + i18n + tooling config |
+| `npm run check`              | `check:static` + catalogs + Node + Jasmine        |
+| `npm run check:all`          | `npm run check` + GJS suite (skips without gjs)   |
+| `npm run check:architecture` | dependency-cruiser module boundary rules          |
+| `npm run check:dead-code`    | knip report for unused exports, files and deps    |
+| `npm run test`               | Build test bundle and run jasmine                 |
 
 Run `npm run check` before pushing to catch type errors, lint violations, formatting issues, and test failures in one step. `npm run check:all` also runs the GJS suite, which skips gracefully when `gjs` is not installed.
 
