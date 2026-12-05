@@ -53,6 +53,7 @@
   "ignorePatterns": [
     "dist/",
     "dist-test/",
+    ".node-harness/",
     "docs/",
     "node_modules/",
     "coverage/",
