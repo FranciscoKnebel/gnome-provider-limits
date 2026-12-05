@@ -17,6 +17,16 @@ function fixture(name: string): string {
   return readFileSync(join(fixtures, name), "utf8");
 }
 
+const RATE_LIMITS_EVENT = JSON.stringify({
+  type: "codex.rate_limits",
+  plan_type: "plus",
+  rate_limits: {
+    allowed: true,
+    limit_reached: false,
+    primary: { used_percent: 7, window_minutes: 300 },
+  },
+});
+
 describe("codexParser", () => {
   describe("normalizeCodexOauthPayload", () => {
     it("converts rate_limit + primary_window / secondary_window into rate_limits shape", () => {
@@ -63,6 +73,54 @@ describe("codexParser", () => {
     it("returns null when the matched JSON is malformed", () => {
       const body = 'prefix {"type":"codex.rate_limits","rate_limits": notjson} suffix';
       expect(parseCodexLogBody(body)).toBeNull();
+    });
+
+    it("extracts the event when another JSON object follows it", () => {
+      const body = `websocket event: ${RATE_LIMITS_EVENT} tail {"type":"other.event","data":{"x":1}}`;
+      const payload = parseCodexLogBody(body);
+
+      expect(payload?.plan_type).toBe("plus");
+      expect(payload?.rate_limits?.primary?.used_percent).toBe(7);
+    });
+
+    it("extracts the event when nested metadata precedes the type marker", () => {
+      const body =
+        '{"meta":{"src":"ws"},"type":"codex.rate_limits","plan_type":"plus","rate_limits":{"primary":{"used_percent":9}}}';
+      const payload = parseCodexLogBody(body);
+
+      expect(payload?.rate_limits?.primary?.used_percent).toBe(9);
+    });
+
+    it("ignores braces inside JSON string values", () => {
+      const body =
+        '{"type":"codex.rate_limits","note":"a}b{c","rate_limits":{"primary":{"used_percent":11}}}';
+      const payload = parseCodexLogBody(body);
+
+      expect(payload?.rate_limits?.primary?.used_percent).toBe(11);
+    });
+
+    it("does not treat a marker quoted in log prose as an event", () => {
+      const body = 'span={closed=true} mentions "type":"codex.rate_limits" in prose';
+      expect(parseCodexLogBody(body)).toBeNull();
+    });
+
+    it("skips a decoy marker object and keeps searching", () => {
+      const decoy = '{"type":"codex.rate_limits","note":"decoy"}';
+      const body = `${decoy} ${RATE_LIMITS_EVENT}`;
+      const payload = parseCodexLogBody(body);
+
+      expect(payload?.rate_limits?.primary?.used_percent).toBe(7);
+      expect(parseCodexLogBody(decoy)).toBeNull();
+    });
+
+    it("extracts the first of two concatenated rate_limits events", () => {
+      const second = JSON.stringify({
+        type: "codex.rate_limits",
+        rate_limits: { primary: { used_percent: 99 } },
+      });
+      const payload = parseCodexLogBody(`${RATE_LIMITS_EVENT} ${second}`);
+
+      expect(payload?.rate_limits?.primary?.used_percent).toBe(7);
     });
   });
 

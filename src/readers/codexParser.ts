@@ -36,10 +36,6 @@ export interface CodexRateLimitsPayload {
   reset_credits?: CodexResetCredits | null;
 }
 
-export interface CodexLogRow {
-  feedback_log_body?: string | null;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
@@ -113,10 +109,30 @@ export function normalizeCodexOauthPayload(raw: unknown): CodexRateLimitsPayload
   };
 }
 
-export function parseCodexLogBody(body: string): CodexRateLimitsPayload | null {
-  const match = body.match(/\{[^{}]*"type"\s*:\s*"codex\.rate_limits".*\}/s);
-  if (!match) return null;
+function balancedJsonEnd(text: string, start: number): number | null {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth++;
+    else if (char === "}") {
+      depth--;
+      if (depth === 0) return i;
+      if (depth < 0) return null;
+    }
+  }
+  return null;
+}
 
+function parseRateLimitsEvent(slice: string): CodexRateLimitsPayload | null {
   let event: {
     type?: string;
     plan_type?: string;
@@ -125,7 +141,7 @@ export function parseCodexLogBody(body: string): CodexRateLimitsPayload | null {
     reset_credits?: unknown;
   } | null = null;
   try {
-    event = JSON.parse(match[0]);
+    event = JSON.parse(slice);
   } catch {
     return null;
   }
@@ -138,6 +154,16 @@ export function parseCodexLogBody(body: string): CodexRateLimitsPayload | null {
       event.rate_limit_reset_credits ?? event.reset_credits,
     ),
   };
+}
+
+export function parseCodexLogBody(body: string): CodexRateLimitsPayload | null {
+  for (let start = body.indexOf("{"); start !== -1; start = body.indexOf("{", start + 1)) {
+    const end = balancedJsonEnd(body, start);
+    if (end === null) continue;
+    const payload = parseRateLimitsEvent(body.slice(start, end + 1));
+    if (payload) return payload;
+  }
+  return null;
 }
 
 export function codexWindowMinutes(window: CodexRateLimitWindow | null | undefined): number | null {
