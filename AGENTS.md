@@ -40,11 +40,14 @@ npm run lint:ci              # oxlint with GitHub annotations
 npm run lint:fix             # oxlint --type-aware --fix
 npm run format               # oxfmt --write .
 npm run format:check         # oxfmt --check .
-npm run test                 # Node jasmine suite
+npm run test                 # Node + Jasmine under one c8 coverage report
 npm run test:node            # node:test suites
+npm run test:unit            # Node + Jasmine suites without coverage
+npm run test:coverage        # one c8 report + per-directory thresholds
+npm run check:coverage       # enforce coverage-thresholds.json
 npm run test:tooling         # validates oxlint/oxfmt configuration
 npm run check:static         # typecheck + lint + format + i18n + tooling
-npm run check                # check:static + catalogs + Node + Jasmine
+npm run check                # check:static + catalogs + unified coverage run
 npm run check:all            # check + GJS suite (skips without gjs)
 npm run check:architecture   # dependency-cruiser module boundary rules
 npm run check:dead-code      # knip report for unused exports, files and deps
@@ -159,9 +162,9 @@ pages/                     # GitHub Pages site (kept separate from app code)
 The suite is split between two runners:
 
 - **Node + Jasmine**: `npm run test:node` loads the real compiled module graph
-  in Node with only the GJS boundary mocked; `npm run test` runs the Jasmine
-  suite of TypeScript parsers and helpers. `npm run check` runs both and is
-  Node-only. No GNOME stack is required for either runner.
+  in Node with only the GJS boundary mocked; Jasmine covers the TypeScript
+  parsers and helpers. `npm run test:coverage` runs both under one `c8` report.
+  No GNOME stack is required for either runner.
 - **GJS** (`npm run test:gjs`): builds `dist/` and runs
   `tests/run-gjs-tests.mjs` against the specs in `tests/helpers`,
   `tests/readers`, and `tests/ui`. Covers gi-dependent modules; CI runs it
@@ -171,9 +174,12 @@ The suite is split between two runners:
   gracefully when `gjs` is not installed.
 
 - One `*.test.ts` per module, in `tests/`.
-- Coverage is collected from the Jasmine suite and enforced by `c8` at 90%
-  lines, statements, functions, and branches. Raise the values
-  when the suite improves; never lower them without a written justification.
+- Coverage is collected from the unified Node + Jasmine run in one `c8`
+  report. `npm run check:coverage` enforces `coverage-thresholds.json`: a 90%
+  global floor for lines, statements and branches, and 95% for `src/readers`
+  and `src/helpers`. See `COVERAGE.md` for the function floor, the excluded
+  GJS-boundary modules and the quarterly ratchet policy. Raise thresholds when
+  the suite improves; never lower them without a written justification.
 - Gio/Soup mocks live in the GJS tests (`tests/mocks/`); Node tests mock the
   GJS boundary through `tests/helpers/node-harness.mjs`. No test makes live
   provider network calls.

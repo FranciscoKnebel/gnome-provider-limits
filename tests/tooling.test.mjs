@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(new URL(relativePath, import.meta.url), "utf8"));
@@ -56,6 +57,7 @@ test("quality scripts enforce the configured gates", () => {
   assert.ok(pkg.packageManager, "package.json must pin the package manager");
   assert.match(pkg.scripts["check:static"], /check:architecture/);
   assert.match(pkg.scripts["check:static"], /check:dead-code/);
+  assert.match(pkg.scripts.check, /test:coverage/);
 });
 
 test("knip reports unused exports, files and dependencies", () => {
@@ -89,4 +91,40 @@ test("dependency-cruiser forbids readers and helpers importing ui", async () => 
     [],
     "ui may import types from readers",
   );
+});
+
+test("coverage report excludes generated assets and declaration files", () => {
+  const config = readJson("../.c8rc");
+  assert.ok(config.include.includes("src/**/*.ts"));
+  for (const pattern of ["**/*.d.ts", "dist-test/", ".node-harness/", "scripts/**"]) {
+    assert.ok(config.exclude.includes(pattern), `.c8rc must exclude ${pattern}`);
+  }
+});
+
+function makeEntry(pct) {
+  return Object.fromEntries(
+    ["lines", "statements", "branches", "functions"].map((metric) => [
+      metric,
+      { total: 100, covered: pct },
+    ]),
+  );
+}
+
+test("per-directory coverage thresholds catch a parser regression first", async () => {
+  const { evaluateCoverage } = await import("../scripts/coverage-thresholds.mjs");
+  const config = readJson("../coverage-thresholds.json");
+  assert.ok(config.directories["src/readers"].lines > config.global.lines);
+  assert.ok(config.directories["src/helpers"].branches > config.global.branches);
+
+  const summary = {
+    [fileURLToPath(new URL("../src/readers/codexParser.ts", import.meta.url))]: makeEntry(94),
+    [fileURLToPath(new URL("../src/helpers/retry.ts", import.meta.url))]: makeEntry(100),
+    [fileURLToPath(new URL("../src/ui/tone.ts", import.meta.url))]: makeEntry(100),
+  };
+  const { failures } = evaluateCoverage(summary, config);
+  assert.ok(
+    failures.some((failure) => failure.startsWith("src/readers: lines")),
+    "a parser regression must fail before the global floor drops",
+  );
+  assert.ok(!failures.some((failure) => failure.startsWith("global: lines")));
 });
