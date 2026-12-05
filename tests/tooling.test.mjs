@@ -54,4 +54,39 @@ test("quality scripts enforce the configured gates", () => {
   assert.match(pkg.scripts.typecheck, /typecheck:tests/);
   assert.ok(pkg.engines?.node, "package.json must declare an engines.node range");
   assert.ok(pkg.packageManager, "package.json must pin the package manager");
+  assert.match(pkg.scripts["check:static"], /check:architecture/);
+  assert.match(pkg.scripts["check:static"], /check:dead-code/);
+});
+
+test("knip reports unused exports, files and dependencies", () => {
+  const config = readJson("../knip.json");
+
+  assert.ok(config.entry.includes("src/extension.ts"));
+  assert.ok(config.entry.includes("src/prefs.ts"));
+  assert.ok(config.project.some((pattern) => pattern.startsWith("src/")));
+  assert.notEqual(config.rules?.exports, "off", "unused exports must stay enabled");
+  assert.notEqual(config.rules?.types, "off", "unused exported types must stay enabled");
+  assert.notEqual(config.rules?.files, "off", "unused files must stay enabled");
+});
+
+test("dependency-cruiser forbids readers and helpers importing ui", async () => {
+  const { default: config, layerViolations } = await import("../.dependency-cruiser.mjs");
+  const rules = new Map(config.forbidden.map((rule) => [rule.name, rule]));
+
+  for (const name of ["readers-no-ui", "helpers-no-ui"]) {
+    assert.equal(rules.get(name)?.severity, "error", `${name} must fail CI`);
+    assert.equal(rules.get(name)?.to.path, "^src/ui");
+  }
+
+  assert.deepEqual(layerViolations([{ from: "src/readers/codex.ts", to: "src/ui/panel.ts" }]), [
+    "readers-no-ui: src/readers/codex.ts -> src/ui/panel.ts",
+  ]);
+  assert.deepEqual(layerViolations([{ from: "src/helpers/http.ts", to: "src/ui/panel.ts" }]), [
+    "helpers-no-ui: src/helpers/http.ts -> src/ui/panel.ts",
+  ]);
+  assert.deepEqual(
+    layerViolations([{ from: "src/ui/panel.ts", to: "src/readers/base.ts" }]),
+    [],
+    "ui may import types from readers",
+  );
 });

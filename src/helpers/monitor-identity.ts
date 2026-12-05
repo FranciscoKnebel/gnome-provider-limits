@@ -14,7 +14,6 @@ export function asMonitorId(value: string): MonitorId {
 export const MONITOR_SCHEMA_ID = `${SCHEMA_ID}.monitor`;
 export const MONITOR_BASE_PATH = "/org/gnome/shell/extensions/gnome-provider-limits/monitors/";
 export const SETTINGS_VERSION = 1;
-export const LEGACY_MONITOR_ID_PREFIX = "legacy-";
 export const OVERVIEW_TAB_ID = "overview";
 
 export const MONITOR_KEYS = [
