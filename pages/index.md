@@ -7,7 +7,7 @@ header:
   overlay_filter: 0.5
   actions:
     - label: "Install from GNOME Extensions"
-      url: "https://extensions.gnome.org/extension/10340/provider-limits/"
+      url: "https://extensions.gnome.org"
     - label: "Latest release"
       url: "https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest"
     - label: "View on GitHub"
@@ -64,7 +64,7 @@ This extension reads the local files that AI tools already save to your disk, su
 ### From GNOME Extensions
 
 Install Provider Limits from the
-[GNOME Extensions listing](https://extensions.gnome.org/extension/10340/provider-limits/).
+[GNOME Extensions](https://extensions.gnome.org) once the review is complete.
 
 ### From a GitHub release
 

@@ -128,3 +128,58 @@ test("per-directory coverage thresholds catch a parser regression first", async 
   );
   assert.ok(!failures.some((failure) => failure.startsWith("global: lines")));
 });
+
+test("documented npm commands must exist in package.json", async () => {
+  const { documentedCommands, unknownCommands } = await import("../scripts/doc-commands.mjs");
+  const pkg = readJson("../package.json");
+  assert.deepEqual(unknownCommands("npm run check && npm run test:node", pkg.scripts), []);
+  assert.deepEqual(unknownCommands("npm run missing-command", pkg.scripts), ["missing-command"]);
+  assert.deepEqual(documentedCommands("npm test"), ["test"]);
+  for (const doc of [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "README.md",
+    "ARCHITECTURE.md",
+    "COVERAGE.md",
+  ]) {
+    const text = readFileSync(new URL(`../${doc}`, import.meta.url), "utf8");
+    assert.deepEqual(unknownCommands(text, pkg.scripts), [], `${doc} documents a missing script`);
+  }
+});
+
+test("Markdown link parsing resolves local paths and heading anchors", async () => {
+  const { headingSlugs, linkPattern, parseLink, resolveLocal } =
+    await import("../scripts/link-checks.mjs");
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  assert.equal([..."[a](b.md) [c](https://example.com/x)".matchAll(linkPattern)].length, 2);
+  assert.deepEqual(parseLink("docs/adr/0001.md#context"), {
+    type: "local",
+    path: "docs/adr/0001.md",
+    anchor: "context",
+  });
+  assert.deepEqual(parseLink("https://example.com"), {
+    type: "remote",
+    url: "https://example.com",
+  });
+  assert.ok(headingSlugs("## Provider dependencies\n").has("provider-dependencies"));
+  assert.equal(
+    resolveLocal(
+      fileURLToPath(new URL("../pages/index.md", import.meta.url)),
+      "../README.md",
+      root,
+    ),
+    fileURLToPath(new URL("../README.md", import.meta.url)),
+  );
+});
+
+test("documentation checks are wired into the static gate and markdownlint is small", async () => {
+  const pkg = readJson("../package.json");
+  assert.match(pkg.scripts["check:static"], /check:docs/);
+  assert.match(pkg.scripts["check:docs"], /check:doc-commands/);
+  assert.match(pkg.scripts["check:docs"], /lint:markdown/);
+  assert.match(pkg.scripts["check:docs"], /check:links/);
+  const { default: markdownlint } = await import("../.markdownlint-cli2.mjs");
+  assert.equal(markdownlint.config.default, false);
+  assert.equal(markdownlint.config["fenced-code-language"], true);
+  assert.equal(markdownlint.config["no-trailing-spaces"].br_spaces, 2);
+});
