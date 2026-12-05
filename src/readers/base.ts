@@ -126,11 +126,14 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     usedPct: number | null | undefined,
     status: FieldStatus,
   ): [FieldResult, FieldResult] {
-    const hasUsedPct = typeof usedPct === "number" && Number.isFinite(usedPct);
-    const fieldStatus = hasUsedPct ? status : FieldStatus.UNAVAILABLE;
+    const usablePct =
+      typeof usedPct === "number" && Number.isFinite(usedPct) && usedPct >= 0 && usedPct <= 100
+        ? usedPct
+        : null;
+    const fieldStatus = usablePct === null ? FieldStatus.UNAVAILABLE : status;
     return [
-      this._makeField(names.used, hasUsedPct ? usedPct : null, fieldStatus),
-      this._makeField(names.remaining, hasUsedPct ? 100 - usedPct : null, fieldStatus),
+      this._makeField(names.used, usablePct, fieldStatus),
+      this._makeField(names.remaining, usablePct === null ? null : 100 - usablePct, fieldStatus),
     ];
   }
 
@@ -150,7 +153,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     data:
       | {
           used_percent?: number | null | undefined;
-          reset_at?: number | string | null | undefined;
+          reset_at?: number | null | undefined;
         }
       | null
       | undefined,
@@ -159,14 +162,12 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     if (!data) {
       return this._makeAbsentWindowFields(names, FieldStatus.UNAVAILABLE);
     }
-    const percentStatus =
-      typeof data.used_percent === "number" && Number.isFinite(data.used_percent)
-        ? FieldStatus.OK
-        : FieldStatus.UNAVAILABLE;
-    const resolvedResetStatus = data.reset_at != null ? FieldStatus.OK : resetStatus;
+    const reset = data.reset_at;
+    const resetAt = reset != null && Number.isFinite(reset) && reset > 0 ? reset : null;
+    const resolvedResetStatus = resetAt !== null ? FieldStatus.OK : resetStatus;
     return [
-      ...this._makePercentFieldPair(names, data.used_percent ?? null, percentStatus),
-      this._makeField(names.reset, data.reset_at ?? null, resolvedResetStatus),
+      ...this._makePercentFieldPair(names, data.used_percent ?? null, FieldStatus.OK),
+      this._makeField(names.reset, resetAt, resolvedResetStatus),
     ];
   }
 

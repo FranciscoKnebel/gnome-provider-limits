@@ -50,14 +50,15 @@ function formatTimestamp(
   tr: (s: string) => string,
 ): string {
   const raw = Number(value);
-  if (!Number.isFinite(raw)) return "—";
+  if (!Number.isFinite(raw) || raw <= 0) return "—";
 
   // APIs return Unix seconds; Date.now() uses ms. Normalize to ms.
   const num = raw < 1e12 ? raw * 1000 : raw;
   const now = Date.now();
   const diffSec = Math.round((num - now) / 1000);
 
-  if (diffSec < 60) return tr("now");
+  if (diffSec > -60 && diffSec < 60) return tr("now");
+  if (diffSec < 0) return formatAbsoluteTimestamp(num, locale);
 
   const relative = formatRelative(diffSec, zone, tr);
   if (zone === "panel") {
@@ -76,7 +77,7 @@ function formatTimestamp(
 }
 
 function formatRelative(seconds: number, zone: FieldZone, tr: (s: string) => string): string {
-  // Caller handles "now" (seconds < 60). This function only runs for >= 60.
+  // The caller handles "now" and past values; this only runs for future values >= 60.
   const sep = zone === "status" ? "" : " ";
   const mins = Math.floor(seconds / 60);
   const hours = Math.floor(seconds / 3600);
