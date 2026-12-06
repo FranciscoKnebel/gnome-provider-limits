@@ -109,6 +109,15 @@ describe("Mobile Pairing Code handoff", () => {
     expect(pairing.validate(replacement, NOW + 1)).toBe("valid");
   });
 
+  it("remembers expiry when preferences clear the code before the listener timer runs", () => {
+    const { pairing, publish, settings } = setup();
+    const code = publish();
+    pairing.reload(NOW);
+    settings.clear();
+    expect(pairing.reload(NOW + PAIRING_TTL_MS)).toBeNull();
+    expect(pairing.validate(code, NOW + PAIRING_TTL_MS)).toBe("pairing_code_expired");
+  });
+
   it("rejects handoffs with an expiry outside the issued lifetime", () => {
     const { pairing, settings, publish } = setup();
     const code = publish();
