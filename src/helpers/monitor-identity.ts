@@ -20,6 +20,7 @@ export const MONITOR_KEYS = [
   "provider",
   "enabled",
   "visibility",
+  "mobile-visible",
   "display-name",
   "display-name-short",
   "auth-path",
@@ -48,6 +49,7 @@ export interface MonitorValues<P extends ProviderName = ProviderName> {
   readonly provider: P;
   readonly enabled: boolean;
   readonly visibility: MonitorVisibility;
+  readonly mobileVisible: boolean;
   readonly displayName: string;
   readonly shortDisplayName: string;
   readonly authPath: string;
