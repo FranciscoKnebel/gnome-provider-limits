@@ -47,7 +47,7 @@ therefore not comparable to the old single-suite baseline.
 Rather than disable the metric, the function floor is set to the measured
 baseline (60%) with this written justification, as required by `AGENTS.md`.
 Restoring 90% for functions requires both suites to load one shared build
-output; that is tracked as follow-up work. Lines, statements and branches keep
+output; that is tracked in issue #138. Lines, statements and branches keep
 their 90% global floor and gain the stricter 95% core floors.
 
 ## Ratchet policy
