@@ -27,6 +27,7 @@ const GLOBAL_KEYS = [
   "mobile-bind",
   "mobile-port",
   "mobile-server-id",
+  "mobile-server-status",
   "mobile-pairing-code",
   "mobile-pairing-expires-at",
   "mobile-pairing-address",

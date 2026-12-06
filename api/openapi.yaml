@@ -35,7 +35,7 @@ paths:
       security: []
       requestBody:
         required: true
-        description: Maximum 4 KiB.
+        description: Send a nonempty JSON body with Content-Length and a maximum size of 4 KiB.
         content:
           application/json:
             schema: { $ref: "#/components/schemas/PairRequest" }
