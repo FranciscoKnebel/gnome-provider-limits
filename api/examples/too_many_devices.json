@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "too_many_devices",
+    "message": "Too many paired devices."
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "apiVersion": 1,
+  "serverTime": 1764960000000,
+  "lastRefreshAt": 1764959990000,
+  "monitors": [
+    {
+      "id": "legacy-codex",
+      "provider": "codex",
+      "displayName": "Codex",
+      "shortDisplayName": "codex",
+      "enabled": true,
+      "visibility": "both",
+      "status": "ok",
+      "health": {
+        "severity": "ok",
+        "displayStatus": "ok",
+        "state": "ok"
+      },
+      "lastUpdated": 1764959990000,
+      "fromCache": false,
+      "lastError": null,
+      "primary": {
+        "field": "used_percent_primary",
+        "label": "Used % (5h)",
+        "usedPercent": 42.5,
+        "remainingPercent": 57.5,
+        "resetAt": 1764970000000,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "legacy-claude",
+      "provider": "claude",
+      "displayName": "Claude",
+      "shortDisplayName": "claude",
+      "enabled": true,
+      "visibility": "both",
+      "status": "pending",
+      "health": null,
+      "lastUpdated": null,
+      "fromCache": false,
+      "lastError": null,
+      "primary": null
+    },
+    {
+      "id": "legacy-opencode",
+      "provider": "opencode",
+      "displayName": "Opencode",
+      "shortDisplayName": "opencode",
+      "enabled": true,
+      "visibility": "both",
+      "status": "partial",
+      "health": {
+        "severity": "partial",
+        "displayStatus": "partial",
+        "state": "partial"
+      },
+      "lastUpdated": 1764959990000,
+      "fromCache": false,
+      "lastError": "Some fields are unavailable.",
+      "primary": null
+    },
+    {
+      "id": "legacy-grok",
+      "provider": "grok",
+      "displayName": "Grok",
+      "shortDisplayName": "grok",
+      "enabled": true,
+      "visibility": "both",
+      "status": "partial",
+      "health": {
+        "severity": "cached",
+        "displayStatus": "partial",
+        "state": "cached"
+      },
+      "lastUpdated": 1764959990000,
+      "fromCache": true,
+      "lastError": null,
+      "primary": {
+        "field": "remaining_percent_credits",
+        "label": "Remaining credits",
+        "usedPercent": 75,
+        "remainingPercent": 25,
+        "resetAt": 1764970000000,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "legacy-cursor",
+      "provider": "cursor",
+      "displayName": "Cursor",
+      "shortDisplayName": "cursor",
+      "enabled": true,
+      "visibility": "both",
+      "status": "error",
+      "health": {
+        "severity": "error",
+        "displayStatus": "error",
+        "state": "error"
+      },
+      "lastUpdated": 1764959990000,
+      "fromCache": false,
+      "lastError": "Usage is unavailable.",
+      "primary": null
+    },
+    {
+      "id": "legacy-google",
+      "provider": "google",
+      "displayName": "Google",
+      "shortDisplayName": "google",
+      "enabled": false,
+      "visibility": "both",
+      "status": "disabled",
+      "health": null,
+      "lastUpdated": null,
+      "fromCache": false,
+      "lastError": null,
+      "primary": null
+    }
+  ]
+}
