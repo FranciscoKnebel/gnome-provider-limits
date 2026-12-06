@@ -1,3 +1,5 @@
+import { coerceProviderPercent } from "./providerNumbers.js";
+
 export interface GrokUsage {
   usedPercent: number | null;
   resetAt: number | null;
@@ -73,10 +75,7 @@ export function normalizeGrokUsagePayload(raw: unknown): GrokUsage | null {
   if (!isRecord(raw) || !isRecord(raw.config)) return null;
   const config = raw.config;
   const percent = config.creditUsagePercent;
-  let usedPercent =
-    typeof percent === "number" && Number.isFinite(percent) && percent >= 0
-      ? Math.min(100, percent)
-      : null;
+  let usedPercent = coerceProviderPercent(percent);
   const current = isRecord(config.currentPeriod) ? config.currentPeriod : null;
   if (config.creditUsagePercent == null && !current) {
     const used = prepaidDollars(config.used);

@@ -5,8 +5,9 @@ import {
   type MonitorId,
   type MonitorVisibility,
 } from "../helpers/monitor-identity.js";
-import type { BaseReader, FieldDef, ReaderResult } from "../readers/base.js";
+import type { BaseReader, ReaderResult } from "../readers/base.js";
 import { ReaderStatus } from "../readers/base.js";
+import type { FieldDef } from "../readers/fieldTypes.js";
 import {
   deriveDisplayModel,
   type DisplayModelOptions,

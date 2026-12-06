@@ -1,6 +1,7 @@
 import type { ProviderName } from "../../src/constants.js";
 import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
-import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
+import type { ReaderResult } from "../../src/readers/base.js";
+import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import {
   deriveDisplayModel,
   type DisplayModelOptions,

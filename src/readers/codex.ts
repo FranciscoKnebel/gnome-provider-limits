@@ -216,31 +216,11 @@ export class CodexReader extends ScopedReader<"codex"> {
     for (const { names, data } of windows) {
       fields.push(...this._makeWindowFields(names, data));
       const minutes = codexWindowMinutes(data ?? null);
-      fields.push(
-        this._makeField(
-          names.minutes,
-          minutes,
-          typeof minutes === "number" && Number.isFinite(minutes)
-            ? FieldStatus.OK
-            : FieldStatus.UNAVAILABLE,
-        ),
-      );
+      fields.push(this._makeField(names.minutes, minutes, FieldStatus.OK));
     }
 
-    fields.push(
-      this._makeField(
-        "limit_reached",
-        rl.limit_reached ?? null,
-        typeof rl.limit_reached === "boolean" ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
-    fields.push(
-      this._makeField(
-        "plan_type",
-        payload.plan_type ?? null,
-        payload.plan_type ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
+    fields.push(this._makeField("limit_reached", rl.limit_reached ?? null, FieldStatus.OK));
+    fields.push(this._makeField("plan_type", payload.plan_type ?? null, FieldStatus.OK));
     fields.push(...this._makeResetCreditFields(payload.reset_credits));
 
     return this._classifyResult(fields, pathsTried, "Codex");
@@ -250,14 +230,9 @@ export class CodexReader extends ScopedReader<"codex"> {
     resetCredits: CodexResetCredits | null | undefined,
   ): FieldResult[] {
     const summary = summarizeCodexResetCredits(resetCredits);
-    const expireStatus = summary.expiresAt !== null ? FieldStatus.OK : FieldStatus.UNAVAILABLE;
     return [
-      this._makeField(
-        "reset_credits_available",
-        summary.available,
-        summary.available !== null ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-      this._makeField("reset_credits_expire_at", summary.expiresAt, expireStatus),
+      this._makeField("reset_credits_available", summary.available, FieldStatus.OK),
+      this._makeField("reset_credits_expire_at", summary.expiresAt, FieldStatus.OK),
     ];
   }
 }

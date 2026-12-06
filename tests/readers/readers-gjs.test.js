@@ -28,16 +28,16 @@ export async function run() {
         return this._errorResult("not impl", ["test"]);
       }
     };
-    const reader = new ConcreteReader(monitorFor("codex", { provider: "test-provider" }));
+    const reader = new ConcreteReader(monitorFor("codex"));
     assertNotNull(reader, "reader created");
 
-    const field = reader._makeField("f1", 42, FieldStatus.OK);
-    assertEqual(field.name, "f1", "field name");
+    const field = reader._makeField("window_minutes_primary", 42, FieldStatus.OK);
+    assertEqual(field.name, "window_minutes_primary", "field name");
     assertEqual(field.value, 42, "field value");
     assertEqual(field.status, FieldStatus.OK, "field status");
 
     const okResult = reader._okResult([field], ["path1"]);
-    assertEqual(okResult.provider, "test-provider");
+    assertEqual(okResult.provider, "codex");
     assertEqual(okResult.status, ReaderStatus.OK);
     assertEqual(okResult.fields.length, 1);
 

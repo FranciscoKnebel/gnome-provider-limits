@@ -1,3 +1,5 @@
+import { coerceProviderPercent } from "./providerNumbers.js";
+
 export const CURSOR_BACKEND_URL = "https://api2.cursor.sh";
 
 export interface CursorAuth {
@@ -176,12 +178,6 @@ export function parseCursorExchangeResponse(raw: unknown, now = Date.now()): str
   return token;
 }
 
-function clampPercent(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? Math.min(100, value)
-    : null;
-}
-
 function centsToDollars(value: unknown): number | null {
   if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value))) {
     return null;
@@ -270,7 +266,7 @@ export function normalizeCursorUsagePayload(raw: unknown): CursorUsage | null {
   const spendLimitUsage = isRecord(raw.spendLimitUsage) ? raw.spendLimitUsage : null;
   if (raw.enabled === false && !planUsage && !spendLimitUsage) return null;
 
-  let usedPercentCredits = clampPercent(planUsage?.totalPercentUsed);
+  let usedPercentCredits = coerceProviderPercent(planUsage?.totalPercentUsed);
   if (planUsage && planUsage.totalPercentUsed == null) {
     const included = centsToDollars(planUsage.includedSpend);
     const limit = centsToDollars(planUsage.limit);
@@ -293,11 +289,11 @@ export function normalizeCursorUsagePayload(raw: unknown): CursorUsage | null {
   const usedPercentAuto =
     planUsage?.autoPercentUsed === undefined && hasUsagePool
       ? 0
-      : clampPercent(planUsage?.autoPercentUsed);
+      : coerceProviderPercent(planUsage?.autoPercentUsed);
   const usedPercentApi =
     planUsage?.apiPercentUsed === undefined && hasUsagePool
       ? 0
-      : clampPercent(planUsage?.apiPercentUsed);
+      : coerceProviderPercent(planUsage?.apiPercentUsed);
   const remainingCredits = resolveRemainingCredits(planUsage, usedPercentCredits);
   const spendLimitUsed = resolveSpendLimitUsed(spendLimitUsage);
   const resetAtCredits = epochTimestampSeconds(raw.billingCycleEnd);

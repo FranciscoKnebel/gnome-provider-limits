@@ -1,3 +1,5 @@
+import { epochMilliseconds } from "./providerNumbers.js";
+
 export const CLI_PROBE_BACKOFF_MS = 5 * 60 * 1000;
 
 export interface ProbeDecisionOptions {
@@ -29,12 +31,12 @@ export function nextCliFailureAt(options: CliFailureUpdateOptions): number | nul
 
 export function normalizeExpiresAt(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return value < 1e12 ? value * 1000 : value;
+    return epochMilliseconds(value);
   }
   if (typeof value === "string" && value.trim()) {
     const numeric = Number(value);
     if (Number.isFinite(numeric) && numeric > 0) {
-      return numeric < 1e12 ? numeric * 1000 : numeric;
+      return epochMilliseconds(numeric);
     }
     const parsed = Date.parse(value);
     return Number.isFinite(parsed) ? parsed : null;
