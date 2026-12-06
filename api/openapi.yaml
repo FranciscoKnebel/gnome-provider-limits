@@ -398,7 +398,7 @@ components:
           examples:
             invalid_pairing_code: { externalValue: ./examples/invalid_pairing_code.json }
     PairingRateLimited:
-      description: The pairing attempt limit has been reached.
+      description: The remote address has already made five pairing attempts in 60 seconds.
       headers:
         Cache-Control: { $ref: "#/components/headers/CacheControl" }
         X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
@@ -423,7 +423,7 @@ components:
           examples:
             pairing_rate_limited: { externalValue: ./examples/pairing_rate_limited.json }
     RateLimited:
-      description: The failed authentication limit has been reached.
+      description: The remote address has already failed device authentication ten times in 60 seconds.
       headers:
         Cache-Control: { $ref: "#/components/headers/CacheControl" }
         X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
@@ -482,9 +482,9 @@ components:
       required: [code, deviceName, platform, appVersion]
       properties:
         code: { type: string, pattern: "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" }
-        deviceName: { type: string, minLength: 1 }
+        deviceName: { type: string, minLength: 1, maxLength: 80 }
         platform: { const: android }
-        appVersion: { type: string, minLength: 1 }
+        appVersion: { type: string, minLength: 1, maxLength: 40 }
     PairResponse:
       type: object
       additionalProperties: false

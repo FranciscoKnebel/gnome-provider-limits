@@ -17,6 +17,11 @@ export interface ApiRequest {
   readonly body: Soup.MessageBody | null;
 }
 
+function remoteAddress(message: Soup.ServerMessage): string | null {
+  const remote = message.get_remote_address();
+  return remote instanceof Gio.InetSocketAddress ? remote.get_address().to_string() : null;
+}
+
 interface RequestState {
   readonly timeoutId: number;
   readonly startedAt: number;
@@ -35,6 +40,7 @@ export class RemoteApiServer {
     private readonly _handle: (request: ApiRequest) => ApiResponse = ({ route }) =>
       handleRoute(route),
     private readonly _timeoutMs = REQUEST_TIMEOUT_MS,
+    private readonly _beforePair?: (address: string | null) => ApiResponse | null,
   ) {}
 
   get port(): number | null {
@@ -169,6 +175,11 @@ export class RemoteApiServer {
       return;
     }
 
+    const refusal = this._beforePair?.(remoteAddress(message));
+    if (refusal) {
+      this._send(message, refusal);
+      return;
+    }
     if (headers.get_content_length() > PAIR_BODY_LIMIT) {
       this._send(
         message,
@@ -200,15 +211,13 @@ export class RemoteApiServer {
     body: Soup.MessageBody | null,
   ): void {
     try {
-      const remote = message.get_remote_address();
       this._send(
         message,
         this._handle({
           route,
           body,
           headers: message.get_request_headers(),
-          remoteAddress:
-            remote instanceof Gio.InetSocketAddress ? remote.get_address().to_string() : null,
+          remoteAddress: remoteAddress(message),
         }),
       );
     } catch {
@@ -223,7 +232,7 @@ export class RemoteApiServer {
     headers.replace("Connection", "close");
     for (const [name, value] of Object.entries(response.headers ?? {}))
       headers.replace(name, value);
-    message.set_status(response.status, null);
+    message.set_status(response.status, response.status === 429 ? "Too Many Requests" : null);
     message.set_response(
       JSON_CONTENT_TYPE,
       Soup.MemoryUse.COPY,
