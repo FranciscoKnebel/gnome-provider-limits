@@ -1,5 +1,6 @@
 import type { ApiErrorCode, ErrorResponse, HealthResponse } from "./api-contract.js";
 
+const MAX_PATH_LENGTH = 1_024;
 const monitorPath = /^\/api\/v1\/monitors\/([a-zA-Z0-9_-]+)$/;
 
 export type ProtectedRoute =
@@ -18,6 +19,7 @@ export interface ApiResponse {
 }
 
 export function matchRoute(path: string): ApiRoute | null {
+  if (path.length > MAX_PATH_LENGTH) return null;
   switch (path) {
     case "/api/v1/health":
     case "/api/v1/pair":
