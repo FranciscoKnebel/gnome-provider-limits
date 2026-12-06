@@ -56,7 +56,12 @@ export async function run() {
   const test = async (name, body) => {
     resets();
     const server = new StubRemoteApiServer();
-    const controller = new RemoteApiController(settings, `${ROOT}/src`, () => server);
+    const controller = new RemoteApiController(
+      settings,
+      `${ROOT}/src`,
+      { extensionVersion: "test", readSnapshot: () => null },
+      () => server,
+    );
     try {
       await body(controller, server);
       results.push({ name, passed: true });

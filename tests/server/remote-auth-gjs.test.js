@@ -1,21 +1,10 @@
-import Gio from "gi://Gio";
-import GLib from "gi://GLib";
-
-import { SCHEMA_ID } from "../../dist/constants.js";
-import { RemoteApiController } from "../../dist/server/controller.js";
 import { createCredential, isCredential } from "../../dist/server/credentials.js";
-import { DEVICE_LIMIT, DeviceStore } from "../../dist/server/device-store.js";
+import { DEVICE_LIMIT } from "../../dist/server/device-store.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
-import { GSettingsDevices } from "../../dist/server/gsettings-devices.js";
-import { GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
 import { publishPairingCode } from "../../dist/server/pairing.js";
-import { RemoteApiServer } from "../../dist/server/server.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
-import { request } from "./remote-http.js";
+import { remoteFixture } from "./remote-fixture.js";
 
-const ROOT = GLib.path_get_dirname(
-  GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
-);
 const PAIR = "/api/v1/pair";
 const INFO = "/api/v1/info";
 const IDENTITY = { deviceName: "Example phone", platform: "android", appVersion: "1.0.0" };
@@ -33,75 +22,45 @@ function assertUnauthorized(response) {
 }
 
 export async function run() {
-  GLib.setenv("GSETTINGS_BACKEND", "memory", true);
-  const extensionPath = `${ROOT}/src`;
-  const source = Gio.SettingsSchemaSource.new_from_directory(
-    `${extensionPath}/schemas`,
-    null,
-    false,
-  );
-  const schema = source.lookup(SCHEMA_ID, false);
-  const settings = new Gio.Settings({ settings_schema: schema });
-  const prefs = new Gio.Settings({ settings_schema: schema });
-  const handoff = new GSettingsPairingHandoff(prefs);
-  const persistence = new GSettingsDevices(prefs, extensionPath);
-  const devices = new DeviceStore(persistence, credentialCrypto, () => GLib.uuid_string_random());
-
-  const issueQr = () => {
-    const result = publishPairingCode(
-      handoff,
-      credentialCrypto,
-      "http://192.0.2.5:47821",
-      Date.now(),
-    );
-    assert(result && isCredential(result.code), "expected a QR pairing code");
-    return result.code;
-  };
-
   const results = [];
   const test = async (name, body) => {
-    let listener;
-    const controller = new RemoteApiController(settings, extensionPath, (handle, beforePair) => {
-      listener = new RemoteApiServer(handle, undefined, beforePair);
-      return {
-        get port() {
-          return listener.port;
-        },
-        start(bind) {
-          return listener.start(bind, 0);
-        },
-        stop() {
-          listener.stop();
-        },
-      };
-    });
-    const http = (options) => request(listener, options);
-    const pair = (code, metadata = IDENTITY, headers) =>
-      http({
-        method: "POST",
-        path: PAIR,
-        headers,
-        body: JSON.stringify({ code, ...metadata }),
-      });
+    let fixture;
     try {
-      prefs.set_boolean("mobile-server-enabled", true);
-      controller.start();
-      assertEqual(prefs.get_string("mobile-server-status"), "listening");
-      await body({ http, pair });
+      fixture = remoteFixture();
+      const { http, handoff } = fixture;
+      const issueQr = () => {
+        const result = publishPairingCode(
+          handoff,
+          credentialCrypto,
+          "http://192.0.2.5:47821",
+          Date.now(),
+        );
+        assert(result && isCredential(result.code), "expected a QR pairing code");
+        return result.code;
+      };
+      const pair = (code, metadata = IDENTITY, headers) =>
+        http({
+          method: "POST",
+          path: PAIR,
+          headers,
+          body: JSON.stringify({ code, ...metadata }),
+        });
+      await body({ ...fixture, pair, issueQr });
       results.push({ name, passed: true });
     } catch (error) {
       results.push({ name, passed: false, error: String(error) });
     } finally {
-      controller.destroy();
-      devices.revokeAll();
-      prefs.reset("mobile-server-enabled");
-      prefs.reset("mobile-server-id");
+      fixture?.close();
     }
   };
 
   await test("pairing returns a token once and protected routes require the Bearer header", async ({
     http,
     pair,
+    issueQr,
+    devices,
+    settings,
+    handoff,
   }) => {
     const code = issueQr();
     const origin = await pair(code, IDENTITY, { Origin: "http://example.invalid" });
@@ -150,7 +109,8 @@ export async function run() {
       "/api/v1/monitors",
       "/api/v1/monitors/legacy-codex",
     ]) {
-      assertError(await http({ path, headers }), 404, "not_found");
+      const response = await http({ path, headers });
+      assertEqual(response.status, path.endsWith("/legacy-codex") ? 404 : 200);
     }
     const lastSeen = devices.list()[0].lastSeenAt;
     assert(lastSeen > 0, "authenticated reads must record last seen");
@@ -162,6 +122,9 @@ export async function run() {
 
   await test("pairing distinguishes expiry, invalid metadata, and a full device store", async ({
     pair,
+    issueQr,
+    handoff,
+    devices,
   }) => {
     const expired = createCredential(credentialCrypto);
     handoff.write({ code: expired, expiresAt: Date.now() - 10, address: "http://192.0.2.5:47821" });
@@ -187,6 +150,9 @@ export async function run() {
 
   await test("replacing the active QR during registration rolls back the unissued device", async ({
     pair,
+    issueQr,
+    prefs,
+    devices,
   }) => {
     const original = issueQr();
     let replacement;
@@ -207,6 +173,8 @@ export async function run() {
   await test("pairing and failed authentication have separate limits and reset on restart", async ({
     http,
     pair,
+    issueQr,
+    prefs,
   }) => {
     const paired = await pair(issueQr());
     assertEqual(paired.status, 200);
@@ -219,11 +187,8 @@ export async function run() {
     assert(Number(blockedPair.headers.get_one("Retry-After")) > 0, "expected a pairing delay");
 
     for (let index = 0; index < 9; index++) assertUnauthorized(await http({ path: INFO }));
-    assertError(
-      await http({ path: INFO, headers: { Authorization: `Bearer ${token}` } }),
-      404,
-      "not_found",
-    );
+    const authenticated = await http({ path: INFO, headers: { Authorization: `Bearer ${token}` } });
+    assertEqual(authenticated.status, 200);
     for (let index = 0; index < 10; index++) assertUnauthorized(await http({ path: INFO }));
     const blockedAuth = await http({ path: INFO });
     assertError(blockedAuth, 429, "rate_limited");
