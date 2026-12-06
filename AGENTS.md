@@ -51,6 +51,7 @@ npm run check                # check:static + catalogs + unified coverage run
 npm run check:all            # check + GJS suite (skips without gjs)
 npm run check:architecture   # dependency-cruiser module boundary rules
 npm run check:dead-code      # knip report for unused exports, files and deps
+npm run check:docs           # documented commands, Markdown lint and links
 npm run build                # tsc → dist/
 npm run schema:compile       # glib-compile-schemas src/schemas
 npm run pack                 # build + compile schemas + gnome-extensions pack
@@ -93,7 +94,7 @@ shim is local-only and guarded.
 
 ### Folder structure
 
-```
+```text
 src/
 ├── metadata.json          # GNOME extension metadata
 ├── extension.ts           # entry point (PanelMenu.Button + refresh loop)

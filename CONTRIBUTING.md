@@ -42,6 +42,7 @@ See [`package.json`](package.json) under `scripts` for the full list. Key ones:
 | `npm run check:all`          | `npm run check` + GJS suite (skips without gjs)   |
 | `npm run check:architecture` | dependency-cruiser module boundary rules          |
 | `npm run check:dead-code`    | knip report for unused exports, files and deps    |
+| `npm run check:docs`         | documented commands, Markdown lint and links      |
 | `npm run test`               | Node + Jasmine under one c8 coverage report       |
 | `npm run test:coverage`      | One c8 report + per-directory thresholds          |
 | `npm run check:coverage`     | Enforce `coverage-thresholds.json`                |
@@ -83,9 +84,25 @@ Look for `[codex]`, `[claude]`, or `[opencode]` prefixed lines in the GNOME Shel
 journalctl -f /usr/bin/gnome-shell
 ```
 
+### 7. Documentation checks
+
+`npm run check:docs` runs three checks that are also part of `npm run check:static`:
+
+- `npm run check:doc-commands` verifies every `npm run <name>` mentioned in
+  `AGENTS.md`, `CONTRIBUTING.md`, `README.md` and the other root Markdown
+  files exists in `package.json`. A documented command that does not exist
+  fails CI.
+- `npm run lint:markdown` runs `markdownlint-cli2` with a small rule set for
+  headings, code fences and trailing spaces (`.markdownlint-cli2.mjs`).
+- `npm run check:links` checks local Markdown links and heading anchors in
+  `README.md`, `docs/`, `pages/` and the root Markdown files. Remote links are
+  checked best-effort with `HEAD`; a definite 404 or 410 fails, while timeouts,
+  403 and 5xx responses are reported as warnings so CI is not flaky. Set
+  `LINK_CHECK_REMOTE=0` to skip remote checks when working offline.
+
 ## Project structure
 
-```
+```text
 src/
 ├── extension.ts          # Entry point: PanelMenu.Button + refresh loop
 ├── prefs.ts              # Adw preferences window
