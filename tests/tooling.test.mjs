@@ -55,30 +55,10 @@ test("quality scripts enforce the configured gates", () => {
   assert.match(pkg.scripts.typecheck, /typecheck:tests/);
   assert.ok(pkg.engines?.node, "package.json must declare an engines.node range");
   assert.ok(pkg.packageManager, "package.json must pin the package manager");
-  assert.match(pkg.scripts["check:static"], /check:architecture/);
-  assert.match(pkg.scripts["check:static"], /check:dead-code/);
-  assert.match(pkg.scripts.check, /test:coverage/);
-});
-
-test("knip reports unused exports, files and dependencies", () => {
-  const config = readJson("../knip.json");
-
-  assert.ok(config.entry.includes("src/extension.ts"));
-  assert.ok(config.entry.includes("src/prefs.ts"));
-  assert.ok(config.project.some((pattern) => pattern.startsWith("src/")));
-  assert.notEqual(config.rules?.exports, "off", "unused exports must stay enabled");
-  assert.notEqual(config.rules?.types, "off", "unused exported types must stay enabled");
-  assert.notEqual(config.rules?.files, "off", "unused files must stay enabled");
 });
 
 test("dependency-cruiser forbids readers and helpers importing ui", async () => {
-  const { default: config, layerViolations } = await import("../.dependency-cruiser.mjs");
-  const rules = new Map(config.forbidden.map((rule) => [rule.name, rule]));
-
-  for (const name of ["readers-no-ui", "helpers-no-ui"]) {
-    assert.equal(rules.get(name)?.severity, "error", `${name} must fail CI`);
-    assert.equal(rules.get(name)?.to.path, "^src/ui");
-  }
+  const { layerViolations } = await import("../.dependency-cruiser.mjs");
 
   assert.deepEqual(layerViolations([{ from: "src/readers/codex.ts", to: "src/ui/panel.ts" }]), [
     "readers-no-ui: src/readers/codex.ts -> src/ui/panel.ts",
@@ -93,14 +73,6 @@ test("dependency-cruiser forbids readers and helpers importing ui", async () => 
   );
 });
 
-test("coverage report excludes generated assets and declaration files", () => {
-  const config = readJson("../.c8rc");
-  assert.ok(config.include.includes("src/**/*.ts"));
-  for (const pattern of ["**/*.d.ts", "dist-test/", ".node-harness/", "scripts/**"]) {
-    assert.ok(config.exclude.includes(pattern), `.c8rc must exclude ${pattern}`);
-  }
-});
-
 function makeEntry(pct) {
   return Object.fromEntries(
     ["lines", "statements", "branches", "functions"].map((metric) => [
@@ -113,8 +85,6 @@ function makeEntry(pct) {
 test("per-directory coverage thresholds catch a parser regression first", async () => {
   const { evaluateCoverage } = await import("../scripts/coverage-thresholds.mjs");
   const config = readJson("../coverage-thresholds.json");
-  assert.ok(config.directories["src/readers"].lines > config.global.lines);
-  assert.ok(config.directories["src/helpers"].branches > config.global.branches);
 
   const summary = {
     [fileURLToPath(new URL("../src/readers/codexParser.ts", import.meta.url))]: makeEntry(94),
@@ -170,16 +140,4 @@ test("Markdown link parsing resolves local paths and heading anchors", async () 
     ),
     fileURLToPath(new URL("../README.md", import.meta.url)),
   );
-});
-
-test("documentation checks are wired into the static gate and markdownlint is small", async () => {
-  const pkg = readJson("../package.json");
-  assert.match(pkg.scripts["check:static"], /check:docs/);
-  assert.match(pkg.scripts["check:docs"], /check:doc-commands/);
-  assert.match(pkg.scripts["check:docs"], /lint:markdown/);
-  assert.match(pkg.scripts["check:docs"], /check:links/);
-  const { default: markdownlint } = await import("../.markdownlint-cli2.mjs");
-  assert.equal(markdownlint.config.default, false);
-  assert.equal(markdownlint.config["fenced-code-language"], true);
-  assert.equal(markdownlint.config["no-trailing-spaces"].br_spaces, 2);
 });

@@ -76,11 +76,8 @@ test("Panel swaps style sections on setting change and forwards render and runni
     }
   }
 
-  const { STYLE_CATALOG, resolvePanelStyle } = load(
-    "src/ui/styleCatalog.ts",
-    "({ STYLE_CATALOG, resolvePanelStyle })",
-  );
-  const { STYLE_REGISTRY } = load("src/ui/styles.ts", "({ STYLE_REGISTRY })", {
+  const { STYLE_CATALOG, resolvePanelStyle } = load("src/ui/styleCatalog.ts");
+  const { STYLE_REGISTRY } = load("src/ui/styles.ts", {
     STYLE_CATALOG,
     GaugesPanelSection: GaugesStub,
     CardsPanelSection: CardsStub,
@@ -91,7 +88,7 @@ test("Panel swaps style sections on setting change and forwards render and runni
     buildHudFooter: () => ({}),
   });
   const view = { marker: "provider-view-settings", locale: "en" };
-  const K = load("src/ui/panel.ts", "PanelWidget", {
+  const { PanelWidget: K } = load("src/ui/panel.ts", {
     PopupMenu: { PopupMenuSection: Section },
     PanelShell: ShellStub,
     resolvePanelStyle,

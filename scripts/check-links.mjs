@@ -1,52 +1,7 @@
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 
 import { headingSlugs, linkPattern, parseLink, resolveLocal } from "./link-checks.mjs";
-
-const root = fileURLToPath(new URL("../", import.meta.url));
-const ignoredEntries = new Set([
-  ".git",
-  ".jekyll-cache",
-  ".node-harness",
-  ".worktrees",
-  "coverage",
-  "dist",
-  "dist-test",
-  "node_modules",
-  "vendor",
-  "_site",
-]);
-
-function collect(base, recursive) {
-  if (!existsSync(base)) return [];
-  const files = [];
-  const add = (full, entry) => {
-    if (entry.endsWith(".md") && !lstatSync(full).isSymbolicLink()) files.push(full);
-  };
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir)) {
-      if (ignoredEntries.has(entry)) continue;
-      const full = path.join(dir, entry);
-      const stat = lstatSync(full);
-      if (stat.isSymbolicLink()) continue;
-      if (stat.isDirectory()) walk(full);
-      else add(full, entry);
-    }
-  };
-  if (recursive) walk(base);
-  else for (const entry of readdirSync(base)) add(path.join(base, entry), entry);
-  return files;
-}
-
-function markdownFiles() {
-  return [
-    ...collect(root, false),
-    ...collect(path.join(root, ".github"), true),
-    ...collect(path.join(root, "pages"), true),
-    ...collect(path.join(root, "docs"), true),
-  ];
-}
+import { markdownFiles, relativeMarkdownFile, root } from "./markdown-files.mjs";
 
 async function checkRemote(url) {
   for (const method of ["HEAD", "GET"]) {
@@ -78,7 +33,7 @@ let linkCount = 0;
 for (const file of files) {
   const markdown = readFileSync(file, "utf8");
   const slugs = headingSlugs(markdown);
-  const relativeFile = path.relative(root, file);
+  const relativeFile = relativeMarkdownFile(file);
   for (const match of markdown.matchAll(linkPattern)) {
     const link = parseLink(match[1]);
     if (!link) continue;
@@ -108,7 +63,7 @@ for (const file of files) {
   }
 }
 
-if (process.env.LINK_CHECK_REMOTE !== "0") {
+if (process.env.LINK_CHECK_REMOTE === "1") {
   const results = await Promise.all(
     [...remote].map(async (url) => ({ url, result: await checkRemote(url) })),
   );
@@ -116,6 +71,8 @@ if (process.env.LINK_CHECK_REMOTE !== "0") {
     if (result.broken) broken.push(`remote ${result.code}: ${url}`);
     else if (result.skipped) warnings.push(`unverified (${result.code ?? result.reason}): ${url}`);
   }
+} else if (remote.size > 0) {
+  console.log(`Skipped ${remote.size} remote links (set LINK_CHECK_REMOTE=1 to verify).`);
 }
 
 console.log(`Checked ${linkCount} links in ${files.length} Markdown files.`);

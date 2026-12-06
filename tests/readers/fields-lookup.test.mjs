@@ -10,10 +10,7 @@ const {
   GROK_FIELDS,
   OPENCODE_FIELDS,
   PROVIDER_FIELDS,
-} = load(
-  "src/readers/fields.ts",
-  "({ CLAUDE_FIELDS, CODEX_FIELDS, CURSOR_FIELDS, GOOGLE_FIELDS, GROK_FIELDS, OPENCODE_FIELDS, PROVIDER_FIELDS })",
-);
+} = load("src/readers/fields.ts");
 
 test("provider field lookup returns the shared declarations with required metadata", () => {
   assert.strictEqual(PROVIDER_FIELDS.codex, CODEX_FIELDS);

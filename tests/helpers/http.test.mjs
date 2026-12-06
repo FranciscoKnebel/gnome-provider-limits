@@ -7,20 +7,16 @@ function StubClass() {}
 function httpHarness() {
   const glib = timers();
   glib.get_monotonic_time = () => 0;
-  const errors = load(
-    "src/helpers/http.ts",
-    "({ HttpClient, HttpError, TokenError, RateLimitError, NetworkError })",
-    {
-      Gio: gio,
-      GLib: glib,
-      Soup: { Session: StubClass, Message: { new: () => ({}) } },
-      RETRY_MAX_ATTEMPTS: 3,
-      RETRY_DEADLINE_MS: 15000,
-      nextRetry: load("src/helpers/retry.ts", "nextRetry", {
-        Math: { ...Math, floor: Math.floor, min: Math.min, random: () => 0 },
-      }),
-    },
-  );
+  const errors = load("src/helpers/http.ts", {
+    Gio: gio,
+    GLib: glib,
+    Soup: { Session: StubClass, Message: { new: () => ({}) } },
+    RETRY_MAX_ATTEMPTS: 3,
+    RETRY_DEADLINE_MS: 15000,
+    nextRetry: load("src/helpers/retry.ts", {
+      Math: { ...Math, floor: Math.floor, min: Math.min, random: () => 0 },
+    }).nextRetry,
+  });
   return { glib, ...errors };
 }
 
@@ -78,16 +74,16 @@ test("HTTP refuses an expired initial budget, long Retry-After, and late backoff
 test("HTTP error construction through actual Codex Reader logging excludes provider prose and payload", async () => {
   const { HttpClient, HttpError, TokenError } = httpHarness();
   const output = [];
-  const logs = load("src/helpers/log.ts", "({logWarn})", {
+  const logs = load("src/helpers/log.ts", {
     console: { warn: (...args) => output.push(args) },
     Error,
   });
-  const ScopedReader = load("src/readers/scoped.ts", "ScopedReader", {
+  const { ScopedReader } = load("src/readers/scoped.ts", {
     Gio: gio,
     BaseReader: StubClass,
     HttpClient,
   });
-  const K = load("src/readers/codex.ts", "CodexReader", {
+  const { CodexReader: K } = load("src/readers/codex.ts", {
     CODEX_FIELDS: [],
     Gio: gio,
     ScopedReader,

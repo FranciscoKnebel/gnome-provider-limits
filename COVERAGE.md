@@ -8,18 +8,18 @@ thresholds change over time.
 
 ## Scope of the report
 
-`.c8rc` includes only `src/**/*.ts` and excludes `.d.ts` files, generated
+`.c8rc` uses an explicit `include` allowlist: the pure-logic modules with
+dedicated Node or Jasmine unit tests (constants, formatters, pure helpers,
+parsers, and UI models). Generic excludes remove `.d.ts` files and generated
 assets (`dist/`, `dist-test/`, `.node-harness/`, `coverage/`, `scripts/`,
-`tests/`, `pages/`, `docs/`), and the modules that bind directly to the GJS
-runtime. Those GJS-boundary modules are covered by `npm run test:gjs`, which
-does not emit c8 coverage. Including their load-time coverage in the c8 report
-would measure module evaluation instead of tested behaviour, so they are
-listed explicitly in `.c8rc` under `exclude`.
+`tests/`, `pages/`, `docs/`).
 
-The included set is the pure-logic core: parsers, formatters, pure helpers,
-and UI models with dedicated unit tests. Adding a new pure-logic module puts it
-under the global floor automatically. Adding a new GJS-boundary module requires
-one explicit exclusion and a note in the pull request.
+Modules that bind directly to the GJS runtime are covered by
+`npm run test:gjs`, which does not emit c8 coverage, so they are outside the
+allowlist. Because the list is opt-in, a new module cannot silently enter the
+report and fail the gate: it is measured only after it is added to `include`
+with matching unit tests. Renaming a module in the allowlist is a visible
+config change instead of a silent coverage drop.
 
 ## Thresholds
 
@@ -52,13 +52,12 @@ their 90% global floor and gain the stricter 95% core floors.
 
 ## Ratchet policy
 
-Never lower a threshold or grow the exclusion list without a written
+Never lower a threshold or widen the report scope without a written
 justification in the pull request. Once per quarter:
 
 1. Raise each core threshold to the current measured value, rounded down.
 2. Raise the global floor when the report supports it.
-3. Remove one exclusion by adding unit coverage or by moving the module to a
-   build that c8 can measure.
+3. Add one pure-logic module to the `include` allowlist once it has unit tests.
 
 `npm run check:coverage` prints every group percentage, so a regression is
 visible locally before CI. `npm run check` runs it as part of the full gate.

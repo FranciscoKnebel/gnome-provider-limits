@@ -90,7 +90,7 @@ const Clutter = {
   EVENT_STOP: 1,
   EVENT_PROPAGATE: 0,
 };
-const { clearChildren } = load("src/helpers/children.ts", "({ clearChildren })");
+const { clearChildren } = load("src/helpers/children.ts");
 
 function overviewModel(provider) {
   return {
@@ -181,7 +181,7 @@ function loadOverview() {
       return binding?.onOtherKey?.(event) ?? Clutter.EVENT_PROPAGATE;
     });
   };
-  const { OverviewRenderer } = load("src/ui/panelGaugesOverview.ts", "({ OverviewRenderer })", {
+  const { OverviewRenderer } = load("src/ui/panelGaugesOverview.ts", {
     Clutter,
     St,
     PopupMenu: { PopupBaseMenuItem: StageActor },
@@ -325,39 +325,31 @@ function loadCompact() {
     }
   }
   const activations = new Map();
-  const { addPlaceholderIfNeeded } = load("src/ui/panelShell.ts", "({ addPlaceholderIfNeeded })", {
+  const { addPlaceholderIfNeeded } = load("src/ui/panelShell.ts", {
     PopupMenu: { PopupMenuSection },
     phaseResult: () => ({ kind: "ready" }),
   });
-  const matrixPlan = load(
-    "src/ui/matrixPlan.ts",
-    "({ areAllMonitorsExpanded, formatSegmentedBar, resolveMonitorExpanded, toggleAllMonitorsExpanded })",
-    {
-      clampFillRatio: (value) => Math.min(1, Math.max(0, value ?? 0)),
+  const matrixPlan = load("src/ui/matrixPlan.ts", {
+    clampFillRatio: (value) => Math.min(1, Math.max(0, value ?? 0)),
+  });
+  const { CompactPanelSection, createExpandAllControl } = load("src/ui/panelCompact.ts", {
+    Clutter,
+    St: { BoxLayout: StageActor, Label: StageActor, Widget: StageActor, Button: StageActor },
+    boxLayoutOrientation: (vertical) => ({ vertical }),
+    _: (text) => text,
+    bindActivation: (target, callback, options) => {
+      activations.set(target, { callback, options });
     },
-  );
-  const { CompactPanelSection, createExpandAllControl } = load(
-    "src/ui/panelCompact.ts",
-    "({ CompactPanelSection, createExpandAllControl })",
-    {
-      Clutter,
-      St: { BoxLayout: StageActor, Label: StageActor, Widget: StageActor, Button: StageActor },
-      boxLayoutOrientation: (vertical) => ({ vertical }),
-      _: (text) => text,
-      bindActivation: (target, callback, options) => {
-        activations.set(target, { callback, options });
-      },
-      ReaderStatus: { PARTIAL: "partial" },
-      createErrorLabel: (text) => new Actor(stage, { text }),
-      clampFillRatio: (value) => Math.min(1, Math.max(0, value ?? 0)),
-      ...matrixPlan,
-      PanelStyleSection,
-      applyToneClass: () => {},
-      emptyViewContext: () => ({ activeMonitors: [], models: [], t: (text) => text }),
-      addPlaceholderIfNeeded,
-      matrixMessages: () => ({}),
-    },
-  );
+    ReaderStatus: { PARTIAL: "partial" },
+    createErrorLabel: (text) => new Actor(stage, { text }),
+    clampFillRatio: (value) => Math.min(1, Math.max(0, value ?? 0)),
+    ...matrixPlan,
+    PanelStyleSection,
+    applyToneClass: () => {},
+    emptyViewContext: () => ({ activeMonitors: [], models: [], t: (text) => text }),
+    addPlaceholderIfNeeded,
+    matrixMessages: () => ({}),
+  });
   const body = [];
   const shell = {
     clearBody() {

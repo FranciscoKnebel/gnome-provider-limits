@@ -2,7 +2,14 @@
   "reporter": ["text", "lcov", "cobertura", "json-summary"],
   "check-coverage": false,
   "excludeAfterRemap": true,
-  "include": ["src/**/*.ts"],
+  "include": [
+    "src/constants.ts",
+    "src/formatters.ts",
+    "src/helpers/{locale,log,monitor-identity,monitor-source,paths,provider-settings,reader,refresh-coordinator,refresh,reorder,retry}.ts",
+    "src/readers/{base,claudeProbe,fields}.ts",
+    "src/readers/*Parser.ts",
+    "src/ui/{cairoDrawing,cockpitModel,displayModel,fieldRows,fieldViews,matrixPlan,panelCards,providerHealth,resetModel,tone,viewContext,viewMessages}.ts"
+  ],
   "exclude": [
     "**/*.d.ts",
     "tests/**",
@@ -12,12 +19,6 @@
     "dist-test/",
     ".node-harness/",
     "pages/**",
-    "docs/**",
-    "src/extension.ts",
-    "src/prefs.ts",
-    "src/ui/prefs/**",
-    "src/helpers/{catalog,children,gettext,http,keyboard,keyring,monitor-store,scroll,sqlite,subprocess}.ts",
-    "src/readers/{claude,codex,cursor,google,grok,opencode,scoped}.ts",
-    "src/ui/{boxLayout,errorLabel,panel,panelCardsRenderer,panelCompact,panelFooter,panelGauges,panelGaugesDetail,panelGaugesOverview,panelShell,statusBar,statusBarCompact,statusBarGauges,statusBarPills,statusBarRenderer,statusBarSegments,styleCatalog,styles}.ts"
+    "docs/**"
   ]
 }

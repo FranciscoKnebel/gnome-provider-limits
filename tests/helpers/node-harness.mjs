@@ -132,6 +132,54 @@ function withAbsoluteSources(compiled, source) {
   return compiled.replace(match[0], `sourceMappingURL=data:application/json;base64,${encoded}`);
 }
 
+const gjsGlobals = ["log", "logError", "print", "printerr"];
+const nativeConsole = globalThis.console;
+const noop = () => {};
+const defaultGlobals = {
+  console: nativeConsole,
+  log: globalThis.log ?? noop,
+  logError: globalThis.logError ?? noop,
+  print: globalThis.print ?? noop,
+  printerr: globalThis.printerr ?? noop,
+};
+for (const name of gjsGlobals) {
+  if (!(name in globalThis)) globalThis[name] = noop;
+}
+globalThis.__harnessGlobals = defaultGlobals;
+
+function declaredNames(sourceText) {
+  const sourceFile = ts.createSourceFile(
+    "source.ts",
+    sourceText,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const names = [];
+  for (const statement of sourceFile.statements) {
+    if (
+      (ts.isClassDeclaration(statement) ||
+        ts.isFunctionDeclaration(statement) ||
+        ts.isEnumDeclaration(statement)) &&
+      statement.name
+    ) {
+      names.push(statement.name.text);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) names.push(declaration.name.text);
+      }
+    }
+  }
+  return names;
+}
+
+function harnessLocals(declared) {
+  const names = ["console", ...gjsGlobals].filter((name) => !declared.includes(name));
+  return `const __harness = globalThis.__harnessGlobals;${names
+    .map((name) => `const ${name} = __harness.${name};`)
+    .join("")}`;
+}
+
 function emitGeneratedModules() {
   const files = [];
   const walk = (dir) => {
@@ -158,8 +206,11 @@ function emitGeneratedModules() {
         verbatimModuleSyntax: false,
       },
     }).outputText;
-    const compiled = withAbsoluteSources(rawCompiled, source);
     const names = topLevelNames(sourceText);
+    const compiled = withAbsoluteSources(rawCompiled, source).replace(
+      /^"use strict";/,
+      `"use strict";${harnessLocals(declaredNames(sourceText))}`,
+    );
     const locals = `Object.assign(exports, { ${names.join(", ")} });\n`;
     const marker = "//# sourceMappingURL=";
     const markerAt = compiled.lastIndexOf(marker);
@@ -170,12 +221,6 @@ function emitGeneratedModules() {
 }
 
 emitGeneratedModules();
-
-const gjsGlobals = ["log", "logError", "print", "printerr"];
-const nativeConsole = globalThis.console;
-for (const name of gjsGlobals) {
-  if (!(name in globalThis)) globalThis[name] = () => {};
-}
 
 const originalLoad = Module._load;
 let activeRegistry = {};
@@ -201,36 +246,28 @@ function clearGeneratedCache() {
   }
 }
 
-function evaluate(expression, scope) {
-  const destructured = /^\(\{\s*([^}]*?)\s*\}\)$/.exec(expression);
-  if (destructured) {
-    const result = {};
-    for (const name of destructured[1].split(",")) {
-      const key = name.trim();
-      if (key) result[key] = scope[key];
-    }
-    return result;
-  }
-  const identifier = /^[A-Za-z_$][\w$]*$/.exec(expression)?.[0];
-  if (identifier) {
-    if (identifier in scope) return scope[identifier];
-    if ("default" in scope) return scope.default;
-  }
-  throw new Error(`Unsupported harness expression: ${expression}`);
-}
-
-export function load(source, expression, globals = {}) {
-  activeRegistry = { ...globals };
+export function load(source, globals = {}) {
+  const injected = { ...defaultGlobals };
   for (const name of gjsGlobals) {
-    if (name in globals) globalThis[name] = globals[name];
+    if (name in globals) injected[name] = globals[name];
   }
-  if (globals.console) {
-    globalThis.console = Object.assign(Object.create(nativeConsole), globals.console);
+  injected.console = globals.console
+    ? Object.assign(Object.create(nativeConsole), globals.console)
+    : nativeConsole;
+  globalThis.__harnessGlobals = injected;
+  activeRegistry = { ...globals };
+  try {
+    clearGeneratedCache();
+    const generated = path.join(
+      generatedRoot,
+      path.relative(root, source).replace(/\.ts$/, ".cjs"),
+    );
+    const exports = require(generated);
+    return { ...globals, ...exports };
+  } finally {
+    globalThis.__harnessGlobals = defaultGlobals;
+    activeRegistry = {};
   }
-  clearGeneratedCache();
-  const generated = path.join(generatedRoot, path.relative(root, source).replace(/\.ts$/, ".cjs"));
-  const exports = require(generated);
-  return evaluate(expression, { ...globals, ...exports });
 }
 
 export function timers() {

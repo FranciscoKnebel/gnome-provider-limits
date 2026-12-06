@@ -15,11 +15,12 @@ function loadScopedReader(httpImpl) {
       return { status: "error", lastError: message, pathsTried: [...pathsTried] };
     }
   };
-  return load("src/readers/scoped.ts", "ScopedReader", {
+  const { ScopedReader } = load("src/readers/scoped.ts", {
     Gio: gio,
     BaseReader,
     HttpClient: httpImpl,
   });
+  return ScopedReader;
 }
 
 function makeDemoReader(

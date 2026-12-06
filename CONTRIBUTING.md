@@ -96,9 +96,11 @@ journalctl -f /usr/bin/gnome-shell
   headings, code fences and trailing spaces (`.markdownlint-cli2.mjs`).
 - `npm run check:links` checks local Markdown links and heading anchors in
   `README.md`, `docs/`, `pages/` and the root Markdown files. Remote links are
-  checked best-effort with `HEAD`; a definite 404 or 410 fails, while timeouts,
-  403 and 5xx responses are reported as warnings so CI is not flaky. Set
-  `LINK_CHECK_REMOTE=0` to skip remote checks when working offline.
+  verified best-effort with `HEAD` only when `LINK_CHECK_REMOTE=1`; a definite
+  404 or 410 fails, while timeouts, 403 and 5xx responses are warnings. The
+  static CI job sets that variable, while the local `check:static` gate stays
+  offline and deterministic. Run `LINK_CHECK_REMOTE=1 npm run check:links` to
+  reproduce the remote check locally.
 
 ## Project structure
 

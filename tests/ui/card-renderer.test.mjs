@@ -7,7 +7,7 @@ function SectionBase(shell) {
 }
 
 test("computeBarWidthPx clamps and scales progress fills in the card renderer", () => {
-  const { computeBarWidthPx } = load("src/ui/panelCards.ts", "({ computeBarWidthPx })", {
+  const { computeBarWidthPx } = load("src/ui/panelCards.ts", {
     Clutter: { ActorAlign: { CENTER: 0, START: 1, END: 2 } },
     St: {},
     PanelStyleSection: SectionBase,

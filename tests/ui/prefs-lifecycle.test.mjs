@@ -10,7 +10,7 @@ function prefsWindow(signals) {
 
 test("preferences close disconnects bindings/pages and cancels pending rebuild; reopening is safe", async () => {
   const glib = timers();
-  const K = load("src/prefs.ts", "ProviderLimitsPreferences", {
+  const { ProviderLimitsPreferences: K } = load("src/prefs.ts", {
     ExtensionPreferences: StubExtensionPreferences,
     Gio: { _promisify() {}, File: { prototype: {} } },
     GLib: glib,
@@ -51,7 +51,7 @@ test("preferences close disconnects bindings/pages and cancels pending rebuild; 
 });
 
 test("late destruction of an old preferences window cannot tear down a reopened window", async () => {
-  const K = load("src/prefs.ts", "ProviderLimitsPreferences", {
+  const { ProviderLimitsPreferences: K } = load("src/prefs.ts", {
     ExtensionPreferences: StubExtensionPreferences,
     Gio: { _promisify() {}, File: { prototype: {} } },
     GLib: timers(),
@@ -90,7 +90,7 @@ test("late destruction of an old preferences window cannot tear down a reopened 
 
 test("failed _buildWindow resets state.building in both initial fill and rebuild", async () => {
   const glib = timers();
-  const K = load("src/prefs.ts", "ProviderLimitsPreferences", {
+  const { ProviderLimitsPreferences: K } = load("src/prefs.ts", {
     ExtensionPreferences: StubExtensionPreferences,
     Gio: { _promisify() {}, File: { prototype: {} } },
     GLib: glib,
