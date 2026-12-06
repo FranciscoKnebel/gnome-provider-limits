@@ -1,7 +1,7 @@
 import { PROVIDER_NAMES } from "../../src/constants.js";
 import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
-import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
+import type { ReaderResult } from "../../src/readers/base.js";
 import {
   CLAUDE_FIELDS,
   CODEX_FIELDS,
@@ -9,6 +9,7 @@ import {
   OPENCODE_FIELDS,
   PROVIDER_FIELDS,
 } from "../../src/readers/fields.js";
+import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import {
   CAIRO_LINE_CAP_ROUND,
   GAUGE_END_ANGLE,
@@ -83,7 +84,7 @@ import { deriveFieldViews, meterFromViews, type FieldView } from "../../src/ui/f
 
 const VIEW_OPTIONS = { zone: "panel" as const, locale: "en", t: (text: string) => text };
 
-function gaugeView(fieldName: string, value: unknown): FieldView {
+function gaugeView(fieldName: string, value: number | null): FieldView {
   const result: ReaderResult = {
     provider: "codex",
     status: ReaderStatus.OK,

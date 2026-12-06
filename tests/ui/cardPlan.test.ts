@@ -1,7 +1,7 @@
 import { providerRecord, type ProviderName } from "../../src/constants.js";
 import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
-import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
+import type { ReaderResult } from "../../src/readers/base.js";
 import {
   CLAUDE_FIELDS,
   CODEX_FIELDS,
@@ -9,6 +9,7 @@ import {
   OPENCODE_FIELDS,
   PROVIDER_FIELDS,
 } from "../../src/readers/fields.js";
+import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import type { MonitorDisplayModel } from "../../src/ui/displayModel.js";
 import { deriveDisplayModel } from "../../src/ui/displayModel.js";
 import type { DisplayStatus } from "../../src/ui/displayStatus.js";

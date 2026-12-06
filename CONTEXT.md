@@ -72,6 +72,16 @@ Field can raise urgency even when it is not selected. Missing usage stays
 unavailable, not zero.
 _Avoid_: Null field, missing value, absent metric.
 
+**Field Value Contract**:
+The one type-aware rule deciding whether a raw Reader value is usable.
+`coerceFieldValue()` in `src/readers/fieldValues.ts` maps each `FieldType` to a
+single coercer; `_makeField()` applies it, stores the normalized `FieldValue`
+and degrades `OK` to `UNAVAILABLE` when coercion fails. Renderers trust
+`FieldStatus.OK` instead of re-validating. Provider payload normalization and
+epoch unit conversion live in `src/readers/providerNumbers.ts`; widget geometry
+clamps live in `src/ui/fieldRows.ts`. Neither is part of this contract.
+_Avoid_: Validator, coercion helper.
+
 **Display Status**:
 The Reader Result status after excluding `DISABLED` and applying the configured
 Field policy. A `PARTIAL` result becomes `OK` when no selected Field degrades

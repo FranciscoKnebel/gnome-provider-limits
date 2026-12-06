@@ -1,14 +1,14 @@
-import type { FieldValueKind } from "../readers/base.js";
+import type { FieldValueKind } from "../readers/fieldTypes.js";
 
 export type FieldTone = "ok" | "warning" | "critical";
 
-export function clampPercent(value: unknown): number | undefined {
-  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+export function clampPercent(value: number | null | undefined): number | undefined {
+  if (value === null || value === undefined || !Number.isFinite(value)) return undefined;
   return Math.min(100, Math.max(0, value));
 }
 
-export function clampFillRatio(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+export function clampFillRatio(value: number | null | undefined): number {
+  if (value === null || value === undefined || !Number.isFinite(value)) return 0;
   return Math.min(1, Math.max(0, value));
 }
 

@@ -1,8 +1,12 @@
-import type { FieldType, FieldZone } from "./readers/base.js";
+import type { FieldType, FieldZone } from "./readers/fieldTypes.js";
+import type { FieldValue } from "./readers/fieldValues.js";
+import { epochMilliseconds } from "./readers/providerNumbers.js";
+
+const UNAVAILABLE = "—";
 
 export interface FormatFieldOptions {
   type: FieldType;
-  value: unknown;
+  value: FieldValue | null;
   zone: FieldZone;
   locale: string;
   t?: (s: string) => string;
@@ -11,16 +15,13 @@ export interface FormatFieldOptions {
 export function formatField(options: FormatFieldOptions): string {
   const { type, value, zone, t } = options;
   const tr = t ?? ((s: string) => s);
-
-  if (value === null || value === undefined) {
-    return "—";
-  }
+  if (value === null) return UNAVAILABLE;
 
   switch (type) {
     case "percent":
       return formatPercent(value, zone);
     case "timestamp":
-      return formatTimestamp(value, zone, options.locale, tr);
+      return formatTimestamp(epochMilliseconds(Number(value)), zone, options.locale, tr);
     case "tokens":
       return formatTokens(value, zone, options.locale);
     case "cost":
@@ -32,38 +33,28 @@ export function formatField(options: FormatFieldOptions): string {
     case "text":
       return formatText(value, zone);
     default:
-      return typeof value === "string" ? value : (JSON.stringify(value) ?? "—");
+      return UNAVAILABLE;
   }
 }
 
-function formatPercent(value: unknown, _zone: FieldZone): string {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return "—";
-  const rounded = Math.round(num);
-  return `${rounded}%`;
+function formatPercent(value: FieldValue, _zone: FieldZone): string {
+  return `${Math.round(Number(value))}%`;
 }
 
 function formatTimestamp(
-  value: unknown,
+  ms: number,
   zone: FieldZone,
   locale: string,
   tr: (s: string) => string,
 ): string {
-  const raw = Number(value);
-  if (!Number.isFinite(raw) || raw <= 0) return "—";
-
-  // APIs return Unix seconds; Date.now() uses ms. Normalize to ms.
-  const num = raw < 1e12 ? raw * 1000 : raw;
-  const now = Date.now();
-  const diffSec = Math.round((num - now) / 1000);
-
+  const diffSec = Math.round((ms - Date.now()) / 1000);
   if (diffSec > -60 && diffSec < 60) return tr("now");
-  if (diffSec < 0) return formatAbsoluteTimestamp(num, locale);
+  if (diffSec < 0) return formatAbsoluteTimestamp(ms, locale);
 
   const relative = formatRelative(diffSec, zone, tr);
   if (zone === "panel") {
     try {
-      const date = new Date(num);
+      const date = new Date(ms);
       const abs = date.toLocaleString(locale, {
         hour: "2-digit",
         minute: "2-digit",
@@ -77,7 +68,7 @@ function formatTimestamp(
 }
 
 function formatRelative(seconds: number, zone: FieldZone, tr: (s: string) => string): string {
-  // The caller handles "now" and past values; this only runs for future values >= 60.
+  // Only future values >= 60 reach this renderer.
   const sep = zone === "status" ? "" : " ";
   const mins = Math.floor(seconds / 60);
   const hours = Math.floor(seconds / 3600);
@@ -102,10 +93,8 @@ function formatRelative(seconds: number, zone: FieldZone, tr: (s: string) => str
   return d > 0 ? `${weeks}${weekSuffix}${sep}${d}${daySuffix}` : `${weeks}${weekSuffix}`;
 }
 
-function formatTokens(value: unknown, zone: FieldZone, locale: string): string {
+function formatTokens(value: FieldValue, zone: FieldZone, locale: string): string {
   const num = Number(value);
-  if (!Number.isFinite(num)) return "—";
-
   const abs = Math.abs(num);
   const suffix = abs >= 1e9 ? "G" : abs >= 1e6 ? "M" : abs >= 1e3 ? "K" : "";
   const divisor = abs >= 1e9 ? 1e9 : abs >= 1e6 ? 1e6 : abs >= 1e3 ? 1e3 : 1;
@@ -127,10 +116,8 @@ function formatTokens(value: unknown, zone: FieldZone, locale: string): string {
   return `${formatted}${suffix}`;
 }
 
-function formatCost(value: unknown, locale: string): string {
+function formatCost(value: FieldValue, locale: string): string {
   const num = Number(value);
-  if (!Number.isFinite(num)) return "—";
-
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
@@ -143,10 +130,8 @@ function formatCost(value: unknown, locale: string): string {
   }
 }
 
-function formatCount(value: unknown, locale: string): string {
+function formatCount(value: FieldValue, locale: string): string {
   const num = Number(value);
-  if (!Number.isFinite(num)) return "—";
-
   try {
     return new Intl.NumberFormat(locale).format(Math.round(num));
   } catch {
@@ -154,15 +139,15 @@ function formatCount(value: unknown, locale: string): string {
   }
 }
 
-function formatBool(value: unknown, zone: FieldZone, tr: (s: string) => string): string {
+function formatBool(value: FieldValue, zone: FieldZone, tr: (s: string) => string): string {
   if (zone === "status") {
     return value ? "✓" : "✗";
   }
   return value ? tr("yes") : tr("no");
 }
 
-function formatText(value: unknown, zone: FieldZone): string {
-  const str = typeof value === "string" ? value : (JSON.stringify(value) ?? "—");
+function formatText(value: FieldValue, zone: FieldZone): string {
+  const str = String(value);
   if (zone !== "status") return str;
 
   const chars =
@@ -178,7 +163,7 @@ function formatText(value: unknown, zone: FieldZone): string {
  * otherwise date + time.
  */
 export function formatAbsoluteTimestamp(ms: number, locale: string): string {
-  if (!Number.isFinite(ms)) return "—";
+  if (!Number.isFinite(ms)) return UNAVAILABLE;
   const date = new Date(ms);
   const now = new Date();
   const sameDay =

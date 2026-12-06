@@ -1,23 +1,18 @@
 import { formatField } from "../formatters.js";
+import type { ReaderResult } from "../readers/base.js";
+import { FieldStatus, isHardStatus, isLimitReached, ReaderStatus } from "../readers/base.js";
 import type {
+  FieldCategory,
   FieldDef,
   FieldType,
   FieldValueKind,
   FieldZone,
-  ReaderResult,
-} from "../readers/base.js";
-import {
-  FieldStatus,
-  hasUsableFieldValue,
-  isHardStatus,
-  isLimitReached,
-  ReaderStatus,
-} from "../readers/base.js";
-import type { FieldCategory } from "../readers/fields.js";
+} from "../readers/fieldTypes.js";
+import type { FieldValue } from "../readers/fieldValues.js";
 import { emptyMeter, gaugeArc } from "./cairoDrawing.js";
 import type { DisplayStatus } from "./displayStatus.js";
 import type { FieldTone } from "./fieldRows.js";
-import { clampFillRatio, clampPercent, fieldTone } from "./fieldRows.js";
+import { fieldTone } from "./fieldRows.js";
 import type { GaugeSpec } from "./gaugeTypes.js";
 import { UNAVAILABLE_TAG } from "./providerHealth.js";
 
@@ -43,9 +38,9 @@ export interface FieldView {
   readonly resetName: string | null;
 }
 
-function usedPercentOf(valueKind: FieldValueKind | undefined, value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  return valueKind === "remaining" ? 100 - value : value;
+function usedPercentOf(valueKind: FieldValueKind | undefined, value: FieldValue): number {
+  const num = Number(value);
+  return valueKind === "remaining" ? 100 - num : num;
 }
 
 export interface FieldViewOptions {
@@ -75,17 +70,18 @@ export function deriveFieldViews(
 
     const field = fieldByName.get(name);
     const value = field?.value ?? null;
-    const hasValue = field?.status === FieldStatus.OK && hasUsableFieldValue(value);
+    const hasValue = field?.status === FieldStatus.OK;
 
     let usageRatio: number | null = null;
     let ratio: number | null = null;
     let fillPercent: number | undefined;
     if (def.type === "percent") {
-      const usedPercent = usedPercentOf(def.valueKind, hasValue ? value : null);
-      usageRatio = usedPercent === null ? null : clampFillRatio(usedPercent / 100);
+      const usable = hasValue && value !== null;
+      const usedPercent = usable ? usedPercentOf(def.valueKind, value) : null;
+      usageRatio = usedPercent === null ? null : usedPercent / 100;
       if (limitReached) usageRatio = usageRatio === null ? 1 : Math.max(usageRatio, 1);
-      fillPercent = hasValue ? clampPercent(value) : undefined;
-      ratio = fillPercent === undefined ? null : clampFillRatio(fillPercent / 100);
+      fillPercent = usable ? Number(value) : undefined;
+      ratio = fillPercent === undefined ? null : fillPercent / 100;
     }
 
     const tone =

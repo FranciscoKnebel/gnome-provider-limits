@@ -1,0 +1,18 @@
+export type FieldType = "percent" | "count" | "tokens" | "cost" | "timestamp" | "bool" | "text";
+
+/** Whether a percent field reports used share or remaining share of its window. */
+export type FieldValueKind = "used" | "remaining";
+
+export type FieldZone = "status" | "panel";
+
+export type FieldCategory = "limit" | "telemetry";
+
+export interface FieldDef<TName extends string = string> {
+  readonly name: TName;
+  readonly label: string;
+  readonly type: FieldType;
+  readonly category: FieldCategory;
+  readonly resetField?: string;
+  /** For percent fields, the direction of the stored value. Absent means "used". */
+  readonly valueKind?: FieldValueKind;
+}

@@ -259,18 +259,12 @@ export class ClaudeReader extends ScopedReader<"claude"> {
     );
 
     const extra = payload.extra_usage;
-    fields.push(
-      this._makeField(
-        "has_extra_usage_enabled",
-        extra?.enabled ?? null,
-        typeof extra?.enabled === "boolean" ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
+    fields.push(this._makeField("has_extra_usage_enabled", extra?.enabled ?? null, FieldStatus.OK));
     fields.push(
       this._makeField(
         "extra_usage_disabled_reason",
         extra?.disabled_reason ?? null,
-        extra?.disabled_reason ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
+        FieldStatus.OK,
       ),
     );
 

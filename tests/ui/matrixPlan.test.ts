@@ -1,8 +1,9 @@
 import { PROVIDER_NAMES, type ProviderName } from "../../src/constants.js";
 import { asMonitorId as mid, type MonitorId } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
-import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
+import type { ReaderResult } from "../../src/readers/base.js";
 import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
+import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import type { DisplayStatus } from "../../src/ui/displayStatus.js";
 import { clampFillRatio, type FieldTone } from "../../src/ui/fieldRows.js";
 import {
