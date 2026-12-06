@@ -23,6 +23,7 @@ function monitor(
     ...defaultValuesFor(provider),
     provider,
     visibility,
+    mobileVisible: true,
     displayName: `Monitor ${id}`,
     shortDisplayName: id,
     statusFields: ["used_percent_session"],

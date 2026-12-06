@@ -26,6 +26,14 @@ const PROVIDER_KEY_SUFFIXES = [
 const GLOBAL_KEYS = [
   "settings-version",
   "monitor-order",
+  "mobile-server-enabled",
+  "mobile-bind",
+  "mobile-port",
+  "mobile-server-id",
+  "mobile-pairing-code",
+  "mobile-pairing-expires-at",
+  "mobile-pairing-address",
+  "mobile-device-order",
   "providers-order",
   "language",
   "status-bar-position",
@@ -39,6 +47,8 @@ const GLOBAL_KEYS = [
 // The suffix scan also matches non-key template literals, such as the SQLite
 // sidecar paths in helpers/sqlite.ts. Those spell file names, not schema keys,
 // so they are accepted here; any other suffix must be a provider key suffix.
+const DEVICE_KEYS = ["name", "platform", "app-version", "token-hash", "created-at", "last-seen-at"];
+
 const NON_KEY_TEMPLATE_SUFFIXES = ["wal", "shm", "journal"] as const;
 
 function walkTsFiles(dir: string): string[] {
@@ -101,7 +111,12 @@ describe("GSettings schema keys", () => {
   const providerKeys = PROVIDER_NAMES.flatMap((name) =>
     PROVIDER_KEY_SUFFIXES.map((suffix) => `${name}-${suffix}`),
   );
-  const allowedKeys = new Set<string>([...providerKeys, ...MONITOR_KEYS, ...GLOBAL_KEYS]);
+  const allowedKeys = new Set<string>([
+    ...providerKeys,
+    ...MONITOR_KEYS,
+    ...GLOBAL_KEYS,
+    ...DEVICE_KEYS,
+  ]);
   const { xml, keys: declaredKeys } = readSchema();
 
   it("reads the schema for the extension id", () => {
@@ -139,7 +154,7 @@ describe("GSettings schema keys", () => {
       .toEqual([]);
   });
 
-  it("declares no keys beyond providers and globals", () => {
+  it("declares no keys outside the settings allowlist", () => {
     const unexpected = [...declaredKeys].filter((key) => !allowedKeys.has(key)).toSorted();
     expect(unexpected)
       .withContext(`schema keys outside the provider/global allowlist: ${unexpected.join(", ")}`)
