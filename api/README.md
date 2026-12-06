@@ -34,6 +34,12 @@ The server rejects requests with an `Origin` header and uses neither CORS nor
 cookies. Credentials are accepted only through the pairing JSON or Bearer
 header as appropriate.
 
+The Mobile settings store the enable flag, bind scope, port and stable server
+ID. The code, expiry and QR address are transient GSettings values shared
+between preferences and GNOME Shell. A device record keeps its name, platform,
+app version, creation time, last seen time and token digest. The listener
+records last seen at most once per minute per device.
+
 ## Monitor snapshots
 
 All timestamps are Unix epoch milliseconds in UTC. Authenticated GET bodies
