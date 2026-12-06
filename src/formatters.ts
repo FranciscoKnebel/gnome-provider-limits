@@ -8,6 +8,7 @@ export interface FormatFieldOptions {
   value: FieldValue | null;
   zone: FieldZone;
   locale: string;
+  now?: number;
   t?: (s: string) => string;
 }
 
@@ -20,7 +21,7 @@ export function formatField(options: FormatFieldOptions): string {
     case "percent":
       return formatPercent(value, zone);
     case "timestamp":
-      return formatTimestamp(Number(value), zone, options.locale, tr);
+      return formatTimestamp(Number(value), zone, options.locale, tr, options.now ?? Date.now());
     case "tokens":
       return formatTokens(value, zone, options.locale);
     case "cost":
@@ -45,8 +46,9 @@ function formatTimestamp(
   zone: FieldZone,
   locale: string,
   tr: (s: string) => string,
+  now: number,
 ): string {
-  const diffSec = Math.round((ms - Date.now()) / 1000);
+  const diffSec = Math.round((ms - now) / 1000);
   if (diffSec > -60 && diffSec < 60) return tr("now");
   if (diffSec < 0) return formatAbsoluteTimestamp(ms, locale);
 

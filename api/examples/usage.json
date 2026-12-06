@@ -21,10 +21,10 @@
       "lastError": null,
       "primary": {
         "field": "used_percent_primary",
-        "label": "Used % (5h)",
+        "label": "Used % (5h window)",
         "usedPercent": 42.5,
         "remainingPercent": 57.5,
-        "resetAt": 1764970000000,
+        "resetAt": 1764960030000,
         "status": "ok"
       }
     },
@@ -45,8 +45,8 @@
     {
       "id": "legacy-opencode",
       "provider": "opencode",
-      "displayName": "Opencode",
-      "shortDisplayName": "opencode",
+      "displayName": "OpenCode Go",
+      "shortDisplayName": "opc",
       "enabled": true,
       "visibility": "both",
       "status": "partial",
@@ -69,7 +69,7 @@
       "visibility": "both",
       "status": "partial",
       "health": {
-        "severity": "cached",
+        "severity": "cached-warning",
         "displayStatus": "partial",
         "state": "cached"
       },
@@ -78,10 +78,10 @@
       "lastError": null,
       "primary": {
         "field": "remaining_percent_credits",
-        "label": "Remaining credits",
+        "label": "Remaining % (credits)",
         "usedPercent": 75,
         "remainingPercent": 25,
-        "resetAt": 1764970000000,
+        "resetAt": 1764960030000,
         "status": "ok"
       }
     },
