@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "invalid_pairing_code",
+    "message": "Invalid pairing code or request."
+  }
+}
