@@ -41,7 +41,8 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "release": "bash scripts/release.sh",
     "test:catalogs": "node --test tests/catalogs.test.mjs",
-    "test:node": "node --test tests/helpers/*.test.mjs tests/ui/*.test.mjs tests/readers/*.test.mjs"
+    "test:node": "node --test tests/helpers/*.test.mjs tests/ui/*.test.mjs tests/readers/*.test.mjs",
+    "test:api-contract": "python3 tests/server/api-contract-test.py"
   },
   "devDependencies": {
     "@girs/adw-1": "^5.6.0",
