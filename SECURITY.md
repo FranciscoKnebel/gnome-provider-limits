@@ -60,4 +60,6 @@ the documented route shapes and does not map requests to files. Libsoup
 parses and normalizes the request URI before routing. Any resulting API
 route still enforces its method and authentication policy.
 
-See the [Remote API guide](api/README.md) for setup and response details.
+See the [Mobile setup guide](api/remote-monitoring.md) for firewall rules,
+VPN setup, pairing and revocation, and the [Remote API reference](api/README.md)
+for response details.

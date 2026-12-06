@@ -6,25 +6,8 @@ only POST. The API offers no provider Refresh or configuration operations.
 
 ## Network setup
 
-Open the **Mobile** tab in the extension preferences. Enable the Mobile server
-and select **Local network** to pair a phone. The default **This computer only**
-scope is for desktop access at `127.0.0.1`. Local network mode listens on the
-desktop's IPv4 interfaces. Select an address the phone can reach, then generate
-the QR and scan it in Provider Limits for Android.
-
-![Mobile preferences with a selected pairing address and per-Monitor switches](../pages/assets/images/mobile-preferences.png)
-
-The default port is TCP 47821. If the desktop firewall blocks access, allow
-the chosen port only from the trusted LAN or VPN peers that need it. For
-access outside a trusted LAN, join the desktop and phone to the same VPN
-and select the desktop's VPN address before generating the QR.
-[Firewalld source-based rules](https://firewalld.org/documentation/man-pages/firewalld.richlanguage.html)
-[WireGuard setup](https://www.wireguard.com/quickstart/)
-[Tailscale device addresses](https://tailscale.com/docs/how-to/connect-to-devices)
-
-The server shares only usage for Monitors with **Show on mobile** enabled.
-Provider credentials stay on the desktop. Revoke an individual device or use
-**Revoke all** to remove access from every paired phone.
+Use the [Mobile setup guide](remote-monitoring.md) to enable the listener, select
+an address, scan the QR and manage paired devices.
 
 ## QR pairing and authentication
 
@@ -70,6 +53,10 @@ records last seen at most once per minute per device.
 
 ## Monitor snapshots
 
+The API returns Monitors. A Provider is the type of a Monitor, such as Codex or
+Claude. Multiple Monitors can have the same Provider. Use each Monitor's `id`
+when requesting its detail.
+
 All timestamps are Unix epoch milliseconds in UTC. Authenticated GET bodies
 include `serverTime` for clock skew correction and `lastRefreshAt`, which is
 `null` until the first completed Refresh. A Monitor's `lastUpdated` is when
@@ -102,6 +89,64 @@ Diagnostics are redacted before serialization. Responses exclude
 `pathsTried`, provider credentials, cookies, raw provider payloads, account
 identifiers, email addresses and filesystem paths.
 
+## Curl examples
+
+These developer examples use Bash, curl and jq. Run them on the desktop with
+the Mobile server enabled in loopback mode, and adjust the port if needed.
+
+```bash
+base_url='http://127.0.0.1:47821'
+curl --noproxy '*' --silent --show-error --include "$base_url/api/v1/health"
+```
+
+Generate a fresh loopback QR in the **Mobile** tab and use a local decoder
+to read the `code` query value. Paste only that value at the hidden input
+prompt below. The exchange consumes the code and issues a device token once.
+The code and token serve different purposes. The Android pairing UI accepts
+the QR through its scanner.
+
+```bash
+read -r -s -p 'Pairing Code: ' pairing_code
+printf '\n'
+device_token=$(
+  printf '%s' "$pairing_code" |
+    jq -Rs '{code: ., deviceName: "API test", platform: "android", appVersion: "1.0.0"}' |
+    curl --noproxy '*' --fail-with-body --silent --show-error \
+      --header 'Content-Type: application/json' --data-binary @- "$base_url/api/v1/pair" |
+    jq -er '.deviceToken'
+)
+unset pairing_code
+```
+
+Use the device token in the Bearer header for each data request. In this
+example `legacy-codex` is a Monitor ID. Set `monitor_id` to an ID from your
+list before running the detail request.
+
+```bash
+api_get() {
+  printf 'Authorization: Bearer %s\n' "$device_token" |
+    curl --noproxy '*' --silent --show-error --include --header @- "$@"
+}
+
+api_get "$base_url/api/v1/info"
+api_get "$base_url/api/v1/monitors"
+monitor_id='legacy-codex'
+api_get "$base_url/api/v1/monitors/$monitor_id"
+api_get "$base_url/api/v1/usage"
+```
+
+To revalidate, copy the `ETag` header value from the usage response, including
+the `W/` prefix and quotes, and paste it at the prompt. An unchanged snapshot
+returns 304 with no response body.
+
+```bash
+read -r -p 'ETag: ' etag
+api_get --header "If-None-Match: $etag" "$base_url/api/v1/usage"
+unset device_token
+```
+
+After testing, revoke the **API test** device in the desktop's **Mobile** tab.
+
 ## HTTP responses
 
 JSON responses use `application/json; charset=utf-8`, `Cache-Control: no-store`
@@ -117,6 +162,18 @@ body. The client retains its previous snapshot and clock offset.
 Success response bodies declare `apiVersion: 1`. Errors use only
 `{"error":{"code":"...","message":"..."}}`. Clients branch on `code` rather
 than parsing `message`.
+
+| Operation                   | Success    | Operation-specific errors                         |
+| --------------------------- | ---------- | ------------------------------------------------- |
+| `GET /api/v1/health`        | 200 or 304 |                                                   |
+| `POST /api/v1/pair`         | 200        | 400, 403 (`pairing_disabled`), 409, 410, 413, 429 |
+| `GET /api/v1/info`          | 200 or 304 | 401, 429                                          |
+| `GET /api/v1/monitors`      | 200 or 304 | 401, 429                                          |
+| `GET /api/v1/monitors/{id}` | 200 or 304 | 401, 404, 429                                     |
+| `GET /api/v1/usage`         | 200 or 304 | 401, 429                                          |
+
+All routes return 403 for a request carrying an `Origin` header, 405 for an
+unsupported method and 500 for an internal handler error.
 
 | Status   | Code                                   |
 | -------- | -------------------------------------- |
