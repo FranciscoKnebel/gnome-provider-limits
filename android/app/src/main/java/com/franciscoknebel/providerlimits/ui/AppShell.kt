@@ -12,10 +12,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,6 +72,7 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
         ?: Destination.Setup
 
     val activeServer = server.takeUnless { repositoryState.usage == UsageState.Unauthorized }
+    var showDisabled by rememberSaveable { mutableStateOf(false) }
     var routedDevice by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(activeServer, repositoryState.sessionLoaded) {
         val device = activeServer?.let { "${it.serverId}\n${it.baseUrl}\n${it.deviceId}" }
@@ -118,8 +121,12 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
             }
             composable(Destination.Monitors.route) {
                 SnapshotList(
-                    state = repositoryState.takeIf { it.server == activeServer && activeServer != null }
-                        ?: RepositoryState(),
+                    state = if (activeServer != null || repositoryState.usage == UsageState.Unauthorized) {
+                        repositoryState
+                    } else {
+                        RepositoryState()
+                    },
+                    showDisabled = showDisabled,
                     onRefresh = snapshots::refresh,
                     onSelect = { nav.navigate("monitors/${Uri.encode(it)}") },
                 )
@@ -134,6 +141,7 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
             composable(Destination.Settings.route) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
                     ThemeSettings(themeMode, onThemeChange)
+                    ShowDisabledSetting(showDisabled) { showDisabled = it }
                     if (server != null) {
                         PairedServerSettings(
                             onRepair = { nav.navigate(Destination.Setup.route) },
@@ -168,5 +176,20 @@ private fun ThemeSettings(mode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
                 Text(stringResource(option.label))
             }
         }
+    }
+}
+
+@Composable
+private fun ShowDisabledSetting(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(checked = checked, onCheckedChange = null)
+        Text(stringResource(R.string.monitors_show_disabled))
     }
 }
