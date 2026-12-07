@@ -2,6 +2,8 @@ name: Android
 
 on:
   pull_request:
+    branches:
+      - main
     paths:
       - "android/**"
       - "api/examples/**"
@@ -9,6 +11,7 @@ on:
   push:
     branches:
       - main
+      - "feat/mobile-*"
     paths:
       - "android/**"
       - "api/examples/**"
