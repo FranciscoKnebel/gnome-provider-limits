@@ -5,17 +5,24 @@ import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.DeviceTokenSource
 import com.franciscoknebel.providerlimits.data.remote.FakeProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
+import com.franciscoknebel.providerlimits.data.remote.PairRequest
 import com.franciscoknebel.providerlimits.data.remote.PairResponse
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.PairingUriResult
+import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
 import com.franciscoknebel.providerlimits.data.remote.parsePairingUri
 import java.net.InetAddress
 import java.net.URLEncoder
 import java.security.SecureRandom
 import java.util.Base64
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
@@ -26,13 +33,47 @@ import org.junit.Test
 
 class PairingManagerTest {
     @Test
+    fun confirmedPairingPersistsTheTokenAfterItsScreenStopsObserving() = runBlocking {
+        val store = MemoryPairingStore()
+        val requestReceived = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<ApiResult<PairResponse>>()
+        var attempts = 0
+        val api = object : ProviderLimitsApi by FakeProviderLimitsApi() {
+            override suspend fun pair(request: PairRequest): ApiResult<PairResponse> {
+                attempts++
+                requestReceived.complete(Unit)
+                return response.await()
+            }
+        }
+        val manager = PairingManager(store, "Test phone", "1.0", this) { _, _, _ -> api }
+        val scanned = payload("http://127.0.0.1:47821")
+        val screen = launch {
+            manager.startPairing(scanned)
+            manager.attempt.collect {}
+        }
+
+        withTimeout(2_000) { requestReceived.await() }
+        screen.cancelAndJoin()
+        assertEquals(PairingAttempt.Exchanging, manager.attempt.value)
+        assertNull(store.server.value)
+        manager.startPairing(scanned)
+
+        val token = testCredential()
+        response.complete(ApiResult.Success(PairResponse(1, scanned.serverId, "Desktop", "device", token), null))
+        withTimeout(2_000) { manager.attempt.first { it == PairingAttempt.Idle } }
+        val saved = checkNotNull(store.server.value)
+        assertTrue(store.readToken(saved) == token)
+        assertEquals(1, attempts)
+    }
+
+    @Test
     fun failedRepairPreservesThePreviousCredentialAndSuccessReplacesIt() = runBlocking {
         val store = MemoryPairingStore()
         val previous = PairedServer("previous", "http://127.0.0.1:47821", "old-device", "Old")
         val previousToken = testCredential()
         store.save(previous, previousToken)
         val fake = FakeProviderLimitsApi()
-        val manager = PairingManager(store, "Test phone", "1.0") { _, _, _ -> fake }
+        val manager = PairingManager(store, "Test phone", "1.0", this) { _, _, _ -> fake }
         val payload = payload("http://127.0.0.1:47821")
 
         assertEquals(PairingProblem.Unreachable, manager.pair(payload))
@@ -60,7 +101,7 @@ class PairingManagerTest {
         MockWebServer().use { desktop ->
             desktop.start()
             val store = MemoryPairingStore()
-            val manager = PairingManager(store, "Test phone", "1.0")
+            val manager = PairingManager(store, "Test phone", "1.0", this)
             val url = checkNotNull(RemoteOrigin.parse(desktop.url("/").toString())).toString()
             val previous = PairedServer("server", url, "old-device", "Desktop")
             val replacement = previous.copy(deviceId = "new-device")
@@ -104,7 +145,7 @@ class PairingManagerTest {
         MockWebServer().use { desktop ->
             desktop.start()
             val store = MemoryPairingStore()
-            val manager = PairingManager(store, "Test phone", "1.0")
+            val manager = PairingManager(store, "Test phone", "1.0", this)
             val scanned = payload(desktop.url("/").toString())
             val cases = listOf(
                 400 to PairingProblem.InvalidQr,

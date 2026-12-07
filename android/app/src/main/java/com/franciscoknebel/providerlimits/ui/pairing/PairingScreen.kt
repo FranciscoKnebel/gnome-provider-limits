@@ -22,11 +22,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,22 +36,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.franciscoknebel.providerlimits.R
+import com.franciscoknebel.providerlimits.data.pairing.PairingAttempt
 import com.franciscoknebel.providerlimits.data.pairing.PairingManager
 import com.franciscoknebel.providerlimits.data.pairing.PairingProblem
 import com.franciscoknebel.providerlimits.data.pairing.requiresNetworkWarning
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.PairingUriResult
 import com.franciscoknebel.providerlimits.data.remote.parsePairingUri
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun PairingScreen(pairing: PairingManager, notice: PairingProblem?) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val attempt by pairing.attempt.collectAsState()
+    val busy = attempt == PairingAttempt.Exchanging
     var pending by remember { mutableStateOf<PairingPayload?>(null) }
     var problem by remember { mutableStateOf<PairingProblem?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
 
     var scanning by remember { mutableStateOf(false) }
     var cameraUnavailable by remember { mutableStateOf(false) }
@@ -87,11 +87,12 @@ internal fun PairingScreen(pairing: PairingManager, notice: PairingProblem?) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Text(stringResource(R.string.scan_qr_instruction), textAlign = TextAlign.Center)
-        PairingNotice(problem ?: notice)
+        PairingNotice(problem ?: (attempt as? PairingAttempt.Failed)?.problem ?: notice)
         Button(
             enabled = !busy,
             onClick = {
                 problem = null
+                pairing.clearPairingFailure()
                 cameraUnavailable = false
                 val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
                     PackageManager.PERMISSION_GRANTED
@@ -124,14 +125,7 @@ internal fun PairingScreen(pairing: PairingManager, notice: PairingProblem?) {
             onDismiss = { pending = null },
             onConfirm = {
                 pending = null
-                busy = true
-                scope.launch {
-                    try {
-                        problem = pairing.pair(payload)
-                    } finally {
-                        busy = false
-                    }
-                }
+                pairing.startPairing(payload)
             },
         )
     }
