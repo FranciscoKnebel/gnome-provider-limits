@@ -204,19 +204,22 @@ class PairingManagerTest {
 
 private class MemoryPairingStore : PairingStore {
     override val server = MutableStateFlow<PairedServer?>(null)
+    override val pairingState = MutableStateFlow(PairingState(null))
     private var token: String? = null
 
     override suspend fun save(server: PairedServer, token: String) {
         this.token = token
         this.server.value = server
+        pairingState.value = PairingState(server)
     }
 
     override suspend fun readToken(server: PairedServer): String? = token.takeIf { this.server.value == server }
 
-    override suspend fun clear(expected: PairedServer?): Boolean {
+    override suspend fun clear(expected: PairedServer?, revoked: Boolean): Boolean {
         if (expected != null && expected != server.value) return false
         token = null
         server.value = null
+        pairingState.value = PairingState(null, revoked)
         return true
     }
 }

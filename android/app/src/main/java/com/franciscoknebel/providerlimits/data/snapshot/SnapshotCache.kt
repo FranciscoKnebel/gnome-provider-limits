@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.apiJson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -28,14 +29,30 @@ data class SnapshotIdentity(
     )
 }
 
+data class StoredUsage(
+    val snapshot: UsageSnapshot? = null,
+    val problem: SnapshotProblem? = null,
+    val retryUntil: Long? = null,
+)
+
 interface SnapshotCache {
-    suspend fun load(identity: SnapshotIdentity): UsageSnapshot?
+    suspend fun loadState(identity: SnapshotIdentity): StoredUsage
+    suspend fun readState(identity: SnapshotIdentity): StoredUsage
+    suspend fun load(identity: SnapshotIdentity): UsageSnapshot? = loadState(identity).snapshot
     suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot)
+    suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long? = null)
     suspend fun clear()
 }
 
 @Serializable
 private data class CacheEntry(val identity: SnapshotIdentity, val snapshot: UsageSnapshot)
+
+@Serializable
+private data class CacheFailure(
+    val identity: SnapshotIdentity,
+    val problem: SnapshotProblem,
+    val retryUntil: Long?,
+)
 
 private val Context.usageSnapshotPreferences by preferencesDataStore(
     name = "usage_snapshot",
@@ -45,24 +62,22 @@ private val Context.usageSnapshotPreferences by preferencesDataStore(
 internal class PreferencesSnapshotCache(private val dataStore: DataStore<Preferences>) : SnapshotCache {
     constructor(context: Context) : this(context.applicationContext.usageSnapshotPreferences)
 
-    override suspend fun load(identity: SnapshotIdentity): UsageSnapshot? = withContext(Dispatchers.IO) {
-        var snapshot: UsageSnapshot? = null
-        dataStore.edit { preferences ->
-            val value = preferences[entryKey] ?: return@edit
-            val entry = decode(value)
-            if (entry?.identity == identity) {
-                snapshot = entry.snapshot
-            } else {
-                preferences.remove(entryKey)
-            }
+    override suspend fun loadState(identity: SnapshotIdentity): StoredUsage = withContext(Dispatchers.IO) {
+        val preferences = dataStore.edit {
+            if (it.entry()?.identity != identity) it.remove(entryKey)
+            if (it.failure()?.identity != identity) it.remove(failureKey)
         }
-        snapshot
+        preferences.storedUsage(identity)
     }
+
+    override suspend fun readState(identity: SnapshotIdentity): StoredUsage =
+        withContext(Dispatchers.IO) { dataStore.data.first().storedUsage(identity) }
 
     override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot) {
         withContext(Dispatchers.IO) {
             val encoded = apiJson.encodeToString(CacheEntry.serializer(), CacheEntry(identity, snapshot))
             dataStore.edit { preferences ->
+                preferences.remove(failureKey)
                 if (encoded.toByteArray(Charsets.UTF_8).size <= maxCacheBytes) {
                     preferences[entryKey] = encoded
                 } else {
@@ -72,21 +87,48 @@ internal class PreferencesSnapshotCache(private val dataStore: DataStore<Prefere
         }
     }
 
-    override suspend fun clear() {
-        dataStore.edit { it.remove(entryKey) }
-    }
-
-    private fun decode(value: String): CacheEntry? {
-        if (value.toByteArray(Charsets.UTF_8).size > maxCacheBytes) return null
-        return try {
-            apiJson.decodeFromString(CacheEntry.serializer(), value)
-        } catch (_: SerializationException) {
-            null
+    override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
+        dataStore.edit {
+            val previousRetry = it.failure()?.takeIf { failure -> failure.identity == identity }?.retryUntil
+            it[failureKey] = apiJson.encodeToString(
+                CacheFailure.serializer(),
+                CacheFailure(identity, problem, retryUntil ?: previousRetry),
+            )
         }
     }
 
+    override suspend fun clear() {
+        dataStore.edit {
+            it.remove(entryKey)
+            it.remove(failureKey)
+        }
+    }
+
+    private fun Preferences.storedUsage(identity: SnapshotIdentity): StoredUsage {
+        val entry = entry()?.takeIf { it.identity == identity }
+        val failure = failure()?.takeIf { it.identity == identity }
+        return StoredUsage(entry?.snapshot, failure?.problem, failure?.retryUntil)
+    }
+
+    private fun Preferences.entry(): CacheEntry? = this[entryKey]?.let {
+        if (it.toByteArray(Charsets.UTF_8).size <= maxCacheBytes) {
+            decode(it, CacheEntry.serializer())
+        } else null
+    }
+
+    private fun Preferences.failure(): CacheFailure? =
+        this[failureKey]?.let { decode(it, CacheFailure.serializer()) }
+
+    private fun <T> decode(value: String, serializer: kotlinx.serialization.DeserializationStrategy<T>): T? =
+        try {
+            apiJson.decodeFromString(serializer, value)
+        } catch (_: SerializationException) {
+            null
+        }
+
     private companion object {
         val entryKey = stringPreferencesKey("snapshot")
+        val failureKey = stringPreferencesKey("snapshot_failure")
         const val maxCacheBytes = 512 * 1024
     }
 }

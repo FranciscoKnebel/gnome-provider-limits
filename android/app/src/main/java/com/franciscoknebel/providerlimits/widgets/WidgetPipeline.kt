@@ -1,0 +1,110 @@
+package com.franciscoknebel.providerlimits.widgets
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.os.Process
+import androidx.work.WorkManager
+import com.franciscoknebel.providerlimits.data.pairing.PairedServer
+import com.franciscoknebel.providerlimits.data.pairing.PairingStore
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotCache
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotIdentity
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
+import java.io.IOException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal const val REDRAW_WIDGETS = "com.franciscoknebel.providerlimits.REDRAW_WIDGETS"
+
+internal class WidgetPipeline(
+    private val context: Context,
+    private val pairing: PairingStore,
+    private val cache: SnapshotCache,
+    private val appVersion: String,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+) {
+    val configurations = WidgetConfigurationStore(context)
+    private val manager = AppWidgetManager.getInstance(context)
+    private val work by lazy { WidgetWork(WorkManager.getInstance(context)) }
+    private val rendering = Mutex()
+
+    suspend fun canRefresh(): Boolean = installedWidgets().isNotEmpty() && pairing.server.first() != null
+
+    fun requestRefresh() = work.requestRefresh()
+
+    suspend fun synchronize(refresh: Boolean = true) {
+        val ready = try {
+            canRefresh()
+        } catch (_: IOException) {
+            return
+        }
+        updateWork(ready, refresh)
+    }
+
+    private fun updateWork(ready: Boolean, refresh: Boolean) {
+        if (ready) {
+            work.schedulePeriodic()
+            if (refresh) requestRefresh()
+        } else {
+            work.stop()
+        }
+    }
+
+    fun pairingChanged(previous: PairedServer?, current: PairedServer?) {
+        if (previous != null) work.stop()
+        redraw()
+        updateWork(current != null && installedWidgets().isNotEmpty(), refresh = true)
+    }
+
+    suspend fun renderWidgets(ids: Set<Int>, publish: suspend (Int, WidgetSnapshot) -> Unit) {
+        if (ids.isEmpty()) return
+        rendering.withLock {
+            val state = try {
+                pairing.pairingState.first()
+            } catch (_: IOException) {
+                null
+            }
+            val stored = try {
+                state?.server?.let { cache.readState(SnapshotIdentity(it, appVersion)) }
+            } catch (_: IOException) {
+                null
+            }
+            val now = nowMillis()
+            for (id in ids) {
+                val model = try {
+                    val configuration = configurations.read(id)
+                    when {
+                        configuration == null -> WidgetSnapshot.Setup
+                        state == null -> WidgetSnapshot.Unavailable(SnapshotProblem.CredentialsUnavailable)
+                        else -> widgetSnapshot(configuration, state, stored, now)
+                    }
+                } catch (_: IOException) {
+                    WidgetSnapshot.Unavailable(SnapshotProblem.CredentialsUnavailable)
+                }
+                publish(id, model)
+            }
+        }
+    }
+
+    suspend fun appOpened() {
+        redraw()
+        synchronize(refresh = false)
+    }
+
+    fun redraw() {
+        for ((provider, ids) in installedWidgets()) {
+            context.sendBroadcast(
+                Intent(REDRAW_WIDGETS).setComponent(provider)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+            )
+        }
+    }
+
+    private fun installedWidgets() = manager
+        .getInstalledProvidersForPackage(context.packageName, Process.myUserHandle())
+        .mapNotNull { info ->
+            val ids = manager.getAppWidgetIds(info.provider)
+            if (ids.isEmpty()) null else info.provider to ids
+        }
+}

@@ -36,6 +36,7 @@ sealed interface UsageState {
     data class ServerError(val reason: SnapshotProblem) : UsageState
 }
 
+@Serializable
 enum class SnapshotProblem {
     Unreachable,
     TimedOut,

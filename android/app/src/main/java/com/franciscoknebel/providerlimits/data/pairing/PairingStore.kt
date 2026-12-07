@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -25,11 +26,14 @@ data class PairedServer(
     val pairedAt: Long? = null,
 )
 
+data class PairingState(val server: PairedServer?, val revoked: Boolean = false)
+
 interface PairingStore {
-    val server: Flow<PairedServer?>
+    val pairingState: Flow<PairingState>
+    val server: Flow<PairedServer?> get() = pairingState.map { it.server }
     suspend fun save(server: PairedServer, token: String)
     suspend fun readToken(server: PairedServer): String?
-    suspend fun clear(expected: PairedServer? = null): Boolean
+    suspend fun clear(expected: PairedServer? = null, revoked: Boolean = false): Boolean
 }
 
 private val Context.pairedServerPreferences by preferencesDataStore(
@@ -46,7 +50,7 @@ internal class PreferencesPairingStore(
         AesGcmTokenCipher(AndroidDeviceTokenKey::load),
     )
 
-    override val server: Flow<PairedServer?> = dataStore.data.map(Preferences::pairedServer)
+    override val pairingState = dataStore.data.map { PairingState(it.pairedServer(), it[revokedKey] == true) }
     val widgetDefaults: Flow<Set<String>> = dataStore.data.map { it[widgetDefaultsKey].orEmpty() }
 
     suspend fun setWidgetDefault(server: PairedServer, monitorId: String, selected: Boolean) {
@@ -70,6 +74,7 @@ internal class PreferencesPairingStore(
             server.deviceName?.let { name -> it[deviceNameKey] = name }
             server.pairedAt?.let { date -> it[pairedAtKey] = date }
             it[tokenKey] = blob
+            it.remove(revokedKey)
         }
     }
 
@@ -80,11 +85,12 @@ internal class PreferencesPairingStore(
         return withContext(Dispatchers.IO) { cipher.decrypt(blob, server.binding()) }
     }
 
-    override suspend fun clear(expected: PairedServer?): Boolean {
+    override suspend fun clear(expected: PairedServer?, revoked: Boolean): Boolean {
         var cleared = false
         dataStore.edit {
             if (expected == null || it.pairedServer() == expected) {
                 it.clear()
+                if (revoked) it[revokedKey] = true
                 cleared = true
             }
         }
@@ -99,6 +105,7 @@ private val nameKey = stringPreferencesKey("label")
 private val deviceNameKey = stringPreferencesKey("device_name")
 private val pairedAtKey = longPreferencesKey("paired_at")
 private val widgetDefaultsKey = stringSetPreferencesKey("widget_defaults")
+private val revokedKey = booleanPreferencesKey("device_revoked")
 private val tokenKey = stringPreferencesKey("encrypted_device_token")
 
 private fun Preferences.pairedServer(): PairedServer? {
