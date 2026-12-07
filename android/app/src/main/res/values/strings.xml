@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Provider Limits</string>
+    <string name="setup_title">Setup</string>
+    <string name="monitors_title">Monitors</string>
+    <string name="detail_title">Monitor details</string>
+    <string name="settings_title">Settings</string>
+    <string name="setup_empty">No desktop paired</string>
+    <string name="monitors_empty">No Monitors available</string>
+    <string name="detail_empty">No Monitor selected</string>
+    <string name="back">Back</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+</resources>
