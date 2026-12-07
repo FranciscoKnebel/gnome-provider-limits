@@ -247,6 +247,64 @@ class SnapshotRepositoryTest {
         assertNull(h.state.detail)
     }
 
+    @Test
+    fun scheduledPollingRecoversTheOpenDetailAfterANetworkFailure() = runTest {
+        val h = Harness(this)
+        val id = usage.monitors.first().id
+        h.repository.setVisible(true)
+        runCurrent()
+        h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
+        h.repository.selectMonitor(id)
+        runCurrent()
+        assertEquals(SnapshotProblem.Unreachable, h.state.detail?.problem)
+
+        val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        h.api.detailOverride = { ApiResult.Success(detail, null) }
+        advanceTimeBy(29_999)
+        runCurrent()
+        assertEquals(listOf(id), h.api.requestedDetails)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf(id, id), h.api.requestedDetails)
+        assertEquals(detail.monitor, h.state.detail?.monitor)
+        assertNull(h.state.detail?.problem)
+
+        h.repository.selectMonitor(null)
+        runCurrent()
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(listOf(id, id), h.api.requestedDetails)
+    }
+
+    @Test
+    fun scheduledDetailRefreshHonorsRetryAfterWithoutLosingTheSelection() = runTest {
+        val h = Harness(this)
+        val id = usage.monitors.first().id
+        h.repository.setVisible(true)
+        runCurrent()
+        h.api.detailOverride = {
+            ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, ApiErrorCode.RateLimited, 45))
+        }
+        h.repository.selectMonitor(id)
+        runCurrent()
+        assertEquals(SnapshotProblem.RateLimited, h.state.detail?.problem)
+
+        val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        h.api.detailOverride = { ApiResult.Success(detail, null) }
+        advanceTimeBy(44_999)
+        runCurrent()
+        assertEquals(listOf(id), h.api.requestedDetails)
+        assertEquals(1, h.api.validators.size)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf(id, id), h.api.requestedDetails)
+        assertEquals(2, h.api.validators.size)
+        assertEquals(detail.monitor, h.state.detail?.monitor)
+        assertNull(h.state.detail?.problem)
+    }
+
     private class Harness(scope: TestScope) {
         val servers = MutableStateFlow<PairedServer?>(firstServer)
         val api = RecordingApi()

@@ -107,13 +107,13 @@ class SnapshotRepository(
                 } else current
             }
             coroutineScope {
-                launch { pollUsage(session) }
+                launch { pollSnapshots(session) }
                 launch { observeDetail(session) }
             }
         }
     }
 
-    private suspend fun pollUsage(session: Session) {
+    private suspend fun pollSnapshots(session: Session) {
         while (!session.unauthorized) {
             refreshUsage(session)
             if (session.unauthorized) return
@@ -125,6 +125,7 @@ class SnapshotRepository(
                     merge(refreshes, mutablePollInterval.drop(1)).first()
                 }
             }
+            session.detailRefreshes.tryEmit(Unit)
         }
     }
 
@@ -187,7 +188,7 @@ class SnapshotRepository(
                 mutableState.update { it.copy(detail = null) }
                 return@collectLatest
             }
-            merge(flowOf(Unit), refreshes).conflate().collect {
+            merge(flowOf(Unit), session.detailRefreshes).conflate().collect {
                 if (!session.unauthorized) refreshDetail(session, monitorId)
             }
         }
@@ -196,12 +197,15 @@ class SnapshotRepository(
     private suspend fun refreshDetail(session: Session, monitorId: String) {
         mutableState.update { current ->
             if (current.usage == UsageState.Unauthorized) return@update current
-            val hidden = current.detail?.monitorId == monitorId && current.detail.problem == SnapshotProblem.NotFound
+            val previous = current.detail?.takeIf { it.monitorId == monitorId }
+            val hidden = previous?.problem == SnapshotProblem.NotFound
             val summary = if (hidden) null
                 else current.usage.snapshot?.response?.monitors?.firstOrNull { it.id == monitorId }
             current.copy(detail = DetailState(
                 monitorId = monitorId,
                 summary = summary,
+                monitor = previous?.monitor,
+                loading = previous?.monitor == null,
                 problem = if (hidden) SnapshotProblem.NotFound else null,
             ))
         }
@@ -215,16 +219,17 @@ class SnapshotRepository(
                             monitor = result.value.monitor,
                             problem = null,
                         )
-                        else detail.copy(problem = SnapshotProblem.InvalidResponse)
+                        else detail.copy(monitor = null, problem = SnapshotProblem.InvalidResponse)
                     }
                     is ApiResult.Failure -> {
                         val problem = result.error.toProblem()
                         detail.copy(
                             summary = detail.summary.takeUnless { problem == SnapshotProblem.NotFound },
+                            monitor = detail.monitor.takeUnless { problem == SnapshotProblem.NotFound },
                             problem = problem,
                         )
                     }
-                    is ApiResult.NotModified -> detail.copy(problem = SnapshotProblem.InvalidResponse)
+                    is ApiResult.NotModified -> detail.copy(monitor = null, problem = SnapshotProblem.InvalidResponse)
                 }
                 current.copy(detail = updated.copy(loading = false))
             }
@@ -281,6 +286,10 @@ class SnapshotRepository(
         val api: ProviderLimitsApi,
     ) {
         val requests = Mutex()
+        val detailRefreshes = MutableSharedFlow<Unit>(
+            extraBufferCapacity = 1,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
         var retryAt = 0L
         var unauthorized = false
     }
