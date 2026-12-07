@@ -86,7 +86,7 @@ msgstr "Sign in with `cursor-agent login`."
 msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
 msgstr "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
 msgstr "Provider Limits"
 
@@ -154,7 +154,7 @@ msgstr "Language"
 msgid "Display language for the extension."
 msgstr "Display language for the extension."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:13
 msgid "System"
 msgstr "System"
 
@@ -186,7 +186,7 @@ msgstr "Status bar fields"
 msgid "Panel fields"
 msgstr "Panel fields"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:7
 msgid "Settings"
 msgstr "Settings"
 
@@ -679,6 +679,7 @@ msgstr "Use a different file for each monitor of the same provider."
 msgid "State directory"
 msgstr "State directory"
 
+#: android/app/src/main/res/values/strings.xml:5
 msgid "Monitors"
 msgstr "Monitors"
 
@@ -897,3 +898,39 @@ msgstr "Could not start the server. Check the network scope and port."
 #: src/ui/prefs/mobile-server-group.ts:174
 msgid "Stopped"
 msgstr "Stopped"
+
+#: android/app/src/main/res/values/strings.xml:4
+msgid "Setup"
+msgstr "Setup"
+
+#: android/app/src/main/res/values/strings.xml:6
+msgid "Monitor details"
+msgstr "Monitor details"
+
+#: android/app/src/main/res/values/strings.xml:8
+msgid "No desktop paired"
+msgstr "No desktop paired"
+
+#: android/app/src/main/res/values/strings.xml:9
+msgid "No Monitors available"
+msgstr "No Monitors available"
+
+#: android/app/src/main/res/values/strings.xml:10
+msgid "No Monitor selected"
+msgstr "No Monitor selected"
+
+#: android/app/src/main/res/values/strings.xml:11
+msgid "Back"
+msgstr "Back"
+
+#: android/app/src/main/res/values/strings.xml:12
+msgid "Theme"
+msgstr "Theme"
+
+#: android/app/src/main/res/values/strings.xml:14
+msgid "Light"
+msgstr "Light"
+
+#: android/app/src/main/res/values/strings.xml:15
+msgid "Dark"
+msgstr "Dark"

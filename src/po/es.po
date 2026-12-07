@@ -86,7 +86,7 @@ msgstr "Inicia sesión con `cursor-agent login`."
 msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
 msgstr "Deja el archivo de autenticación vacío para usar ~/.cursor/sdk/auth.json o ~/.config/cursor/auth.json."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
 msgstr "Límites de proveedores"
 
@@ -154,7 +154,7 @@ msgstr "Idioma"
 msgid "Display language for the extension."
 msgstr "Idioma de visualización de la extensión."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:13
 msgid "System"
 msgstr "Sistema"
 
@@ -186,7 +186,7 @@ msgstr "Campos de la barra de estado"
 msgid "Panel fields"
 msgstr "Campos del panel"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:7
 msgid "Settings"
 msgstr "Ajustes"
 
@@ -679,6 +679,7 @@ msgstr "Usa un archivo diferente para cada monitor del mismo proveedor."
 msgid "State directory"
 msgstr "Directorio de estado"
 
+#: android/app/src/main/res/values/strings.xml:5
 msgid "Monitors"
 msgstr "Monitores"
 
@@ -897,3 +898,39 @@ msgstr "No se pudo iniciar el servidor. Comprueba el ámbito de red y el puerto.
 #: src/ui/prefs/mobile-server-group.ts:174
 msgid "Stopped"
 msgstr "Detenido"
+
+#: android/app/src/main/res/values/strings.xml:4
+msgid "Setup"
+msgstr "Configuración inicial"
+
+#: android/app/src/main/res/values/strings.xml:6
+msgid "Monitor details"
+msgstr "Detalles del monitor"
+
+#: android/app/src/main/res/values/strings.xml:8
+msgid "No desktop paired"
+msgstr "Ningún equipo vinculado"
+
+#: android/app/src/main/res/values/strings.xml:9
+msgid "No Monitors available"
+msgstr "No hay monitores disponibles"
+
+#: android/app/src/main/res/values/strings.xml:10
+msgid "No Monitor selected"
+msgstr "Ningún monitor seleccionado"
+
+#: android/app/src/main/res/values/strings.xml:11
+msgid "Back"
+msgstr "Atrás"
+
+#: android/app/src/main/res/values/strings.xml:12
+msgid "Theme"
+msgstr "Tema"
+
+#: android/app/src/main/res/values/strings.xml:14
+msgid "Light"
+msgstr "Claro"
+
+#: android/app/src/main/res/values/strings.xml:15
+msgid "Dark"
+msgstr "Oscuro"
