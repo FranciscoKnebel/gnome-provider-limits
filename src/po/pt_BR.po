@@ -1118,3 +1118,35 @@ msgstr "Google"
 #: android/app/src/main/res/values/strings.xml:66
 msgid "Unknown Provider"
 msgstr "Provedor desconhecido"
+
+#: android/app/src/main/res/values/strings.xml:67
+msgid "Loading Monitor details"
+msgstr "Carregando detalhes do monitor"
+
+#: android/app/src/main/res/values/strings.xml:69
+msgid "Already refreshing. Try again shortly."
+msgstr "A atualização já está em andamento. Tente novamente em instantes."
+
+#: android/app/src/main/res/values/strings.xml:70
+msgid "This Monitor is disabled in the GNOME extension."
+msgstr "Este monitor está desativado na extensão do GNOME."
+
+#: android/app/src/main/res/values/strings.xml:73
+msgid "Show not applicable"
+msgstr "Mostrar campos não aplicáveis"
+
+#: android/app/src/main/res/values/strings.xml:74
+msgid "Not applicable"
+msgstr "Não aplicável"
+
+#: android/app/src/main/res/values/strings.xml:75
+msgid "No fields available"
+msgstr "Nenhum campo disponível"
+
+#: android/app/src/main/res/values/strings.xml:76
+msgid "Some fields are unavailable."
+msgstr "Alguns campos estão indisponíveis."
+
+#: android/app/src/main/res/values/strings.xml:68
+msgid "Refresh snapshot"
+msgstr "Atualizar dados"

@@ -36,13 +36,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.franciscoknebel.providerlimits.R
-import com.franciscoknebel.providerlimits.data.remote.FieldStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
 import com.franciscoknebel.providerlimits.data.remote.PrimaryField
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.snapshot.UsageSnapshot
+import com.franciscoknebel.providerlimits.data.snapshot.untilServerReset
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
@@ -58,32 +58,8 @@ internal fun MonitorRow(
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(monitor.displayName, style = MaterialTheme.typography.titleMedium)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                val provider = stringResource(monitor.provider.label())
-                if (provider != monitor.displayName) {
-                    Text(provider, style = MaterialTheme.typography.bodySmall)
-                }
-                HealthLabel(monitor.healthLabel())
-                if (monitor.fromCache) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                    ) {
-                        Text(
-                            stringResource(R.string.monitors_cached),
-                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
-            monitor.primary?.takeIf { it.status == FieldStatus.Ok && it.usedPercent.isFinite() }?.let {
-                PrimaryUsage(it, snapshot, nowMillis)
-            }
+            MonitorMetadata(monitor.displayName, monitor.provider, monitor.healthLabel(), monitor.fromCache)
+            monitor.primary.usable()?.let { PrimaryUsage(it, snapshot.clockSkewMillis, nowMillis) }
             if (monitor.status == MonitorStatus.Error || monitor.status == MonitorStatus.Unavailable) {
                 val diagnostic = monitor.lastError?.takeIf { it.isNotBlank() && it != "<redacted>" }
                     ?: stringResource(R.string.snapshot_monitor_unavailable)
@@ -96,6 +72,36 @@ internal fun MonitorRow(
                     null
                 }
             stamp?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@Composable
+internal fun MonitorMetadata(
+    displayName: String,
+    provider: Provider,
+    @StringRes healthLabel: Int,
+    fromCache: Boolean,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        val providerName = stringResource(provider.label())
+        if (providerName != displayName) Text(providerName, style = MaterialTheme.typography.bodySmall)
+        HealthLabel(healthLabel)
+        if (fromCache) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+            ) {
+                Text(
+                    stringResource(R.string.monitors_cached),
+                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
     }
 }
@@ -122,14 +128,20 @@ private fun HealthLabel(@StringRes label: Int) {
 }
 
 @Composable
-private fun PrimaryUsage(primary: PrimaryField, snapshot: UsageSnapshot, nowMillis: () -> Long) {
+internal fun PrimaryUsage(primary: PrimaryField, clockSkewMillis: Long, nowMillis: () -> Long) {
+    UsageProgress(primary.usedPercent)
+    primary.resetAt?.let { ResetCountdown(it, clockSkewMillis, nowMillis) }
+}
+
+@Composable
+internal fun UsageProgress(usedPercent: Double, displayValue: String? = null) {
     val locale = LocalConfiguration.current.locales[0]
-    val ratio = (primary.usedPercent / 100.0).coerceIn(0.0, 1.0)
+    val ratio = (usedPercent / 100.0).coerceIn(0.0, 1.0)
     val percent = NumberFormat.getPercentInstance(locale)
         .apply { maximumFractionDigits = 1 }
         .format(ratio)
     val used = stringResource(R.string.monitors_used_percent, percent)
-    Text(used, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium)
+    Text(displayValue ?: used, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium)
     LinearProgressIndicator(
         progress = { ratio.toFloat() },
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
@@ -137,19 +149,20 @@ private fun PrimaryUsage(primary: PrimaryField, snapshot: UsageSnapshot, nowMill
             progressBarRangeInfo = ProgressBarRangeInfo(ratio.toFloat(), 0f..1f)
         },
     )
-    primary.resetAt?.let { ResetCountdown(it, snapshot, nowMillis) }
 }
 
 @Composable
-private fun ResetCountdown(resetAt: Long, snapshot: UsageSnapshot, nowMillis: () -> Long) {
+internal fun ResetCountdown(resetAt: Long, clockSkewMillis: Long, nowMillis: () -> Long) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val skew = snapshot.clockSkewMillis
-    val remaining by produceState(snapshot.untilReset(resetAt, nowMillis()), resetAt, skew, lifecycle) {
+    val remaining by produceState(
+        initialValue = untilServerReset(resetAt, nowMillis(), clockSkewMillis),
+        resetAt, clockSkewMillis, lifecycle,
+    ) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            value = snapshot.untilReset(resetAt, nowMillis())
+            value = untilServerReset(resetAt, nowMillis(), clockSkewMillis)
             while (value > 0) {
                 delay(if (value >= 3_600_000L) 60_000L else 1_000L)
-                value = snapshot.untilReset(resetAt, nowMillis())
+                value = untilServerReset(resetAt, nowMillis(), clockSkewMillis)
             }
         }
     }
@@ -187,7 +200,7 @@ internal fun monitorTime(timestamp: Long): String =
         .format(Date(timestamp))
 
 @StringRes
-private fun MonitorSummary.healthLabel(): Int = when {
+internal fun MonitorSummary.healthLabel(): Int = when {
     !enabled || status == MonitorStatus.Disabled -> R.string.monitors_health_disabled
     status == MonitorStatus.Pending -> R.string.monitors_health_pending
     status == MonitorStatus.Error -> R.string.monitors_health_error

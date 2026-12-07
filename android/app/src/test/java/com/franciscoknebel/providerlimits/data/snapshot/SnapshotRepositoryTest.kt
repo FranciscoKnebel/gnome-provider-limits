@@ -248,6 +248,56 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun aMonitorRemovedFromUsageDoesNotKeepItsDetailAfterAReadFailure() = runTest {
+        val h = Harness(this)
+        val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        h.api.detailOverride = { ApiResult.Success(response, null) }
+        h.repository.setVisible(true)
+        runCurrent()
+        h.repository.selectMonitor(response.monitor.id)
+        runCurrent()
+        assertEquals(response.monitor, h.state.detail?.monitor)
+
+        h.api.result = ApiResult.Success(usage.copy(monitors = emptyList()), null)
+        h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
+        h.repository.refresh()
+        runCurrent()
+        assertNull(h.state.detail?.monitor)
+        assertNull(h.state.detail?.summary)
+
+        h.api.result = ApiResult.Success(usage, firstTag)
+        h.api.detailOverride = { ApiResult.Success(response, null) }
+        h.repository.refresh()
+        runCurrent()
+        assertEquals(response.monitor, h.state.detail?.monitor)
+    }
+
+    @Test
+    fun detailRefreshKeepsDataAndReportsAnHttpConflict() = runTest {
+        val h = Harness(this)
+        val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        h.api.detailOverride = { ApiResult.Success(response, null) }
+        h.repository.setVisible(true)
+        runCurrent()
+        h.repository.selectMonitor(response.monitor.id)
+        runCurrent()
+        assertEquals(response.serverTime - h.clock.wallTime(), h.state.detail?.clockSkewMillis)
+
+        val pending = CompletableDeferred<ApiResult<MonitorResponse>>()
+        h.api.detailOverride = { pending.await() }
+        h.repository.refresh()
+        runCurrent()
+        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(true, h.state.detail?.refreshing)
+
+        pending.complete(ApiResult.Failure(ApiFailure.Http(409, HttpFailureKind.DeviceLimit, null, null)))
+        runCurrent()
+        assertEquals(SnapshotProblem.AlreadyRefreshing, h.state.detail?.problem)
+        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(false, h.state.detail?.refreshing)
+    }
+
+    @Test
     fun scheduledPollingRecoversTheOpenDetailAfterANetworkFailure() = runTest {
         val h = Harness(this)
         val id = usage.monitors.first().id
