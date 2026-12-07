@@ -1,22 +1,25 @@
 package com.franciscoknebel.providerlimits
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import com.franciscoknebel.providerlimits.di.LocalAppContainer
 import com.franciscoknebel.providerlimits.ui.AppShell
 import com.franciscoknebel.providerlimits.ui.ProviderLimitsTheme
+import com.franciscoknebel.providerlimits.ui.enableAppEdgeToEdge
 import com.franciscoknebel.providerlimits.ui.useDarkTheme
+import com.franciscoknebel.providerlimits.widgets.WidgetLaunch
+import com.franciscoknebel.providerlimits.widgets.widgetLaunch
 
 class MainActivity : ComponentActivity() {
+    private var requestedWidget by mutableStateOf<WidgetLaunch?>(null)
     private val container get() = (application as ProviderLimitsApplication).container
 
     override fun onStart() {
@@ -32,20 +35,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedWidget = if (savedInstanceState == null) widgetLaunch(intent) else {
+            savedInstanceState.getInt("requested_widget").takeIf { it > 0 }
+                ?.let { WidgetLaunch(it, savedInstanceState.getBoolean("requested_repair")) }
+        }
         setContent {
             val settings by container.settings.collectAsState()
             val darkTheme = useDarkTheme(settings.theme)
-            SideEffect {
-                val transparent = Color.Transparent.toArgb()
-                val darkScrim = Color.Black.copy(alpha = 0.3f).toArgb()
-                val style = SystemBarStyle.auto(transparent, darkScrim) { darkTheme }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }
+            SideEffect { enableAppEdgeToEdge(darkTheme) }
             CompositionLocalProvider(LocalAppContainer provides container) {
                 ProviderLimitsTheme(darkTheme) {
-                    AppShell(showDisabled = settings.showDisabled)
+                    AppShell(
+                        showDisabled = settings.showDisabled,
+                        requestedWidget = requestedWidget,
+                        onWidgetHandled = { requestedWidget = null },
+                    )
                 }
             }
+        }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        requestedWidget = widgetLaunch(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        requestedWidget?.let {
+            outState.putInt("requested_widget", it.id)
+            outState.putBoolean("requested_repair", it.repair)
         }
     }
 }

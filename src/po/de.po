@@ -1262,3 +1262,71 @@ msgstr "%1$d bis %2$d Sekunden"
 #: android/app/src/main/res/values/strings.xml:104
 msgid "Apply"
 msgstr "Anwenden"
+
+#: android/app/src/main/res/values/strings.xml:105
+msgid "Monitor widget"
+msgstr "Monitor-Widget"
+
+#: android/app/src/main/res/values/strings.xml:106
+msgid "Usage, health and reset time for one Monitor."
+msgstr "Nutzung, Zustand und Zurücksetzungszeit für einen Monitor."
+
+#: android/app/src/main/res/values/strings.xml:107
+msgid "Configure widget"
+msgstr "Widget konfigurieren"
+
+#: android/app/src/main/res/values/strings.xml:108
+msgid "Access revoked"
+msgstr "Zugriff widerrufen"
+
+#: android/app/src/main/res/values/strings.xml:109
+msgid "Pair again"
+msgstr "Erneut koppeln"
+
+#: android/app/src/main/res/values/strings.xml:110
+msgid "Waiting for Monitor data"
+msgstr "Monitordaten werden abgerufen"
+
+#: android/app/src/main/res/values/strings.xml:111
+msgid "Open app"
+msgstr "App öffnen"
+
+#: android/app/src/main/res/values/strings.xml:112
+msgid "%1$s left"
+msgstr "%1$s übrig"
+
+#: android/app/src/main/res/values/strings.xml:113
+msgid "Reset at %1$s"
+msgstr "Zurücksetzung: %1$s"
+
+#: android/app/src/main/res/values/strings.xml:114
+msgid "Stale · %1$s"
+msgstr "Veraltet · %1$s"
+
+#: android/app/src/main/res/values/strings.xml:115
+msgid "Pair a desktop to configure this widget."
+msgstr "Kopple einen Desktop, um dieses Widget zu konfigurieren."
+
+#: android/app/src/main/res/values/strings.xml:116
+msgid "Choose a Monitor"
+msgstr "Monitor auswählen"
+
+#: android/app/src/main/res/values/strings.xml:117
+msgid "This Monitor is unavailable. Choose another."
+msgstr "Dieser Monitor ist nicht verfügbar. Wähle einen anderen."
+
+#: android/app/src/main/res/values/strings.xml:118
+msgid "Show reset times"
+msgstr "Zurücksetzungszeiten anzeigen"
+
+#: android/app/src/main/res/values/strings.xml:119
+msgid "Save widget"
+msgstr "Widget speichern"
+
+#: android/app/src/main/res/values/strings.xml:120
+msgid "Could not save the widget. Check the paired desktop and Monitor."
+msgstr "Das Widget konnte nicht gespeichert werden. Prüfe den gekoppelten Desktop und den Monitor."
+
+#: android/app/src/main/res/values/strings.xml:121
+msgid "Reset %1$s"
+msgstr "Zurücksetzen %1$s"

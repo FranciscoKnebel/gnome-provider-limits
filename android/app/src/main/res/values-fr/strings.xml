@@ -102,4 +102,21 @@
     <string name="settings_save_error">Impossible d’enregistrer les paramètres.</string>
     <string name="settings_poll_bounds">De %1$d à %2$d secondes</string>
     <string name="settings_apply">Appliquer</string>
+    <string name="widget_monitor">Widget de moniteur</string>
+    <string name="widget_monitor_description">Utilisation, état et heure de réinitialisation d’un moniteur.</string>
+    <string name="widget_configure">Configurer le widget</string>
+    <string name="widget_revoked">Accès révoqué</string>
+    <string name="widget_pair_again">Associer à nouveau</string>
+    <string name="widget_waiting">En attente des données du moniteur</string>
+    <string name="widget_open_app">Ouvrir l’application</string>
+    <string name="widget_remaining_percent">%1$s restant</string>
+    <string name="widget_reset_at">Réinitialisation à %1$s</string>
+    <string name="widget_stale_at">Périmé · %1$s</string>
+    <string name="widget_pair_first">Associez un ordinateur pour configurer ce widget.</string>
+    <string name="widget_select_monitor">Choisir un moniteur</string>
+    <string name="widget_selection_missing">Ce moniteur est indisponible. Choisissez-en un autre.</string>
+    <string name="widget_show_reset">Afficher les heures de réinitialisation</string>
+    <string name="widget_save">Enregistrer le widget</string>
+    <string name="widget_save_error">Impossible d’enregistrer le widget. Vérifiez l’ordinateur associé et le moniteur.</string>
+    <string name="widget_reset_timer">Réinit. %1$s</string>
 </resources>

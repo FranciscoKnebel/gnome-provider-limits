@@ -102,4 +102,21 @@
     <string name="settings_save_error">Could not save settings.</string>
     <string name="settings_poll_bounds">%1$d to %2$d seconds</string>
     <string name="settings_apply">Apply</string>
+    <string name="widget_monitor">Monitor widget</string>
+    <string name="widget_monitor_description">Usage, health and reset time for one Monitor.</string>
+    <string name="widget_configure">Configure widget</string>
+    <string name="widget_revoked">Access revoked</string>
+    <string name="widget_pair_again">Pair again</string>
+    <string name="widget_waiting">Waiting for Monitor data</string>
+    <string name="widget_open_app">Open app</string>
+    <string name="widget_remaining_percent">%1$s left</string>
+    <string name="widget_reset_at">Reset at %1$s</string>
+    <string name="widget_stale_at">Stale · %1$s</string>
+    <string name="widget_pair_first">Pair a desktop to configure this widget.</string>
+    <string name="widget_select_monitor">Choose a Monitor</string>
+    <string name="widget_selection_missing">This Monitor is unavailable. Choose another.</string>
+    <string name="widget_show_reset">Show reset times</string>
+    <string name="widget_save">Save widget</string>
+    <string name="widget_save_error">Could not save the widget. Check the paired desktop and Monitor.</string>
+    <string name="widget_reset_timer">Reset %1$s</string>
 </resources>
