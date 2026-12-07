@@ -27,7 +27,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
 import com.franciscoknebel.providerlimits.R
+import com.franciscoknebel.providerlimits.data.remote.DisplayStatus
 import com.franciscoknebel.providerlimits.data.remote.FieldStatus
+import com.franciscoknebel.providerlimits.data.remote.MonitorHealth
+import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
+import com.franciscoknebel.providerlimits.data.remote.MonitorState
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
 import com.franciscoknebel.providerlimits.data.remote.MonitorVisibility
@@ -88,6 +92,22 @@ class MonitorListTest {
         compose.onNodeWithContentDescription(health, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText(monitor.displayName).performClick()
         compose.runOnIdle { assertEquals(monitor.id, selected) }
+    }
+
+    @Test
+    fun healthyConfiguredFieldsTakePrecedenceOverPartialReaderStatus() {
+        val partial = monitor.copy(
+            status = MonitorStatus.Partial,
+            health = MonitorHealth(MonitorSeverity.Ok, DisplayStatus.Ok, MonitorState.Ok),
+        )
+        val healthy = strings.getString(R.string.monitors_health, strings.getString(R.string.monitors_health_healthy))
+        val partialLabel = strings.getString(R.string.monitors_health, strings.getString(R.string.monitors_health_partial))
+        showList(UsageState.Ready(snapshot(partial)))
+        compose.onNodeWithContentDescription(healthy, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription(partialLabel, useUnmergedTree = true).assertDoesNotExist()
+
+        setUsage(UsageState.Ready(snapshot(partial.copy(health = null))))
+        compose.onNodeWithContentDescription(partialLabel, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

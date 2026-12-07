@@ -193,13 +193,15 @@ private fun MonitorSummary.healthLabel(): Int = when {
     status == MonitorStatus.Error -> R.string.monitors_health_error
     status == MonitorStatus.Unavailable -> R.string.monitors_health_unavailable
     else -> when (health?.severity) {
+        MonitorSeverity.Ok -> R.string.monitors_health_healthy
         MonitorSeverity.Critical, MonitorSeverity.CriticalPartial -> R.string.monitors_health_critical
         MonitorSeverity.Warning, MonitorSeverity.PartialWarning, MonitorSeverity.CachedWarning ->
             R.string.monitors_health_warning
-        MonitorSeverity.Partial -> R.string.monitors_health_partial
+        MonitorSeverity.Partial, MonitorSeverity.Cached -> R.string.monitors_health_partial
+        MonitorSeverity.Idle -> R.string.monitors_health_unknown
         MonitorSeverity.Error -> R.string.monitors_health_error
         MonitorSeverity.Unavailable -> R.string.monitors_health_unavailable
-        else -> when (status) {
+        MonitorSeverity.Unknown, null -> when (status) {
             MonitorStatus.Ok -> R.string.monitors_health_healthy
             MonitorStatus.Partial -> R.string.monitors_health_partial
             else -> R.string.monitors_health_unknown
