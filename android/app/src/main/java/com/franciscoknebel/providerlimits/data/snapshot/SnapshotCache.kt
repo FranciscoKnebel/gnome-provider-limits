@@ -21,9 +21,10 @@ data class SnapshotIdentity(
     val baseUrl: String,
     val deviceId: String,
     val appVersion: String,
+    val pairedAt: Long? = null,
 ) {
     constructor(server: PairedServer, appVersion: String) : this(
-        server.serverId, server.baseUrl, server.deviceId, appVersion,
+        server.serverId, server.baseUrl, server.deviceId, appVersion, server.pairedAt,
     )
 }
 

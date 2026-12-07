@@ -1145,3 +1145,115 @@ msgstr ""
 #: android/app/src/main/res/values/strings.xml:68
 msgid "Refresh snapshot"
 msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:77
+msgid "Paired server"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:78
+msgid "No desktop paired"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:79
+msgid "Desktop paired"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:80
+msgid "Server address"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:81
+msgid "Device name"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:82
+msgid "Device ID"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:83
+msgid "Paired on"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:84
+msgid "Revoke this device in the extension’s Mobile tab. The app asks you to pair again when the desktop rejects access."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:85
+msgid "Snapshot polling interval"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:87
+msgid "The app checks for saved Monitor data while it is open. Provider Refresh stays on the desktop."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:88
+msgid "Widget defaults"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:89
+msgid "Select the Monitors to preselect for the next widget."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:90
+msgid "About"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:91
+msgid "App version"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:92
+msgid "Remote API version"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:93
+msgid "Extension version"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:94
+msgid "Android API level"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:95
+msgid "Mobile setup guide"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:96
+msgid "GNOME extension repository"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:97
+msgid "Privacy"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:98
+msgid "This app saves pairing details, preferences and the latest Monitor snapshot on this device. The Mobile Device Token is encrypted with a key held in Android Keystore. The pairing code is never saved."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:99
+msgid "Export diagnostics"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:100
+msgid "Share"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:101
+msgid "No app could open this action."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:102
+msgid "Could not save settings."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:86
+msgid "Seconds"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:103
+msgid "%1$d to %2$d seconds"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:104
+msgid "Apply"
+msgstr ""

@@ -53,6 +53,34 @@ class PairingStorageTest {
     }
 
     @Test
+    fun widgetDefaultsFollowTheDesktopAndAreClearedWhenItIsForgotten() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = File(directory.root, "paired_server.preferences_pb")
+        val store = PreferencesPairingStore(PreferenceDataStoreFactory.create(scope = scope) { file }, cipher)
+        val first = server.copy(deviceName = "Test phone", pairedAt = 12_345)
+        val repaired = first.copy(deviceId = "replacement", pairedAt = 12_500)
+        val other = repaired.copy(serverId = "other")
+        try {
+            store.save(first, testCredential())
+            assertEquals(first, store.server.first())
+            store.setWidgetDefault(first, "monitor1", selected = true)
+            store.save(repaired, testCredential())
+            assertEquals(setOf("monitor1"), store.widgetDefaults.first())
+            store.setWidgetDefault(first, "stale", selected = true)
+            assertEquals(setOf("monitor1"), store.widgetDefaults.first())
+
+            store.save(other, testCredential())
+            assertEquals(emptySet<String>(), store.widgetDefaults.first())
+            store.setWidgetDefault(other, "monitor2", selected = true)
+            assertTrue(store.clear())
+            assertEquals(emptySet<String>(), store.widgetDefaults.first())
+            assertNull(store.server.first())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun ciphertextRequiresTheCorrectKeyAndServerBinding() {
         val token = testCredential()
         val binding = "server-binding".toByteArray()
