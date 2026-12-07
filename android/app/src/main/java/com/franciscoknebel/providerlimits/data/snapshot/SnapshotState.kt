@@ -1,0 +1,68 @@
+package com.franciscoknebel.providerlimits.data.snapshot
+
+import com.franciscoknebel.providerlimits.data.pairing.PairedServer
+import com.franciscoknebel.providerlimits.data.remote.MonitorDetail
+import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
+import com.franciscoknebel.providerlimits.data.remote.UsageResponse
+import kotlinx.serialization.Serializable
+
+data class RepositoryState(
+    val server: PairedServer? = null,
+    val sessionLoaded: Boolean = false,
+    val usage: UsageState = UsageState.Loading,
+    val detail: DetailState? = null,
+    val refreshing: Boolean = false,
+)
+
+sealed interface UsageState {
+    val snapshot: UsageSnapshot? get() = null
+
+    data object Loading : UsageState
+    data class Ready(override val snapshot: UsageSnapshot) : UsageState
+    data class Empty(override val snapshot: UsageSnapshot) : UsageState
+    data class Stale(
+        override val snapshot: UsageSnapshot,
+        val ageMillis: Long,
+        val lastError: SnapshotProblem? = null,
+    ) : UsageState
+    data object Unauthorized : UsageState
+    data class Unreachable(val reason: SnapshotProblem) : UsageState
+    data class ServerError(val reason: SnapshotProblem) : UsageState
+}
+
+enum class SnapshotProblem {
+    Unreachable,
+    TimedOut,
+    ServerError,
+    InvalidResponse,
+    IncompatibleVersion,
+    CredentialsUnavailable,
+    RateLimited,
+    NotFound,
+}
+
+data class DetailState(
+    val monitorId: String,
+    val summary: MonitorSummary? = null,
+    val monitor: MonitorDetail? = null,
+    val loading: Boolean = true,
+    val problem: SnapshotProblem? = null,
+)
+
+@Serializable
+data class UsageSnapshot(
+    val response: UsageResponse,
+    val fetchedAt: Long,
+    val clockSkewMillis: Long,
+    val etag: String?,
+) {
+    fun ageAt(localTime: Long): Long = (localTime - fetchedAt).coerceAtLeast(0)
+
+    fun untilReset(resetAt: Long, localTime: Long): Long =
+        (resetAt - (localTime + clockSkewMillis)).coerceAtLeast(0)
+}
+
+interface SnapshotClock {
+    fun wallTime(): Long
+    fun monotonicTime(): Long
+}

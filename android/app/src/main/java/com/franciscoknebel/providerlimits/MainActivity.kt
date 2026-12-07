@@ -20,9 +20,20 @@ import com.franciscoknebel.providerlimits.ui.ThemeMode
 import com.franciscoknebel.providerlimits.ui.useDarkTheme
 
 class MainActivity : ComponentActivity() {
+    private val container get() = (application as ProviderLimitsApplication).container
+
+    override fun onStart() {
+        super.onStart()
+        container.snapshots.setVisible(true)
+    }
+
+    override fun onStop() {
+        container.snapshots.setVisible(false)
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val container = (application as ProviderLimitsApplication).container
         setContent {
             var themeMode by rememberSaveable { mutableStateOf(ThemeMode.System) }
             val darkTheme = useDarkTheme(themeMode)

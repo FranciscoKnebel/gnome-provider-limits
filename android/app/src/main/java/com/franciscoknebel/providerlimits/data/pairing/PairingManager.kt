@@ -16,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -108,35 +107,22 @@ class PairingManager(
         }
     }
 
-    suspend fun check(server: PairedServer) {
-        val result = apiFor(server)?.info()
-        val problem = when ((result as? ApiResult.Failure)?.error) {
-            ApiFailure.UnsupportedVersion -> PairingProblem.IncompatibleVersion
-            ApiFailure.CredentialUnavailable -> PairingProblem.StorageError
-            else -> null
-        }
-        if (problem != null) {
-            changes.withLock {
-                try {
-                    if (store.server.first() == server) {
-                        mutableNotice.value = problem
-                    }
-                } catch (_: IOException) {
-                    mutableNotice.value = PairingProblem.StorageError
-                }
-            }
-        }
-    }
-
     suspend fun forget() {
         clear(null, null)
     }
 
-    fun apiFor(server: PairedServer): ProviderLimitsApi? {
+    suspend fun revoke(server: PairedServer) {
+        clear(server, PairingProblem.Revoked)
+    }
+
+    fun apiFor(
+        server: PairedServer,
+        onRevoked: suspend () -> Unit = { revoke(server) },
+    ): ProviderLimitsApi? {
         val origin = RemoteOrigin.parse(server.baseUrl) ?: return null
         return createApi(
             origin,
-            { clear(server, PairingProblem.Revoked) },
+            onRevoked,
             DeviceTokenSource { store.readToken(server) },
         )
     }

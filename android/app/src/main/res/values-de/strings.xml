@@ -6,7 +6,6 @@
     <string name="detail_title">Monitordetails</string>
     <string name="settings_title">Einstellungen</string>
     <string name="monitors_empty">Keine Monitore verfügbar</string>
-    <string name="detail_empty">Kein Monitor ausgewählt</string>
     <string name="back">Zurück</string>
     <string name="theme_title">Design</string>
     <string name="theme_system">System</string>
@@ -32,4 +31,8 @@
     <string name="pairing_forget">Server vergessen</string>
     <string name="pairing_forget_message">Den gekoppelten Server und seine Zugangsdaten von diesem Gerät entfernen?</string>
     <string name="scan_camera_unavailable">Die Kamera konnte nicht geöffnet werden.</string>
+    <string name="snapshot_stale">Gespeicherte Monitordaten werden angezeigt.</string>
+    <string name="snapshot_rate_limited">Anfragelimit der Remote-API erreicht. Ein erneuter Versuch folgt nach einer Pause.</string>
+    <string name="snapshot_monitor_unavailable">Dieser Monitor ist nicht verfügbar.</string>
+    <string name="snapshot_server_error">Die Monitordaten konnten nicht geladen werden.</string>
 </resources>
