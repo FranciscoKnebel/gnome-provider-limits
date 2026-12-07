@@ -5,7 +5,6 @@
     <string name="monitors_title">Monitors</string>
     <string name="detail_title">Monitor details</string>
     <string name="settings_title">Settings</string>
-    <string name="setup_empty">No desktop paired</string>
     <string name="monitors_empty">No Monitors available</string>
     <string name="detail_empty">No Monitor selected</string>
     <string name="back">Back</string>
@@ -13,4 +12,24 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="scan_qr">Scan QR code</string>
+    <string name="scan_qr_instruction">Generate a pairing QR in the extension’s Mobile tab.</string>
+    <string name="camera_permission_denied">Allow camera access in Android settings to scan a pairing QR.</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="confirm_pairing">Pair with this desktop?</string>
+    <string name="pair_device">Pair device</string>
+    <string name="pairing_cancel">Cancel</string>
+    <string name="pairing_network_warning">This address may be outside a private network. Use a VPN before pairing on an untrusted network.</string>
+    <string name="pairing_invalid">This pairing QR is invalid or has already been used.</string>
+    <string name="pairing_expired">The pairing QR expired. Generate a new one in the Mobile tab.</string>
+    <string name="pairing_device_limit">The device limit was reached. Revoke a device in the Mobile tab before pairing again.</string>
+    <string name="pairing_unreachable">Could not reach the desktop. Check your network and try again.</string>
+    <string name="pairing_incompatible">This version of the Remote API is not supported. Update the app or extension.</string>
+    <string name="pairing_server_error">The desktop could not pair this device. Try generating a new QR.</string>
+    <string name="pairing_storage_error">Could not access secure pairing storage.</string>
+    <string name="pairing_revoked">This device no longer has access. Scan a new pairing QR.</string>
+    <string name="pairing_repair">Re-pair</string>
+    <string name="pairing_forget">Forget server</string>
+    <string name="pairing_forget_message">Remove the paired server and its credential from this device?</string>
+    <string name="scan_camera_unavailable">Could not open the camera.</string>
 </resources>

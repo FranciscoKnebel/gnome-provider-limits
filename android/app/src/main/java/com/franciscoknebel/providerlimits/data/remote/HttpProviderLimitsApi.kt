@@ -4,6 +4,8 @@ import com.franciscoknebel.providerlimits.BuildConfig
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.Proxy
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -26,6 +28,7 @@ internal val apiJson = Json {
 
 class HttpProviderLimitsApi(
     private val origin: RemoteOrigin,
+    private val onRevoked: suspend () -> Unit = {},
     private val tokenSource: DeviceTokenSource,
 ) : ProviderLimitsApi {
     private val client = OkHttpClient.Builder()
@@ -76,11 +79,25 @@ class HttpProviderLimitsApi(
         val request = requestFor(route)
         if (etag != null) request.header("If-None-Match", etag)
         if (authenticated) {
-            tokenSource.readToken()?.takeIf(::isCredential)?.let { token ->
+            val token = try {
+                tokenSource.readToken()
+            } catch (_: IOException) {
+                return ApiResult.Failure(ApiFailure.CredentialUnavailable)
+            } catch (_: GeneralSecurityException) {
+                return ApiResult.Failure(ApiFailure.CredentialUnavailable)
+            } catch (_: ProviderException) {
+                return ApiResult.Failure(ApiFailure.CredentialUnavailable)
+            }
+            token?.takeIf(::isCredential)?.let {
                 request.tag(DeviceAuthorization::class.java, DeviceAuthorization(token))
             }
         }
-        return send(request.build(), serializer)
+        val result = send(request.build(), serializer)
+        val error = (result as? ApiResult.Failure)?.error
+        if (authenticated && error is ApiFailure.Http && error.kind == HttpFailureKind.RePair) {
+            onRevoked()
+        }
+        return result
     }
 
     private fun requestFor(route: String): Request.Builder = Request.Builder()
