@@ -51,7 +51,7 @@ jobs:
         run: npm run check:dead-code
 
       - name: Documentation checks
-        run: LINK_CHECK_REMOTE=1 npm run check:docs
+        run: npm run check:docs
 
   unit:
     runs-on: ubuntu-26.04

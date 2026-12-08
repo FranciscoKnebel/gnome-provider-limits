@@ -94,13 +94,14 @@ journalctl -f /usr/bin/gnome-shell
   fails CI.
 - `npm run lint:markdown` runs `markdownlint-cli2` with a small rule set for
   headings, code fences and trailing spaces (`.markdownlint-cli2.mjs`).
-- `npm run check:links` checks local Markdown links and heading anchors in
-  `README.md`, `docs/`, `pages/` and the root Markdown files. Remote links are
-  verified best-effort with `HEAD` only when `LINK_CHECK_REMOTE=1`; a definite
-  404 or 410 fails, while timeouts, 403 and 5xx responses are warnings. The
-  static CI job sets that variable, while the local `check:static` gate stays
-  offline and deterministic. Run `LINK_CHECK_REMOTE=1 npm run check:links` to
-  reproduce the remote check locally.
+- `npm run check:links` checks local destinations and heading anchors in the
+  root Markdown files, `.github/`, and `pages/`. It also checks the private
+  `docs/` submodule when available in the checkout. Static CI uses the public
+  checkout. The scheduled remote link job uses HEAD and retries with GET when
+  needed. Confirmed 404 and 410 responses fail that job. Other errors are
+  reported as warnings. The pending GNOME Extensions listing has an explicit
+  404 exception. Run `LINK_CHECK_REMOTE=1 npm run check:links` to reproduce the
+  remote job locally.
 
 ## Project structure
 

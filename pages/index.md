@@ -7,7 +7,7 @@ header:
   overlay_filter: 0.5
   actions:
     - label: "Install from GNOME Extensions"
-      url: "https://extensions.gnome.org"
+      url: "https://extensions.gnome.org/extension/10340/provider-limits/"
     - label: "Latest release"
       url: "https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest"
     - label: "View on GitHub"
@@ -18,7 +18,7 @@ header:
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/FranciscoKnebel/gnome-provider-limits/gh-pages/coverage.json)](https://github.com/FranciscoKnebel/gnome-provider-limits/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/FranciscoKnebel/gnome-provider-limits)](https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest)
 [![GNOME Shell](https://img.shields.io/badge/GNOME_Shell-45--51-4a86cf)](https://extensions.gnome.org)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](https://github.com/FranciscoKnebel/gnome-provider-limits/blob/main/LICENSE)
 
 ## Why
 
@@ -64,7 +64,7 @@ This extension reads the local files that AI tools already save to your disk, su
 ### From GNOME Extensions
 
 Install Provider Limits from the
-[GNOME Extensions](https://extensions.gnome.org) once the review is complete.
+[GNOME Extensions listing](https://extensions.gnome.org/extension/10340/provider-limits/).
 
 ### From a GitHub release
 
