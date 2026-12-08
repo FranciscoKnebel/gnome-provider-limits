@@ -23,14 +23,29 @@ function unexpectedHttpClient() {
   assert.fail("Google usage must not create an HTTP client");
 }
 
-function setup({ find = (program) => program, run = () => ({ stdout: usageJson }), config } = {}) {
+function setup({
+  find = (program) => program,
+  identify = (program) => program,
+  run = () => ({ stdout: usageJson }),
+  config,
+} = {}) {
   const calls = [];
   const searches = [];
   let time = 0;
   const { GoogleQuotaSources, GoogleReader } = load("src/readers/google.ts", {
+    Gio: {
+      File: {
+        prototype: {},
+        new_for_path: (program) => ({
+          query_info: () => ({ get_attribute_string: () => identify(program) }),
+        }),
+      },
+      FileQueryInfoFlags: { NONE: 0 },
+    },
     GLib: {
       get_home_dir: () => home,
       get_monotonic_time: () => time,
+      canonicalize_filename: (program) => program,
       find_program_in_path(program) {
         searches.push(program);
         return find(program);
@@ -139,17 +154,19 @@ test("concurrent refreshes share a CLI process and destruction cancels it", asyn
   assert.equal(calls.length, 1);
 });
 
-test("two Monitors share a quota probe and cooldown for the same resolved agy", async () => {
+test("two Monitors share a quota probe and cooldown for executable aliases", async () => {
   const executable = "/opt/bin/agy";
+  const alias = "/opt/link/agy";
   let release;
   const { reader, createReader, calls } = setup({
     find: (program) => (program === "agy" ? executable : program),
+    identify: (program) => (program === alias ? executable : program),
     run: () =>
       new Promise((resolve) => {
         release = resolve;
       }),
   });
-  const secondReader = createReader({ id: "google-other", cliPath: executable });
+  const secondReader = createReader({ id: "google-other", cliPath: alias });
   const first = reader.read({ force: true });
   const second = secondReader.read({ force: true });
   assert.equal(calls.length, 1);

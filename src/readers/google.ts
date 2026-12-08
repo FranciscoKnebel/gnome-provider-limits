@@ -1,3 +1,4 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
@@ -18,11 +19,26 @@ interface QuotaSourceLease {
   release(): void;
 }
 
+function executableIdentity(executable: string): string {
+  try {
+    const info = Gio.File.new_for_path(executable).query_info(
+      "id::file",
+      Gio.FileQueryInfoFlags.NONE,
+      null,
+    );
+    const identity = info.get_attribute_string("id::file");
+    if (identity) return identity;
+  } catch {
+    // The executable can disappear after path lookup.
+  }
+  return GLib.canonicalize_filename(executable, null);
+}
+
 export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
 
   acquire(monitor: MonitorConfig<"google">, executable: string, home: string): QuotaSourceLease {
-    const key = JSON.stringify([executable, home]);
+    const key = JSON.stringify([executableIdentity(executable), home]);
     const previous = this._sources.get(key);
     const entry =
       previous && previous.readerCount > 0

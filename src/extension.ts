@@ -63,7 +63,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
     // @ts-expect-error GJS registerClass allows custom _init signatures at runtime;
     //    TypeScript cannot model the union of inherited base overloads with an
     //    additional custom argument, so property assignability with Button fails.
-    _init(extension: Extension) {
+    _init(extension: Extension, googleQuotaSources: GoogleQuotaSources) {
       this._extension = extension;
       this._settings = extension.getSettings();
       this._store = new MonitorStore(this._settings, extension.path);
@@ -73,7 +73,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
 
       this._monitors = new Map();
       this._readers = new Map();
-      this._googleQuotaSources = new GoogleQuotaSources();
+      this._googleQuotaSources = googleQuotaSources;
 
       this._refreshSourceId = null;
       this._refreshStopSourceId = null;
@@ -365,6 +365,7 @@ function resolveIndicatorBox(position: string): IndicatorBox {
 }
 
 export default class ProviderLimitsExtension extends Extension {
+  private readonly _googleQuotaSources = new GoogleQuotaSources();
   private _mounted: {
     indicator: InstanceType<typeof ProviderLimitsIndicator>;
     box: IndicatorBox;
@@ -414,7 +415,7 @@ export default class ProviderLimitsExtension extends Extension {
   }
 
   private _mountIndicator(box: IndicatorBox): void {
-    const indicator = new ProviderLimitsIndicator(this);
+    const indicator = new ProviderLimitsIndicator(this, this._googleQuotaSources);
     this._mounted = { indicator, box };
     Main.panel.addToStatusArea(
       PROVIDER_LIMITS_UUID,

@@ -1,3 +1,4 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { assertEqual } from "../helpers/assert.js";
@@ -14,13 +15,19 @@ export async function run() {
   const [fixture] = GLib.filename_from_uri(fixtureUri);
   const dir = GLib.Dir.make_tmp("provider-limits-agy-XXXXXX");
   const executable = `${dir}/test agy`;
+  const alias = `${dir}/alias`;
   const outcome = {
-    name: "GoogleReader runs agy and reads quota without opening legacy credentials",
+    name: "GoogleReader shares agy quota reads across executable aliases",
     passed: false,
   };
+  const sources = new GoogleQuotaSources();
   const reader = new GoogleReader(
     monitorFor("google", { cliPath: executable, authPath: `${dir}/old-auth.json` }),
-    new GoogleQuotaSources(),
+    sources,
+  );
+  const aliasReader = new GoogleReader(
+    monitorFor("google", { id: "alias", cliPath: alias }),
+    sources,
   );
   try {
     GLib.file_set_contents(
@@ -35,7 +42,12 @@ cat ${GLib.shell_quote(fixture)}
     if (GLib.spawn_command_line_sync(`chmod +x ${GLib.shell_quote(executable)}`)[3] !== 0) {
       throw new Error("Could not make test executable");
     }
-    const result = await reader.read();
+    Gio.File.new_for_path(alias).make_symbolic_link(executable, null);
+    const [result, aliasResult] = await Promise.all([
+      reader.read(),
+      aliasReader.read({ force: true }),
+    ]);
+    assertEqual(aliasResult, result);
     const field = (name) => result.fields.find((item) => item.name === name);
     assertEqual(result.status, "partial");
     assertEqual(
@@ -58,7 +70,9 @@ cat ${GLib.shell_quote(fixture)}
   } catch (error) {
     outcome.error = String(error);
   } finally {
+    aliasReader.destroy();
     reader.destroy();
+    GLib.unlink(alias);
     GLib.unlink(executable);
     GLib.rmdir(dir);
   }

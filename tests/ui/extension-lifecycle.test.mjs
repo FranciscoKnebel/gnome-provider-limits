@@ -340,9 +340,10 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   let sqliteCacheCleared = 0;
   let created = 0;
   const IndicatorStub = class {
-    constructor() {
+    constructor(_extension, googleQuotaSources) {
       this.id = ++created;
       this.uuid = null;
+      this.googleQuotaSources = googleQuotaSources;
     }
     destroy() {
       destroyed.push(this.id);
@@ -406,8 +407,16 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   assert.equal(added.length, 2);
   assert.equal(added[1].box, "left");
   assert.equal(added[1].ind.id, 2);
+  assert.ok(added[0].ind.googleQuotaSources);
+  assert.equal(added[1].ind.googleQuotaSources, added[0].ind.googleQuotaSources);
 
   ext.disable();
   assert.deepEqual(destroyed, [1, 2]);
   assert.equal(sqliteCacheCleared, 1, "disable clears the SQLite cache");
+
+  ext.enable();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(added.length, 3);
+  assert.equal(added[2].ind.googleQuotaSources, added[0].ind.googleQuotaSources);
+  ext.disable();
 });
