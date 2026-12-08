@@ -11,7 +11,6 @@ import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
 import { FieldStatus } from "./base.js";
 import {
   codexWindowMinutes,
-  type CodexLogRow,
   type CodexRateLimitsPayload,
   type CodexResetCredits,
   mergeResetCredits,
@@ -26,12 +25,15 @@ import { ScopedReader } from "./scoped.js";
 const CODEX_ALL_PATHS_FAILED = "Codex: all paths failed. Run `codex login`.";
 const CODEX_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage";
 const CODEX_RESET_CREDITS_URL = "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits";
+const CODEX_LOG_ROW_SCAN_LIMIT = 5;
 const WEEKLY_WINDOW_MINUTES = 7 * 24 * 60;
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
-function isCodexLogRow(value: unknown): value is CodexLogRow {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+function logBodyOf(value: unknown): string | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const body: unknown = Reflect.get(value, "feedback_log_body");
+  return typeof body === "string" ? body : null;
 }
 
 export class CodexReader extends ScopedReader<"codex"> {
@@ -169,18 +171,18 @@ export class CodexReader extends ScopedReader<"codex"> {
   ): Promise<CodexRateLimitsPayload | null> {
     const rows = await querySqlite(
       GLib.build_filenamev([this._codexHome(), "logs_2.sqlite"]),
-      "SELECT feedback_log_body FROM logs WHERE feedback_log_body LIKE '%codex.rate_limits%' ORDER BY ts DESC LIMIT 1",
+      `SELECT feedback_log_body FROM logs WHERE feedback_log_body LIKE '%codex.rate_limits%' ORDER BY ts DESC LIMIT ${CODEX_LOG_ROW_SCAN_LIMIT}`,
       { timeoutSeconds: 5, cancellable },
     );
 
-    const firstRow: unknown = Array.isArray(rows) ? rows[0] : undefined;
-    const body =
-      isCodexLogRow(firstRow) && typeof firstRow.feedback_log_body === "string"
-        ? firstRow.feedback_log_body
-        : null;
-    if (!body) return null;
-
-    return parseCodexLogBody(body);
+    if (!Array.isArray(rows)) return null;
+    for (const row of rows) {
+      const body = logBodyOf(row);
+      if (body === null) continue;
+      const payload = parseCodexLogBody(body);
+      if (payload) return payload;
+    }
+    return null;
   }
 
   private _parsePayload(
