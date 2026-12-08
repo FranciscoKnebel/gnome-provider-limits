@@ -154,6 +154,18 @@ describe("codexParser", () => {
       expect(summary.expiresAt).toBe(Math.floor(Date.parse("2026-12-01T00:00:00Z") / 1000));
     });
 
+    it("ignores epoch and pre-epoch expirations when another credit has a valid expiration", () => {
+      const summary = summarizeCodexResetCredits({
+        credits: [
+          { expires_at: "1969-12-31T23:59:59Z" },
+          { expires_at: "1970-01-01T00:00:00Z" },
+          { expires_at: "2026-12-01T00:00:00Z" },
+        ],
+      });
+
+      expect(summary.expiresAt).toBe(Date.parse("2026-12-01T00:00:00Z") / 1000);
+    });
+
     it("returns null expiration when no credit carries a valid expires_at", () => {
       const summary = summarizeCodexResetCredits({
         available_count: 2,

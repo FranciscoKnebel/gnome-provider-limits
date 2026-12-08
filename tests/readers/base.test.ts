@@ -60,7 +60,7 @@ class TestReader extends BaseReader<"codex"> {
     data:
       | {
           used_percent?: number | null;
-          reset_at?: number | string | null;
+          reset_at?: number | null;
         }
       | null
       | undefined,
@@ -239,6 +239,34 @@ describe("BaseReader", () => {
       const [, all] = reader.testMakePercentFieldPair(PRIMARY_NAMES, 0, FieldStatus.OK);
       expect(all.value).toBe(100);
     });
+
+    it("rejects out-of-range percentages as unavailable", () => {
+      for (const invalid of [150, -10]) {
+        const [used, remaining] = reader.testMakePercentFieldPair(
+          PRIMARY_NAMES,
+          invalid,
+          FieldStatus.OK,
+        );
+        expect(used.value).toBeNull();
+        expect(remaining.value).toBeNull();
+        expect(used.status).toBe(FieldStatus.UNAVAILABLE);
+        expect(remaining.status).toBe(FieldStatus.UNAVAILABLE);
+      }
+    });
+
+    it("keeps both percent fields consistent when the input is unusable", () => {
+      for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
+        const [used, remaining] = reader.testMakePercentFieldPair(
+          PRIMARY_NAMES,
+          invalid,
+          FieldStatus.OK,
+        );
+        expect(used.value).toBeNull();
+        expect(remaining.value).toBeNull();
+        expect(used.status).toBe(FieldStatus.UNAVAILABLE);
+        expect(remaining.status).toBe(FieldStatus.UNAVAILABLE);
+      }
+    });
   });
 
   describe("_makeWindowFields", () => {
@@ -315,12 +343,37 @@ describe("BaseReader", () => {
       expect(presentReset[2].status).toBe(FieldStatus.OK);
     });
 
-    it("handles string reset_at", () => {
+    it("rejects non-positive and non-finite reset_at numbers", () => {
+      for (const invalid of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const fields = reader.testMakeWindowFields(PRIMARY_NAMES, { reset_at: invalid });
+
+        expect(fields[2].value).toBeNull();
+        expect(fields[2].status).toBe(FieldStatus.UNAVAILABLE);
+      }
+    });
+
+    it("falls back to the supplied reset status for invalid values", () => {
+      const fields = reader.testMakeWindowFields(
+        PRIMARY_NAMES,
+        { used_percent: 25, reset_at: 0 },
+        FieldStatus.NOT_APPLICABLE,
+      );
+
+      expect(fields[2].value).toBeNull();
+      expect(fields[2].status).toBe(FieldStatus.NOT_APPLICABLE);
+    });
+
+    it("rejects an out-of-range percent without losing a valid reset", () => {
       const fields = reader.testMakeWindowFields(PRIMARY_NAMES, {
-        reset_at: "1700000000",
+        used_percent: 150,
+        reset_at: 1700000000,
       });
 
-      expect(fields[2].value).toBe("1700000000");
+      expect(fields[0].value).toBeNull();
+      expect(fields[0].status).toBe(FieldStatus.UNAVAILABLE);
+      expect(fields[1].value).toBeNull();
+      expect(fields[2].value).toBe(1700000000);
+      expect(fields[2].status).toBe(FieldStatus.OK);
     });
   });
 
