@@ -158,9 +158,9 @@ pages/                     # GitHub Pages site (kept separate from app code)
 
 The suite is split between two runners:
 
-- **Node + Jasmine** (`npm run test`): pure modules (parsers, formatters,
-  helpers, UI logic extraction). IO is mocked and no GNOME stack is required.
-  `npm run check` runs both the Node and Jasmine suites and is Node-only.
+- **Node + Jasmine**: `npm run test:node` and `npm run test:jasmine` use the
+  same CommonJS test build in `dist-test/`. The Node harness uses the resolved
+  module graph and scoped GJS stubs. The production GJS build remains ESM.
 - **GJS** (`npm run test:gjs`): builds `dist/` and runs
   `tests/run-gjs-tests.mjs` against the specs in `tests/helpers`,
   `tests/readers`, and `tests/ui`. Covers gi-dependent modules; CI runs it
@@ -173,8 +173,9 @@ The suite is split between two runners:
 - Coverage is collected from the Jasmine suite and enforced by `c8` at 90%
   lines, statements, functions, and branches. Raise the values
   when the suite improves; never lower them without a written justification.
-- Gio/Soup mocks live in the GJS tests (`tests/mocks/`); pure modules are
-  tested in Node. No test makes live provider network calls.
+- Gio/Soup mocks live in the GJS tests (`tests/mocks/`); Node tests mock the
+  GJS boundary through `tests/helpers/node-harness.mjs`. No test makes live
+  provider network calls.
 - Use real payload fixtures (JSON/SQLite) captured from provider disk for
   parser tests. Put fixtures in `tests/fixtures/`.
   If an authenticated capture is unavailable, identify contract-derived examples

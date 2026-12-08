@@ -7,7 +7,7 @@ const messages = () => ({});
 function PopupMenuSection() {}
 
 function helperFor(phaseResult) {
-  return load("src/ui/panelShell.ts", "({ addPlaceholderIfNeeded })", {
+  return load("src/ui/panelShell.ts", {
     PopupMenu: { PopupMenuSection },
     phaseResult,
   }).addPlaceholderIfNeeded;

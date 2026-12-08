@@ -1,30 +1,115 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
-
-import ts from "typescript";
+import { createRequire, registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
 
 export { assert };
 
-export function load(path, expression, globals = {}) {
-  const compiled = ts
-    .transpileModule(readFileSync(path, "utf8"), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-    })
-    .outputText.replace(/^import[\s\S]*?;\n/gm, "")
-    .replace(/export default /g, "")
-    .replace(/export /g, "");
-  return vm.runInNewContext(`${compiled}\n;${expression}`, {
-    console,
-    Error,
-    TextEncoder,
-    TextDecoder,
-    Date,
-    Map,
-    Set,
-    Promise,
-    ...globals,
+const require = createRequire(import.meta.url);
+const output = new URL("../../dist-test/", import.meta.url);
+const sourceRoot = new URL("src/", output);
+const mockRoot = new URL("mocks/", output);
+const bridge = Symbol.for("provider-limits.test-mocks");
+const requireMock = 'globalThis[Symbol.for("provider-limits.test-mocks")]';
+
+const gjsModules = new Set([
+  "Adw",
+  "Clutter",
+  "GLib",
+  "GObject",
+  "Gdk",
+  "Gio",
+  "Gtk",
+  "Soup",
+  "St",
+  "Animation",
+  "AnimationUtils",
+  "Extension",
+  "Main",
+  "PanelMenu",
+  "PopupMenu",
+  "Prefs",
+]);
+
+function StubClass() {}
+const generic = new Proxy(StubClass, {
+  get(target, property) {
+    if (property in target) return Reflect.get(target, property);
+    return generic;
+  },
+  apply() {
+    return generic;
+  },
+});
+
+const noOp = () => {};
+globalThis.log ??= noOp;
+
+function boundaryMock(specifier, stubs) {
+  const name = specifier.split("?")[0].split("/").at(-1).replace(/\.js$/, "");
+  const key = name.charAt(0).toUpperCase() + name.slice(1);
+  if (!gjsModules.has(key)) throw new Error(`Unknown GJS module ${specifier}`);
+  const stub = stubs[key];
+  const members = stub && typeof stub === "object" ? stub : {};
+  return new Proxy(members, {
+    get(target, property) {
+      if (property === "__esModule") return true;
+      if (property === "default") return key === "Gio" ? { ...gio, ...stub } : (stub ?? generic);
+      return target[property] ?? stubs[property] ?? generic;
+    },
   });
+}
+
+function clearModuleCache() {
+  const root = fileURLToPath(output);
+  for (const key of Object.keys(require.cache)) {
+    if (key.startsWith(root)) delete require.cache[key];
+  }
+}
+
+export function load(source, stubs = {}) {
+  const virtual = new Map();
+  const target = fileURLToPath(new URL(source.replace(/\.ts$/, ".js"), output));
+  clearModuleCache();
+  globalThis[bridge] = (specifier) => boundaryMock(specifier, stubs);
+
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (!context.parentURL?.startsWith(sourceRoot.href)) return nextResolve(specifier, context);
+      const boundary = specifier.startsWith("gi://") || specifier.startsWith("resource:///");
+      const resolved = boundary ? null : nextResolve(specifier, context);
+      if (resolved && !resolved.url.startsWith(sourceRoot.href)) return resolved;
+      const key = boundary ? specifier : resolved.url;
+      const url = new URL(`${Buffer.from(key).toString("base64url")}.cjs`, mockRoot).href;
+      virtual.set(url, { specifier, resolved });
+      return { url, format: "commonjs", shortCircuit: true };
+    },
+    load(url, context, nextLoad) {
+      const mock = virtual.get(url);
+      if (!mock) return nextLoad(url, context);
+      const moduleSource = mock.resolved
+        ? `const actual = require(${JSON.stringify(fileURLToPath(mock.resolved.url))});
+module.exports = ${requireMock}("internal", actual);`
+        : `module.exports = ${requireMock}(${JSON.stringify(mock.specifier)});`;
+      return { format: "commonjs", source: moduleSource, shortCircuit: true };
+    },
+  });
+
+  const makeBoundaryMock = globalThis[bridge];
+  globalThis[bridge] = (specifier, actual) =>
+    specifier === "internal"
+      ? new Proxy(actual, {
+          get(module, name) {
+            return name in module && name in stubs ? stubs[name] : module[name];
+          },
+        })
+      : makeBoundaryMock(specifier);
+
+  try {
+    return require(target);
+  } finally {
+    hooks.deregister();
+    delete globalThis[bridge];
+  }
 }
 
 export function timers() {
@@ -85,4 +170,12 @@ export class Cancellable {
   }
 }
 
-export const gio = { Cancellable, _promisify() {}, File: { prototype: {} } };
+export const gio = {
+  Cancellable,
+  _promisify() {},
+  File: { prototype: {} },
+  Subprocess: StubClass,
+  SubprocessLauncher: StubClass,
+  InputStream: StubClass,
+  OutputStream: StubClass,
+};

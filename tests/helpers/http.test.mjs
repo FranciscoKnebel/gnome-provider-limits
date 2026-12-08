@@ -7,20 +7,13 @@ function StubClass() {}
 function httpHarness() {
   const glib = timers();
   glib.get_monotonic_time = () => 0;
-  const errors = load(
-    "src/helpers/http.ts",
-    "({ HttpClient, HttpError, TokenError, RateLimitError, NetworkError })",
-    {
-      Gio: gio,
-      GLib: glib,
-      Soup: { Session: StubClass, Message: { new: () => ({}) } },
-      RETRY_MAX_ATTEMPTS: 3,
-      RETRY_DEADLINE_MS: 15000,
-      nextRetry: load("src/helpers/retry.ts", "nextRetry", {
-        Math: { ...Math, floor: Math.floor, min: Math.min, random: () => 0 },
-      }),
-    },
-  );
+  const errors = load("src/helpers/http.ts", {
+    Gio: gio,
+    GLib: glib,
+    Soup: { Session: StubClass, Message: { new: () => ({}) } },
+    RETRY_MAX_ATTEMPTS: 3,
+    RETRY_DEADLINE_MS: 15000,
+  });
   return { glib, ...errors };
 }
 
@@ -53,7 +46,8 @@ test("HTTP destroy is terminal during active IO and backoff, and cancels overlap
   }
 });
 
-test("HTTP refuses an expired initial budget, long Retry-After, and late backoff wake-up", async () => {
+test("HTTP refuses an expired initial budget, long Retry-After, and late backoff wake-up", async (t) => {
+  t.mock.method(Math, "random", () => 0);
   for (const mode of ["initial", "retry-after", "late-wake"]) {
     const { HttpClient, RateLimitError } = httpHarness();
     const client = new HttpClient({ abort() {} });
@@ -64,36 +58,35 @@ test("HTTP refuses an expired initial budget, long Retry-After, and late backoff
       sends++;
       throw new RateLimitError("limited", null, mode === "retry-after" ? 60 : 0.05);
     };
+    let delays = 0;
     client._delay = async () => {
+      delays++;
       clock = 100;
     };
     await assert.rejects(
       client.getJson("https://example.invalid", { deadlineMs: mode === "initial" ? 0 : 100 }),
     );
     assert.equal(sends, mode === "initial" ? 0 : 1);
+    assert.equal(delays, mode === "late-wake" ? 1 : 0);
     client.destroy();
   }
 });
 
-test("HTTP error construction through actual Codex Reader logging excludes provider prose and payload", async () => {
+test("HTTP error construction through actual Codex Reader logging excludes provider prose and payload", async (t) => {
   const { HttpClient, HttpError, TokenError } = httpHarness();
   const output = [];
-  const logs = load("src/helpers/log.ts", "({logWarn})", {
-    console: { warn: (...args) => output.push(args) },
-    Error,
-  });
-  const ScopedReader = load("src/readers/scoped.ts", "ScopedReader", {
+  t.mock.method(console, "warn", (...args) => output.push(args));
+  const { ScopedReader } = load("src/readers/scoped.ts", {
     Gio: gio,
     BaseReader: StubClass,
     HttpClient,
   });
-  const K = load("src/readers/codex.ts", "CodexReader", {
+  const { CodexReader: K } = load("src/readers/codex.ts", {
     CODEX_FIELDS: [],
     Gio: gio,
     ScopedReader,
     HttpError,
     TokenError,
-    ...logs,
   });
   const reader = new K();
   const client = new HttpClient({ abort() {} });

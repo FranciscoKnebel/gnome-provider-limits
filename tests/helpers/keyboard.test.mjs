@@ -24,11 +24,10 @@ test("keyboard activation is shared across buttons and key-press fallbacks", () 
     EVENT_STOP: 1,
     EVENT_PROPAGATE: 0,
   };
-  const { isActivationKey, bindActivation } = load(
-    "src/helpers/keyboard.ts",
-    "({ isActivationKey, bindActivation })",
-    { Clutter, St: { Button } },
-  );
+  const { isActivationKey, bindActivation } = load("src/helpers/keyboard.ts", {
+    Clutter,
+    St: { Button },
+  });
 
   assert.equal(isActivationKey(Clutter.KEY_Return), true);
   assert.equal(isActivationKey(Clutter.KEY_KP_Enter), true);
@@ -67,7 +66,7 @@ test("keyboard binding activates exactly once per click with the shipped default
     EVENT_STOP: 1,
     EVENT_PROPAGATE: 0,
   };
-  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", {
+  const { bindActivation } = load("src/helpers/keyboard.ts", {
     Clutter,
     St: { Button },
   });
