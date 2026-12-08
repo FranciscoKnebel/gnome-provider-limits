@@ -27,7 +27,7 @@ function setup({ find = (program) => program, run = () => ({ stdout: usageJson }
   const calls = [];
   const searches = [];
   let time = 0;
-  const { GoogleReader } = load("src/readers/google.ts", {
+  const { GoogleQuotaSources, GoogleReader } = load("src/readers/google.ts", {
     GLib: {
       get_home_dir: () => home,
       get_monotonic_time: () => time,
@@ -44,14 +44,25 @@ function setup({ find = (program) => program, run = () => ({ stdout: usageJson }
       return run(options);
     },
   });
-  const reader = new GoogleReader({
-    id: "google",
-    provider: "google",
-    cliPath: "",
-    authPath: "/unused/google-oauth.json",
-    ...config,
-  });
-  return { reader, calls, searches, setTime: (next) => (time = next) };
+  const sources = new GoogleQuotaSources();
+  const createReader = (overrides) =>
+    new GoogleReader(
+      {
+        id: "google",
+        provider: "google",
+        cliPath: "",
+        authPath: "/unused/google-oauth.json",
+        ...overrides,
+      },
+      sources,
+    );
+  return {
+    reader: createReader(config),
+    createReader,
+    calls,
+    searches,
+    setTime: (next) => (time = next),
+  };
 }
 
 test("Google checks PATH and the local install directory without using legacy credential paths", async () => {
@@ -62,7 +73,7 @@ test("Google checks PATH and the local install directory without using legacy cr
   const result = await reader.read();
 
   assert.deepEqual(searches, ["agy", localAgy]);
-  assert.deepEqual(calls[0].args, [localAgy, "usage", "--json"]);
+  assert.deepEqual(calls[0].args, [localAgy, "--log-file", "/dev/null", "usage", "--json"]);
   assert.equal(calls[0].options.cwd, home);
   assert.equal(calls[0].options.env.AGY_CLI_DISABLE_AUTO_UPDATE, "true");
   assert.equal(calls[0].options.timeoutSeconds, 30);
@@ -75,7 +86,13 @@ test("Google honors the configured executable and does not fall back when it is 
   const explicit = setup({ config: { cliPath: " ~/test bin/agy " } });
   await explicit.reader.read();
   assert.deepEqual(explicit.searches, [expectedPath]);
-  assert.deepEqual(explicit.calls[0].args, [expectedPath, "usage", "--json"]);
+  assert.deepEqual(explicit.calls[0].args, [
+    expectedPath,
+    "--log-file",
+    "/dev/null",
+    "usage",
+    "--json",
+  ]);
 
   const missing = setup({ find: () => null, config: { cliPath: expectedPath } });
   assert.match((await missing.reader.read()).lastError, /install version 1\.5\.22/i);
@@ -119,6 +136,46 @@ test("concurrent refreshes share a CLI process and destruction cancels it", asyn
   }
   await assert.rejects(reader.read(), /destroyed/);
   assert.equal(calls.length, 1);
+});
+
+test("two Monitors share a quota probe and cooldown for the same resolved agy", async () => {
+  const executable = "/opt/bin/agy";
+  let release;
+  const { reader, createReader, calls } = setup({
+    find: (program) => (program === "agy" ? executable : program),
+    run: () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  });
+  const secondReader = createReader({ id: "google-other", cliPath: executable });
+  const first = reader.read({ force: true });
+  const second = secondReader.read({ force: true });
+  assert.equal(calls.length, 1);
+  const both = Promise.allSettled([first, second]);
+
+  reader.destroy();
+  assert.equal(calls[0].options.cancellable.is_cancelled(), false);
+  release({ stdout: usageJson });
+  const [detached, current] = await both;
+  assert.equal(detached.status, "rejected");
+  assert.equal(current.status, "fulfilled");
+  assert.equal(await secondReader.read(), current.value);
+  assert.equal(calls.length, 1);
+  secondReader.destroy();
+});
+
+test("distinct executables keep separate probes and last leases release their source", async () => {
+  const { reader, createReader, calls } = setup();
+  const other = createReader({ id: "google-other", cliPath: "/other/agy" });
+  await Promise.all([reader.read(), other.read()]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].args[0], "agy");
+  assert.equal(calls[1].args[0], "/other/agy");
+  reader.destroy();
+  await createReader({ id: "google-reenabled" }).read();
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].args[0], "agy");
 });
 
 for (const [stderr, exitCode, message] of [

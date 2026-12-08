@@ -18,7 +18,6 @@ export async function run() {
   const { OpenCodeReader } = await import(`${readersDir}/opencode.js`);
   const { GrokReader } = await import(`${readersDir}/grok.js`);
   const { CursorReader } = await import(`${readersDir}/cursor.js`);
-  const { GoogleReader } = await import(`${readersDir}/google.js`);
   const { PROVIDER_FIELDS } = await import(`${readersDir}/fields.js`);
 
   // ---------- BaseReader ----------
@@ -403,17 +402,6 @@ export async function run() {
           null,
           null,
         ),
-    ],
-    [
-      "google",
-      () =>
-        new GoogleReader(monitorFor("google"))._fieldsFromUsage({
-          session: { state: "present", usedPercent: 0, reset: { state: "idle" } },
-          weekly: { state: "unavailable" },
-          thirdPartySession: { state: "unavailable" },
-          thirdPartyWeekly: { state: "unavailable" },
-          limitReached: false,
-        }),
     ],
   ];
 

@@ -245,8 +245,9 @@ the GNOME session's `PATH` and then `~/.local/bin/agy`, or enter the executable 
 The extension runs [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/)
 using the CLI's active sign-in. It shows the reported 5-hour and weekly windows for
 Gemini and for Claude & GPT. The CLI's quota output does not include Plan type.
-Background refreshes run at most once every five minutes per Monitor. A manual
-refresh requests a new reading.
+Google Monitors sharing the same CLI executable and session share one quota
+reading. Background refreshes run at most once every five minutes per source.
+A manual refresh requests a new reading.
 
 Existing Google Monitors keep their names, visibility, and field selections.
 Previously configured authentication files are ignored. Google Monitors using

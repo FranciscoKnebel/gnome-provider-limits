@@ -1,180 +1,81 @@
-import type Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { gettext as _ } from "../helpers/gettext.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { expandHomePath } from "../helpers/paths.js";
-import { runSubprocess, SubprocessError } from "../helpers/subprocess.js";
-import {
-  FieldStatus,
-  type FieldResult,
-  type ReadOptions,
-  type ReaderResult,
-  type WindowFieldNames,
-} from "./base.js";
-import {
-  GOOGLE_WINDOW_IDS,
-  parseGoogleUsage,
-  type GoogleUsage,
-  type GoogleWindowId,
-} from "./googleParser.js";
-import { ScopedReader } from "./scoped.js";
+import { BaseReader, type ReadOptions, type ReaderResult } from "./base.js";
+import { CLI_PATHS_TRIED, cliNotFoundMessage, GoogleQuotaSource } from "./googleQuota.js";
 
-const CLI_REFRESH_INTERVAL_US = 5 * 60 * 1_000_000;
-const CLI_TIMEOUT_SECONDS = 30;
-const CLI_PATHS_TRIED = ["antigravity-cli"];
-
-const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> = {
-  session: {
-    used: "used_percent_session",
-    remaining: "remaining_percent_session",
-    reset: "reset_at_session",
-  },
-  weekly: {
-    used: "used_percent_weekly",
-    remaining: "remaining_percent_weekly",
-    reset: "reset_at_weekly",
-  },
-  thirdPartySession: {
-    used: "used_percent_3p_session",
-    remaining: "remaining_percent_3p_session",
-    reset: "reset_at_3p_session",
-  },
-  thirdPartyWeekly: {
-    used: "used_percent_3p_weekly",
-    remaining: "remaining_percent_3p_weekly",
-    reset: "reset_at_3p_weekly",
-  },
-};
-
-function cliBlockingMessage(error: unknown): string | null {
-  if (!(error instanceof SubprocessError)) return null;
-  if (error.exitCode === 127) {
-    return _("Google: Antigravity CLI not found. Install version 1.5.22 or newer.");
-  }
-  if (
-    /(?:unexpected argument|unknown command|unrecognized command).*\busage\b/i.test(error.stderr)
-  ) {
-    return _("Google: update Antigravity CLI to version 1.5.22 or newer.");
-  }
-  if (/please sign in|api key/i.test(error.stderr)) {
-    return _("Google: sign in with a Google account in Antigravity CLI.");
-  }
-  if (/\b(?:permission[ _]denied|unauthenticated|unauthorized|forbidden)\b/i.test(error.stderr)) {
-    return _("Google: subscription quota unavailable. Try again later.");
-  }
-  return null;
+interface SharedQuotaSource {
+  readonly source: GoogleQuotaSource;
+  readerCount: number;
 }
 
-export class GoogleReader extends ScopedReader<"google"> {
-  private _pending: Promise<ReaderResult> | null = null;
-  private _recentProbe: { result: ReaderResult | null; refreshAt: number } | null = null;
+interface QuotaSourceLease {
+  readonly executable: string;
+  readonly home: string;
+  readonly source: GoogleQuotaSource;
+  release(): void;
+}
 
-  constructor(monitor: MonitorConfig<"google">) {
-    super(monitor, "Google");
+export class GoogleQuotaSources {
+  private readonly _sources = new Map<string, SharedQuotaSource>();
+
+  acquire(monitor: MonitorConfig<"google">, executable: string, home: string): QuotaSourceLease {
+    const key = JSON.stringify([executable, home]);
+    const entry = this._sources.get(key) ?? {
+      source: new GoogleQuotaSource(monitor, executable, home),
+      readerCount: 0,
+    };
+    entry.readerCount++;
+    this._sources.set(key, entry);
+    return {
+      executable,
+      home,
+      source: entry.source,
+      release: () => {
+        entry.readerCount--;
+        if (entry.readerCount > 0) return;
+        this._sources.delete(key);
+        entry.source.destroy();
+      },
+    };
+  }
+}
+
+export class GoogleReader extends BaseReader<"google"> {
+  private _lease: QuotaSourceLease | null = null;
+  private _destroyed = false;
+
+  constructor(
+    monitor: MonitorConfig<"google">,
+    private readonly sources: GoogleQuotaSources,
+  ) {
+    super(monitor);
   }
 
   override destroy(): void {
-    this._recentProbe = null;
-    this._lastGood = null;
-    this._pending = null;
-    super.destroy();
+    this._destroyed = true;
+    this._lease?.release();
+    this._lease = null;
   }
 
   async read(options?: ReadOptions): Promise<ReaderResult> {
-    if (this._pending) return this._pending;
-    const recent = this._recentProbe;
-    if (!options?.force && recent && GLib.get_monotonic_time() < recent.refreshAt) {
-      return this._resolveProbeResult(recent.result);
-    }
+    if (this._destroyed) throw new Error("Google Reader destroyed");
 
-    const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
-      const result = await this._probeUsage(cancellable);
-      this._assertActive(cancellable);
-      this._recentProbe = {
-        result,
-        refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
-      };
-      return this._resolveProbeResult(result);
-    });
-    this._pending = pending;
-    try {
-      return await pending;
-    } finally {
-      this._pending = null;
-    }
-  }
-
-  private _resolveProbeResult(result: ReaderResult | null): ReaderResult {
-    return (
-      result ??
-      this._lastGoodOrError(
-        _("Google: subscription quota unavailable. Try again later."),
-        CLI_PATHS_TRIED,
-      )
-    );
-  }
-
-  private async _probeUsage(cancellable: Gio.Cancellable): Promise<ReaderResult | null> {
     const home = GLib.get_home_dir();
     const customPath = expandHomePath(this.monitor.cliPath.trim(), home);
     const executable = customPath
       ? GLib.find_program_in_path(customPath)
       : (GLib.find_program_in_path("agy") ?? GLib.find_program_in_path(`${home}/.local/bin/agy`));
-    if (!executable) {
-      this._lastGood = null;
-      return this._errorResult(
-        _("Google: Antigravity CLI not found. Install version 1.5.22 or newer."),
-        CLI_PATHS_TRIED,
-      );
+    if (this._lease?.executable !== executable || this._lease?.home !== home) {
+      this._lease?.release();
+      this._lease = executable ? this.sources.acquire(this.monitor, executable, home) : null;
     }
 
-    let stdout: string;
-    try {
-      ({ stdout } = await runSubprocess([executable, "usage", "--json"], {
-        cwd: home,
-        env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true", LC_ALL: "C" },
-        timeoutSeconds: CLI_TIMEOUT_SECONDS,
-        cancellable,
-      }));
-    } catch (error) {
-      this._assertActive(cancellable);
-      const message = cliBlockingMessage(error);
-      if (!message) return null;
-      this._lastGood = null;
-      return this._errorResult(message, CLI_PATHS_TRIED);
-    }
-    this._assertActive(cancellable);
-
-    const usage = parseGoogleUsage(stdout);
-    if (!usage) return null;
-    return this._rememberResult(
-      this._classifyResult(this._fieldsFromUsage(usage), CLI_PATHS_TRIED),
-    );
-  }
-
-  private _fieldsFromUsage(usage: GoogleUsage): FieldResult[] {
-    const fields = GOOGLE_WINDOW_IDS.flatMap((id) => {
-      const names = GOOGLE_WINDOW_FIELDS[id];
-      const window = usage[id];
-      if (window.state === "present") {
-        return this._makeWindowFields(
-          names,
-          {
-            used_percent: window.usedPercent,
-            reset_at: window.reset.state === "present" ? window.reset.at : null,
-          },
-          window.reset.state === "idle" ? FieldStatus.NOT_APPLICABLE : FieldStatus.UNAVAILABLE,
-        );
-      }
-      return this._makeAbsentWindowFields(
-        names,
-        window.state === "disabled" ? FieldStatus.NOT_APPLICABLE : FieldStatus.UNAVAILABLE,
-      );
-    });
-    fields.push(this._makeField("limit_reached", usage.limitReached, FieldStatus.OK));
-    fields.push(this._makeField("plan_type", null, FieldStatus.NOT_APPLICABLE));
-    fields.push(this._makeField("usage_source", "agy usage", FieldStatus.OK));
-    return fields;
+    const lease = this._lease;
+    if (!lease) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
+    const result = await lease.source.read(options);
+    if (this._lease !== lease) throw new Error("Google Reader source changed");
+    return result;
   }
 }

@@ -490,19 +490,19 @@ msgstr "Verbleibend % (Claude & GPT wöchentlich)"
 msgid "Reset at (Claude & GPT weekly)"
 msgstr "Zurücksetzen um (Claude & GPT wöchentlich)"
 
-#: src/readers/google.ts
+#: src/readers/googleQuota.ts
 msgid "Google: subscription quota unavailable. Try again later."
 msgstr "Google: Abonnementkontingent nicht verfügbar. Später erneut versuchen."
 
-#: src/readers/google.ts
+#: src/readers/googleQuota.ts
 msgid "Google: Antigravity CLI not found. Install version 1.5.22 or newer."
 msgstr "Google: Antigravity CLI wurde nicht gefunden. Installiere Version 1.5.22 oder neuer."
 
-#: src/readers/google.ts
+#: src/readers/googleQuota.ts
 msgid "Google: update Antigravity CLI to version 1.5.22 or newer."
 msgstr "Google: Aktualisiere Antigravity CLI auf Version 1.5.22 oder neuer."
 
-#: src/readers/google.ts
+#: src/readers/googleQuota.ts
 msgid "Google: sign in with a Google account in Antigravity CLI."
 msgstr "Google: Melde dich in Antigravity CLI mit einem Google-Konto an."
 

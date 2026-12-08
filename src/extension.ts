@@ -22,7 +22,7 @@ import { ClaudeReader } from "./readers/claude.js";
 import { CodexReader } from "./readers/codex.js";
 import { CursorReader } from "./readers/cursor.js";
 import { PROVIDER_FIELDS } from "./readers/fields.js";
-import { GoogleReader } from "./readers/google.js";
+import { GoogleQuotaSources, GoogleReader } from "./readers/google.js";
 import { GrokReader } from "./readers/grok.js";
 import { OpenCodeReader } from "./readers/opencode.js";
 import { PanelWidget } from "./ui/panel.js";
@@ -49,6 +49,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
     declare _store: MonitorStore;
     declare _monitors: Map<MonitorId, AnyMonitorConfig>;
     declare _readers: Map<MonitorId, BaseReader>;
+    declare _googleQuotaSources: GoogleQuotaSources;
     declare _refresh: RefreshCoordinator;
     declare _refreshSourceId: number | null;
     declare _refreshStopSourceId: number | null;
@@ -72,6 +73,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
 
       this._monitors = new Map();
       this._readers = new Map();
+      this._googleQuotaSources = new GoogleQuotaSources();
 
       this._refreshSourceId = null;
       this._refreshStopSourceId = null;
@@ -214,7 +216,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
         case "cursor":
           return new CursorReader(monitor);
         case "google":
-          return new GoogleReader(monitor);
+          return new GoogleReader(monitor, this._googleQuotaSources);
         default:
           return assertNever(monitor);
       }

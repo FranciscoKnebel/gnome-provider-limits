@@ -4,7 +4,8 @@ import { assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
 
 export async function run() {
-  const { GoogleReader } = await import("../../dist/readers/google.js");
+  const { GoogleQuotaSources, GoogleReader } = await import("../../dist/readers/google.js");
+  const { GOOGLE_FIELDS } = await import("../../dist/readers/fields.js");
   const fixtureUri = GLib.Uri.resolve_relative(
     import.meta.url,
     "../fixtures/google-agy-usage.json",
@@ -19,12 +20,14 @@ export async function run() {
   };
   const reader = new GoogleReader(
     monitorFor("google", { cliPath: executable, authPath: `${dir}/old-auth.json` }),
+    new GoogleQuotaSources(),
   );
   try {
     GLib.file_set_contents(
       executable,
       `#!/bin/sh
-[ "$#" -eq 2 ] && [ "$1" = usage ] && [ "$2" = --json ] || exit 9
+[ "$#" -eq 4 ] && [ "$1" = --log-file ] && [ "$2" = /dev/null ] || exit 7
+[ "$3" = usage ] && [ "$4" = --json ] || exit 9
 [ "$AGY_CLI_DISABLE_AUTO_UPDATE" = true ] || exit 8
 cat ${GLib.shell_quote(fixture)}
 `,
@@ -35,6 +38,15 @@ cat ${GLib.shell_quote(fixture)}
     const result = await reader.read();
     const field = (name) => result.fields.find((item) => item.name === name);
     assertEqual(result.status, "partial");
+    assertEqual(
+      result.fields
+        .map(({ name }) => name)
+        .toSorted()
+        .join(","),
+      GOOGLE_FIELDS.map(({ name }) => name)
+        .toSorted()
+        .join(","),
+    );
     assertEqual(field("used_percent_session").value, 100);
     assertEqual(field("remaining_percent_session").value, 0);
     assertEqual(field("reset_at_3p_session").status, "not_applicable");
