@@ -124,7 +124,7 @@ describe("codexParser", () => {
       const summary = summarizeCodexResetCredits(normalizeCodexResetCredits(raw));
 
       expect(summary.available).toBe(2);
-      expect(summary.expiresAt).toBe(Math.floor(Date.parse("2026-10-04T00:46:13Z") / 1000));
+      expect(summary.expiresAt).toBe(Date.parse("2026-10-04T00:46:13Z"));
     });
 
     it("ignores expiration of credits not available", () => {
@@ -137,7 +137,7 @@ describe("codexParser", () => {
       });
 
       expect(summary.available).toBe(1);
-      expect(summary.expiresAt).toBe(Math.floor(Date.parse("2026-11-30T12:00:00Z") / 1000));
+      expect(summary.expiresAt).toBe(Date.parse("2026-11-30T12:00:00Z"));
     });
 
     it("falls back to counting credits when available_count is missing", () => {
@@ -150,7 +150,7 @@ describe("codexParser", () => {
       });
 
       expect(summary.available).toBe(2);
-      expect(summary.expiresAt).toBe(Math.floor(Date.parse("2026-12-01T00:00:00Z") / 1000));
+      expect(summary.expiresAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
     });
 
     it("ignores epoch and pre-epoch expirations when another credit has a valid expiration", () => {
@@ -162,7 +162,7 @@ describe("codexParser", () => {
         ],
       });
 
-      expect(summary.expiresAt).toBe(Date.parse("2026-12-01T00:00:00Z") / 1000);
+      expect(summary.expiresAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
     });
 
     it("returns null expiration when no credit carries a valid expires_at", () => {

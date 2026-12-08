@@ -1,3 +1,5 @@
+import { coercePercent } from "./fieldValues.js";
+
 export interface ClaudeUsageWindow {
   used_percent?: number | undefined;
   reset_at?: number | undefined;
@@ -19,14 +21,8 @@ function normalizeWindow(value: unknown): ClaudeUsageWindow | null {
   if (!isRecord(value)) return null;
   const resetMs = typeof value.resets_at === "string" ? Date.parse(value.resets_at) : NaN;
   return {
-    used_percent:
-      typeof value.utilization === "number" &&
-      Number.isFinite(value.utilization) &&
-      value.utilization >= 0 &&
-      value.utilization <= 100
-        ? value.utilization
-        : undefined,
-    reset_at: Number.isFinite(resetMs) && resetMs > 0 ? resetMs / 1000 : undefined,
+    used_percent: coercePercent(value.utilization) ?? undefined,
+    reset_at: Number.isFinite(resetMs) && resetMs > 0 ? resetMs : undefined,
   };
 }
 

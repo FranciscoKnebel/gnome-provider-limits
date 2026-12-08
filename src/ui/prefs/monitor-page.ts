@@ -17,8 +17,9 @@ import {
 import { PROVIDER_META } from "../../helpers/monitor-source.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
 import { moveAdjacentValue } from "../../helpers/reorder.js";
-import type { FieldDef, FieldType } from "../../readers/base.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../readers/fields.js";
+import type { FieldDef, FieldType } from "../../readers/fieldTypes.js";
+import type { FieldValue } from "../../readers/fieldValues.js";
 import { gettext as _ } from "./gettext.js";
 import {
   bindSetting,
@@ -30,7 +31,7 @@ import {
 } from "./shared.js";
 import type { SettingsBinding } from "./shared.js";
 
-const SAMPLE_VALUES: Record<Exclude<FieldType, "timestamp">, unknown> = {
+const SAMPLE_VALUES: Record<Exclude<FieldType, "timestamp">, FieldValue> = {
   percent: 42,
   count: 109,
   tokens: 2500000,
@@ -39,7 +40,7 @@ const SAMPLE_VALUES: Record<Exclude<FieldType, "timestamp">, unknown> = {
   text: "plus",
 };
 
-function sampleValue(type: FieldType): unknown {
+function sampleValue(type: FieldType): FieldValue {
   if (type === "timestamp") return Date.now() + 5400 * 1000;
   return SAMPLE_VALUES[type];
 }

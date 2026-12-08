@@ -1,6 +1,5 @@
 import { PROVIDER_NAMES } from "../../src/constants.js";
 import { moveAdjacentValue, reorderValue } from "../../src/helpers/reorder.js";
-import type { FieldDef } from "../../src/readers/base.js";
 import {
   CLAUDE_FIELDS,
   CODEX_FIELDS,
@@ -10,6 +9,7 @@ import {
   OPENCODE_FIELDS,
   PROVIDER_FIELDS,
 } from "../../src/readers/fields.js";
+import type { FieldDef } from "../../src/readers/fieldTypes.js";
 
 describe("readers/fields & helpers/reorder", () => {
   it("exports decoupled field metadata for every provider with Limit and Telemetry categories", () => {

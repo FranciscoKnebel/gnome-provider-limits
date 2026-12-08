@@ -36,7 +36,7 @@ export async function run() {
     const fields = new Map(result.fields.map((field) => [field.name, field]));
     assertEqual(fields.get("used_percent_secondary")?.value, 25);
     assertEqual(fields.get("remaining_percent_secondary")?.value, 75);
-    assertEqual(fields.get("reset_at_secondary")?.value, 4070908800);
+    assertEqual(fields.get("reset_at_secondary")?.value, 4070908800000);
     assertEqual(fields.get("window_minutes_secondary")?.value, 10080);
     for (const field of [
       "used_percent_primary",

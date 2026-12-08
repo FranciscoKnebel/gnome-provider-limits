@@ -261,37 +261,16 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
     }
 
     const limitReached = usage ? windows.some(({ data }) => data?.status === "rate-limited") : null;
+    fields.push(this._makeField("limit_reached", limitReached, FieldStatus.OK));
+    fields.push(this._makeField("total_cost", telemetry?.totalCost ?? null, FieldStatus.OK));
     fields.push(
-      this._makeField(
-        "limit_reached",
-        limitReached,
-        limitReached !== null ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
-
-    fields.push(
-      this._makeField(
-        "total_cost",
-        telemetry?.totalCost ?? null,
-        telemetry?.totalCost !== null && telemetry?.totalCost !== undefined
-          ? FieldStatus.OK
-          : FieldStatus.UNAVAILABLE,
-      ),
-    );
-    fields.push(
-      this._makeField(
-        "sessions_count",
-        telemetry?.sessionsCount ?? null,
-        telemetry?.sessionsCount !== null && telemetry?.sessionsCount !== undefined
-          ? FieldStatus.OK
-          : FieldStatus.UNAVAILABLE,
-      ),
+      this._makeField("sessions_count", telemetry?.sessionsCount ?? null, FieldStatus.OK),
     );
     fields.push(
       this._makeField(
         "usage_source",
         usage ? "opencode.ai usage API" : telemetry ? "local disk" : null,
-        usage || telemetry ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
+        FieldStatus.OK,
       ),
     );
 

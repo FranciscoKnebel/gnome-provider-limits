@@ -78,7 +78,7 @@ describe("claudeParser", () => {
       });
 
       expect(payload?.five_hour?.used_percent).toBe(42);
-      expect(payload?.five_hour?.reset_at).toBe(1700000000);
+      expect(payload?.five_hour?.reset_at).toBe(1700000000000);
       expect(payload?.seven_day_sonnet?.used_percent).toBe(15);
       expect(payload?.seven_day?.used_percent).toBe(0);
       expect(payload?.seven_day_opus?.used_percent).toBe(90);
@@ -102,7 +102,7 @@ describe("claudeParser", () => {
       expect(normalizeClaudeUsagePayload("invalid")).toBeNull();
     });
 
-    it("keeps invalid percentages and internal-only names unavailable", () => {
+    it("rejects out-of-range percentages and keeps invalid ones unavailable", () => {
       for (const value of [-1, 101, NaN, Infinity, null]) {
         expect(
           normalizeClaudeUsagePayload({ five_hour: { utilization: value } })?.five_hour
@@ -110,7 +110,7 @@ describe("claudeParser", () => {
         ).toBeUndefined();
       }
       const payload = normalizeClaudeUsagePayload({
-        five_hour: { used_percent: 42, reset_at: 1700000000 },
+        five_hour: { used_percent: 42, reset_at: 1700000000000 },
       });
       expect(payload?.five_hour?.used_percent).toBeUndefined();
       expect(payload?.five_hour?.reset_at).toBeUndefined();

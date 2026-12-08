@@ -78,7 +78,7 @@ export async function run() {
     assertEqual(calls.length, 3);
     assertEqual(value("used_percent_credits"), 40);
     assertEqual(value("remaining_percent_credits"), 60);
-    assertEqual(value("reset_at_credits"), 1751328000);
+    assertEqual(value("reset_at_credits"), 1751328000000);
     assertEqual(value("used_percent_auto"), 25);
     assertEqual(value("used_percent_api"), 50);
     assertEqual(value("remaining_credits"), 12);
@@ -121,7 +121,7 @@ export async function run() {
     assertEqual(result.fields.find((field) => field.name === "used_percent_credits")?.value, 22);
     assertEqual(
       result.fields.find((field) => field.name === "reset_at_credits")?.value,
-      1751328000,
+      1751328000000,
     );
     reader.destroy();
   });

@@ -34,11 +34,11 @@ describe("renderer formatters", () => {
       expect(clampPercent(135)).toBe(100);
     });
 
-    it("rejects non-numeric and non-finite values", () => {
+    it("rejects non-finite and missing values", () => {
       expect(clampPercent(Number.NaN)).toBeUndefined();
       expect(clampPercent(Number.POSITIVE_INFINITY)).toBeUndefined();
       expect(clampPercent(null)).toBeUndefined();
-      expect(clampPercent("50")).toBeUndefined();
+      expect(clampPercent(undefined)).toBeUndefined();
     });
   });
 
@@ -51,11 +51,11 @@ describe("renderer formatters", () => {
       expect(clampFillRatio(1.5)).toBe(1);
     });
 
-    it("falls back to zero for non-numeric and non-finite values", () => {
+    it("falls back to zero for non-finite and missing values", () => {
       expect(clampFillRatio(Number.NaN)).toBe(0);
       expect(clampFillRatio(Number.POSITIVE_INFINITY)).toBe(0);
       expect(clampFillRatio(null)).toBe(0);
-      expect(clampFillRatio("0.5")).toBe(0);
+      expect(clampFillRatio(undefined)).toBe(0);
     });
   });
 
@@ -122,11 +122,11 @@ describe("renderer formatters", () => {
       expect(percentTone(-5)).toBe("ok");
     });
 
-    it("returns undefined for missing or non-numeric values", () => {
+    it("returns undefined for missing or non-finite values", () => {
       expect(percentTone(null)).toBeUndefined();
       expect(percentTone(undefined)).toBeUndefined();
       expect(percentTone(Number.NaN)).toBeUndefined();
-      expect(percentTone("42")).toBeUndefined();
+      expect(percentTone(Number.POSITIVE_INFINITY)).toBeUndefined();
     });
   });
 });

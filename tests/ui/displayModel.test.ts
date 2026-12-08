@@ -1,8 +1,9 @@
 import { providerRecord } from "../../src/constants.js";
 import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
-import type { FieldDef, ReaderResult } from "../../src/readers/base.js";
+import type { ReaderResult } from "../../src/readers/base.js";
 import { CODEX_FIELDS, GOOGLE_FIELDS, PROVIDER_FIELDS } from "../../src/readers/fields.js";
+import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import { deriveDisplayModel } from "../../src/ui/displayModel.js";
 import { progressResetPresentation } from "../../src/ui/panelCards.js";
 import { consumedResetNames, resetDetailText, resetSlotText } from "../../src/ui/resetModel.js";

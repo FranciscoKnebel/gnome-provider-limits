@@ -20,6 +20,7 @@ import {
   parseCodexLogBody,
   summarizeCodexResetCredits,
 } from "./codexParser.js";
+import { epochMilliseconds } from "./providerNumbers.js";
 import { ScopedReader } from "./scoped.js";
 
 const CODEX_ALL_PATHS_FAILED = "Codex: all paths failed. Run `codex login`.";
@@ -227,25 +228,16 @@ export class CodexReader extends ScopedReader<"codex"> {
         continue;
       }
       fields.push(
-        ...this._makeWindowFields(names, data),
+        ...this._makeWindowFields(names, {
+          used_percent: data.used_percent,
+          reset_at: typeof data.reset_at === "number" ? epochMilliseconds(data.reset_at) : null,
+        }),
         this._makeField(names.minutes, codexWindowMinutes(data), FieldStatus.OK),
       );
     }
 
-    fields.push(
-      this._makeField(
-        "limit_reached",
-        rl.limit_reached ?? null,
-        typeof rl.limit_reached === "boolean" ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
-    fields.push(
-      this._makeField(
-        "plan_type",
-        payload.plan_type ?? null,
-        payload.plan_type ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
+    fields.push(this._makeField("limit_reached", rl.limit_reached ?? null, FieldStatus.OK));
+    fields.push(this._makeField("plan_type", payload.plan_type ?? null, FieldStatus.OK));
     fields.push(...this._makeResetCreditFields(payload.reset_credits));
 
     return this._classifyResult(fields, pathsTried, "Codex");
@@ -255,14 +247,9 @@ export class CodexReader extends ScopedReader<"codex"> {
     resetCredits: CodexResetCredits | null | undefined,
   ): FieldResult[] {
     const summary = summarizeCodexResetCredits(resetCredits);
-    const expireStatus = summary.expiresAt !== null ? FieldStatus.OK : FieldStatus.UNAVAILABLE;
     return [
-      this._makeField(
-        "reset_credits_available",
-        summary.available,
-        summary.available !== null ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-      this._makeField("reset_credits_expire_at", summary.expiresAt, expireStatus),
+      this._makeField("reset_credits_available", summary.available, FieldStatus.OK),
+      this._makeField("reset_credits_expire_at", summary.expiresAt, FieldStatus.OK),
     ];
   }
 }
