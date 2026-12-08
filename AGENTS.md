@@ -30,26 +30,28 @@ already have a canonical name.
 ### Commands
 
 ```bash
-npm ci                    # install deps
-npm run typecheck         # tsc --noEmit for src and tests
-npm run typecheck:src     # tsc --noEmit for src
-npm run typecheck:tests   # tsc --noEmit for tests
-npm run typecheck:scripts # check scripts with @ts-check
-npm run lint              # oxlint --type-aware, fails on warnings
-npm run lint:ci           # oxlint with GitHub annotations
-npm run lint:fix          # oxlint --type-aware --fix
-npm run format            # oxfmt --write .
-npm run format:check      # oxfmt --check .
-npm run test              # Node jasmine suite
-npm run test:node         # node:test suites
-npm run test:tooling      # validates oxlint/oxfmt configuration
-npm run check:static      # typecheck + lint + format + i18n + tooling
-npm run check             # check:static + catalogs + Node + Jasmine
-npm run check:all         # check + GJS suite (skips without gjs)
-npm run build             # tsc → dist/
-npm run schema:compile    # glib-compile-schemas src/schemas
-npm run pack              # build + compile schemas + gnome-extensions pack
-npm run install:local     # pack + gnome-extensions install --force
+npm ci                       # install deps
+npm run typecheck            # tsc --noEmit for src and tests
+npm run typecheck:src        # tsc --noEmit for src
+npm run typecheck:tests      # tsc --noEmit for tests
+npm run typecheck:scripts    # check scripts with @ts-check
+npm run lint                 # oxlint --type-aware, fails on warnings
+npm run lint:ci              # oxlint with GitHub annotations
+npm run lint:fix             # oxlint --type-aware --fix
+npm run format               # oxfmt --write .
+npm run format:check         # oxfmt --check .
+npm run test                 # Node jasmine suite
+npm run test:node            # node:test suites
+npm run test:tooling         # validates oxlint/oxfmt configuration
+npm run check:static         # typecheck + lint + format + i18n + tooling
+npm run check                # check:static + catalogs + Node + Jasmine
+npm run check:all            # check + GJS suite (skips without gjs)
+npm run check:architecture   # dependency-cruiser module boundary rules
+npm run check:dead-code      # knip report for unused exports, files and deps
+npm run build                # tsc → dist/
+npm run schema:compile       # glib-compile-schemas src/schemas
+npm run pack                 # build + compile schemas + gnome-extensions pack
+npm run install:local        # pack + gnome-extensions install --force
 ```
 
 ### Landing page (GitHub Pages)

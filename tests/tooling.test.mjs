@@ -54,4 +54,6 @@ test("quality scripts enforce the configured gates", () => {
   assert.match(pkg.scripts.typecheck, /typecheck:tests/);
   assert.ok(pkg.engines?.node, "package.json must declare an engines.node range");
   assert.ok(pkg.packageManager, "package.json must pin the package manager");
+  assert.match(pkg.scripts["check:static"], /check:architecture/);
+  assert.match(pkg.scripts["check:static"], /check:dead-code/);
 });

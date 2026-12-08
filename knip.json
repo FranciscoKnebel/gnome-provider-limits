@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/extension.ts",
+    "src/prefs.ts",
+    "scripts/**/*.mjs",
+    "tests/**/*.test.ts",
+    "tests/**/*.test.mjs",
+    "tests/**/*-gjs.test.js",
+    "tests/run-gjs-tests.mjs",
+    "tests/mocks/**/*.js",
+    "tests/fixtures/**/*.mjs",
+    "tests/helpers/assert.js",
+    "tests/helpers/node-harness.mjs",
+    "tests/ui/contextFixture.ts"
+  ],
+  "project": ["src/**/*.ts", "scripts/**/*.mjs", "tests/**/*.{ts,js,mjs}"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["^gi$", "^gettext$", "^system$", "^resource$", "^semver$"],
+  "ignoreBinaries": ["^glib-compile-schemas$", "^gnome-extensions$", "^msgfmt$", "^gjs$"],
+  "ignoreIssues": {
+    "src/globals.d.ts": ["unlisted"]
+  },
+  "rules": {
+    "duplicates": "off",
+    "unresolved": "off"
+  }
+}

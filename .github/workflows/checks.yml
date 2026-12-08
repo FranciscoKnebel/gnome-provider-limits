@@ -44,6 +44,12 @@ jobs:
       - name: Tooling configuration
         run: npm run test:tooling
 
+      - name: Module boundaries
+        run: npm run check:architecture
+
+      - name: Dead code
+        run: npm run check:dead-code
+
   unit:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
