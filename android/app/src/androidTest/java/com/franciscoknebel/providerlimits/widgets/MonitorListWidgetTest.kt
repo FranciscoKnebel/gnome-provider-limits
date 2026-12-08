@@ -49,7 +49,9 @@ class MonitorListWidgetTest {
                 val row = list.adapter.getView(index, null, list)
                 assertEquals(monitor.displayName, row.findViewById<TextView>(R.id.widget_title).text.toString())
                 assertEquals(425, row.findViewById<ProgressBar>(R.id.widget_progress).progress)
-                val label = row.findViewById<View>(R.id.widget_list_row).contentDescription
+                val target = row.findViewById<View>(R.id.widget_list_row)
+                val label = target.contentDescription
+                assertTrue(target.hasOnClickListeners())
                 assertTrue(label.contains(context.getString(R.string.monitors_health_healthy)))
                 assertTrue(label.contains(context.getString(R.string.widget_reset_at, "").trim()))
             }
