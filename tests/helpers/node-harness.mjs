@@ -1,30 +1,236 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import Module, { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
 
 export { assert };
 
-export function load(path, expression, globals = {}) {
-  const compiled = ts
-    .transpileModule(readFileSync(path, "utf8"), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-    })
-    .outputText.replace(/^import[\s\S]*?;\n/gm, "")
-    .replace(/export default /g, "")
-    .replace(/export /g, "");
-  return vm.runInNewContext(`${compiled}\n;${expression}`, {
-    console,
-    Error,
-    TextEncoder,
-    TextDecoder,
-    Date,
-    Map,
-    Set,
-    Promise,
-    ...globals,
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const sourceRoot = path.join(root, "src");
+const generatedRoot = path.join(root, ".node-harness");
+
+const generic = new Proxy(function HarnessStub() {}, {
+  get(target, property) {
+    if (property === "prototype") return target.prototype;
+    if (property === "name" || property === "length") return target[property];
+    return generic;
+  },
+  apply() {
+    return generic;
+  },
+  construct() {
+    return {};
+  },
+});
+
+const gjsStub = new Proxy(Object.create(null), {
+  get(target, property) {
+    if (property === "__esModule") return true;
+    return generic;
+  },
+});
+
+function baseName(specifier) {
+  if (specifier.startsWith("gi://")) {
+    return specifier.slice("gi://".length).split("?")[0];
+  }
+  const file = specifier.split("/").pop() ?? specifier;
+  const stem = file.replace(/\.js$/, "");
+  return stem.charAt(0).toUpperCase() + stem.slice(1);
+}
+
+function isGjsBoundary(specifier) {
+  return specifier.startsWith("gi://") || specifier.startsWith("resource:///");
+}
+
+function isGenerated(filename) {
+  return typeof filename === "string" && filename.startsWith(generatedRoot + path.sep);
+}
+
+function wrapModule(real, specifier, registry) {
+  const target = real && typeof real === "object" ? real : {};
+  const moduleName = baseName(specifier);
+  const injectedModule = registry[moduleName];
+  const moduleStub =
+    injectedModule && typeof injectedModule === "object"
+      ? new Proxy(injectedModule, {
+          get(object, property) {
+            return property in object ? object[property] : generic;
+          },
+        })
+      : null;
+  return new Proxy(target, {
+    get(object, property) {
+      if (property === "__esModule") return true;
+      if (property === "default") return moduleStub ?? object.default ?? generic;
+      if (property in registry) return registry[property];
+      if (moduleStub && property in moduleStub) return moduleStub[property];
+      if (property in object) return object[property];
+      return generic;
+    },
   });
+}
+
+function topLevelNames(sourceText) {
+  const sourceFile = ts.createSourceFile(
+    "source.ts",
+    sourceText,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const names = [];
+  for (const statement of sourceFile.statements) {
+    const modifiers = statement.modifiers ?? [];
+    const isExport = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+    const isDefault = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+    if (modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword)) continue;
+    if (isExport && !isDefault) continue;
+    if (
+      (ts.isClassDeclaration(statement) ||
+        ts.isFunctionDeclaration(statement) ||
+        ts.isEnumDeclaration(statement)) &&
+      statement.name
+    ) {
+      names.push(statement.name.text);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) names.push(declaration.name.text);
+      }
+    }
+  }
+  return names;
+}
+
+function writeIfChanged(output, content) {
+  if (existsSync(output) && readFileSync(output, "utf8") === content) return;
+  const temporary = `${output}.${process.pid}.tmp`;
+  writeFileSync(temporary, content);
+  renameSync(temporary, output);
+}
+
+const inlineMap = /sourceMappingURL=data:application\/json;base64,([A-Za-z0-9+/=]+)/;
+
+function withAbsoluteSources(compiled, source) {
+  const match = inlineMap.exec(compiled);
+  if (!match) return compiled;
+  const map = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
+  map.sources = [source];
+  const encoded = Buffer.from(JSON.stringify(map)).toString("base64");
+  return compiled.replace(match[0], `sourceMappingURL=data:application/json;base64,${encoded}`);
+}
+
+function emitGeneratedModules() {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (entry.endsWith(".ts") && !entry.endsWith(".d.ts")) files.push(full);
+    }
+  };
+  walk(sourceRoot);
+  for (const source of files) {
+    const relative = path.relative(root, source);
+    const output = path.join(generatedRoot, relative.replace(/\.ts$/, ".cjs"));
+    mkdirSync(path.dirname(output), { recursive: true });
+    const sourceText = readFileSync(source, "utf8");
+    const rawCompiled = ts.transpileModule(sourceText, {
+      fileName: source,
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+        esModuleInterop: false,
+        inlineSourceMap: true,
+        inlineSources: true,
+        verbatimModuleSyntax: false,
+      },
+    }).outputText;
+    const compiled = withAbsoluteSources(rawCompiled, source);
+    const names = topLevelNames(sourceText);
+    const locals = `Object.assign(exports, { ${names.join(", ")} });\n`;
+    const marker = "//# sourceMappingURL=";
+    const markerAt = compiled.lastIndexOf(marker);
+    const head = markerAt < 0 ? compiled : compiled.slice(0, markerAt);
+    const tail = markerAt < 0 ? "" : compiled.slice(markerAt);
+    writeIfChanged(output, `${head}${locals}${tail}`);
+  }
+}
+
+emitGeneratedModules();
+
+const gjsGlobals = ["log", "logError", "print", "printerr"];
+const nativeConsole = globalThis.console;
+for (const name of gjsGlobals) {
+  if (!(name in globalThis)) globalThis[name] = () => {};
+}
+
+const originalLoad = Module._load;
+let activeRegistry = {};
+
+Module._load = function harnessLoad(request, parent, isMain) {
+  if (!isGenerated(parent?.filename)) {
+    return originalLoad.call(this, request, parent, isMain);
+  }
+  if (isGjsBoundary(request)) {
+    return wrapModule(gjsStub, request, activeRegistry);
+  }
+  const mapped =
+    request.startsWith(".") && request.endsWith(".js")
+      ? `${request.slice(0, -".js".length)}.cjs`
+      : request;
+  const real = originalLoad.call(this, mapped, parent, isMain);
+  return wrapModule(real, mapped, activeRegistry);
+};
+
+function clearGeneratedCache() {
+  for (const key of Object.keys(require.cache)) {
+    if (key.startsWith(generatedRoot + path.sep)) delete require.cache[key];
+  }
+}
+
+function evaluate(expression, scope) {
+  const destructured = /^\(\{\s*([^}]*?)\s*\}\)$/.exec(expression);
+  if (destructured) {
+    const result = {};
+    for (const name of destructured[1].split(",")) {
+      const key = name.trim();
+      if (key) result[key] = scope[key];
+    }
+    return result;
+  }
+  const identifier = /^[A-Za-z_$][\w$]*$/.exec(expression)?.[0];
+  if (identifier) {
+    if (identifier in scope) return scope[identifier];
+    if ("default" in scope) return scope.default;
+  }
+  throw new Error(`Unsupported harness expression: ${expression}`);
+}
+
+export function load(source, expression, globals = {}) {
+  activeRegistry = { ...globals };
+  for (const name of gjsGlobals) {
+    if (name in globals) globalThis[name] = globals[name];
+  }
+  if (globals.console) {
+    globalThis.console = Object.assign(Object.create(nativeConsole), globals.console);
+  }
+  clearGeneratedCache();
+  const generated = path.join(generatedRoot, path.relative(root, source).replace(/\.ts$/, ".cjs"));
+  const exports = require(generated);
+  return evaluate(expression, { ...globals, ...exports });
 }
 
 export function timers() {
