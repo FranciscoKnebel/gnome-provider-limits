@@ -91,6 +91,7 @@ jobs:
         with:
           name: Provider Limits ${{ github.ref_name }}
           body_path: android/RELEASE_NOTES.md
+          make_latest: "false"
           files: |
             release-assets/*.apk
             release-assets/*.sha256
