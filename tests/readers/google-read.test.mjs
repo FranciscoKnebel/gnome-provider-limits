@@ -56,7 +56,7 @@ function setup({
     SubprocessTimeoutError: Timeout,
     async runSubprocess(args, options) {
       calls.push({ args, options });
-      return run(options);
+      return run(options, args);
     },
   });
   const sources = new GoogleQuotaSources();
@@ -181,6 +181,47 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
   assert.equal(await secondReader.read(), current.value);
   assert.equal(calls.length, 1);
   secondReader.destroy();
+});
+
+test("a surviving Monitor refreshes through its own path after an alias is removed", async () => {
+  const executable = "/opt/bin/agy";
+  const alias = "/opt/link/agy";
+  let aliasExists = true;
+  const { reader, createReader, calls } = setup({
+    config: { cliPath: alias },
+    identify: (path) => (path === alias ? executable : path),
+    run: (_options, [path]) => {
+      if (path === alias && !aliasExists) throw new CliError("Executable missing.", 127);
+      return { stdout: usageJson };
+    },
+  });
+  const survivor = createReader({ id: "google-surviving", cliPath: executable });
+  await Promise.all([reader.read(), survivor.read()]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].args[0], alias);
+
+  reader.destroy();
+  aliasExists = false;
+  assert.equal((await survivor.read({ force: true })).status, "partial");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].args[0], executable);
+  survivor.destroy();
+});
+
+test("an executable replaced in place shares a new probe with existing Monitors", async () => {
+  let fileIdentity = "original";
+  const { reader, createReader, calls } = setup({ identify: () => fileIdentity });
+  await reader.read();
+  fileIdentity = "replacement";
+  const added = createReader({ id: "google-added" });
+  const [existing, latest] = await Promise.all([
+    reader.read({ force: true }),
+    added.read({ force: true }),
+  ]);
+  assert.equal(calls.length, 2);
+  assert.equal(existing, latest);
+  reader.destroy();
+  added.destroy();
 });
 
 test("distinct executables keep separate probes and last leases release their source", async () => {

@@ -1,4 +1,4 @@
-import type Gio from "gi://Gio";
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { gettext as _ } from "../helpers/gettext.js";
@@ -24,6 +24,26 @@ const CLI_TIMEOUT_SECONDS = 30;
 export const CLI_PATHS_TRIED = ["antigravity-cli"];
 // The log override is a startup flag and must precede the subcommand.
 const CLI_USAGE_ARGS = ["--log-file", "/dev/null", "usage", "--json"];
+
+export interface GoogleExecutable {
+  readonly path: string;
+  readonly identity: string;
+}
+
+export function resolveGoogleExecutable(path: string): GoogleExecutable {
+  try {
+    const info = Gio.File.new_for_path(path).query_info(
+      "id::file",
+      Gio.FileQueryInfoFlags.NONE,
+      null,
+    );
+    const identity = info.get_attribute_string("id::file");
+    if (identity) return { path, identity };
+  } catch {
+    // The executable can disappear after path lookup.
+  }
+  return { path, identity: GLib.canonicalize_filename(path, null) };
+}
 
 const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> = {
   session: {
@@ -75,7 +95,6 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
 
   constructor(
     monitor: MonitorConfig<"google">,
-    private readonly executable: string,
     private readonly home: string,
     private predecessor: Promise<void> | null = null,
   ) {
@@ -100,7 +119,9 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
     super.destroy();
   }
 
-  async read(options?: ReadOptions): Promise<ReaderResult> {
+  async read(options?: ReadOptions & { executable?: GoogleExecutable }): Promise<ReaderResult> {
+    const executable = options?.executable;
+    if (!executable) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
     if (this._pending) return this._pending;
     const recent = this._recentProbe;
     if (!options?.force && recent && GLib.get_monotonic_time() < recent.refreshAt) {
@@ -108,7 +129,7 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
     }
 
     const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
-      const result = await this._probeUsage(cancellable);
+      const result = await this._probeUsage(executable, cancellable);
       this._assertActive(cancellable);
       this._recentProbe = {
         result,
@@ -134,16 +155,20 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
     );
   }
 
-  private async _probeUsage(cancellable: Gio.Cancellable): Promise<ReaderResult | null> {
+  private async _probeUsage(
+    executable: GoogleExecutable,
+    cancellable: Gio.Cancellable,
+  ): Promise<ReaderResult | null> {
     if (this.predecessor) {
       await this.predecessor;
       this.predecessor = null;
       this._assertActive(cancellable);
+      if (resolveGoogleExecutable(executable.path).identity !== executable.identity) return null;
     }
 
     let stdout: string;
     try {
-      ({ stdout } = await runSubprocess([this.executable, ...CLI_USAGE_ARGS], {
+      ({ stdout } = await runSubprocess([executable.path, ...CLI_USAGE_ARGS], {
         cwd: this.home,
         env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true", LC_ALL: "C" },
         timeoutSeconds: CLI_TIMEOUT_SECONDS,

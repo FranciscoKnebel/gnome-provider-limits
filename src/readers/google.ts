@@ -1,10 +1,15 @@
-import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { expandHomePath } from "../helpers/paths.js";
 import { BaseReader, type ReadOptions, type ReaderResult } from "./base.js";
-import { CLI_PATHS_TRIED, cliNotFoundMessage, GoogleQuotaSource } from "./googleQuota.js";
+import {
+  CLI_PATHS_TRIED,
+  cliNotFoundMessage,
+  type GoogleExecutable,
+  GoogleQuotaSource,
+  resolveGoogleExecutable,
+} from "./googleQuota.js";
 
 interface SharedQuotaSource {
   readonly source: GoogleQuotaSource;
@@ -13,38 +18,27 @@ interface SharedQuotaSource {
 }
 
 interface QuotaSourceLease {
-  readonly executable: string;
+  readonly executable: GoogleExecutable;
   readonly home: string;
   readonly source: GoogleQuotaSource;
   release(): void;
 }
 
-function executableIdentity(executable: string): string {
-  try {
-    const info = Gio.File.new_for_path(executable).query_info(
-      "id::file",
-      Gio.FileQueryInfoFlags.NONE,
-      null,
-    );
-    const identity = info.get_attribute_string("id::file");
-    if (identity) return identity;
-  } catch {
-    // The executable can disappear after path lookup.
-  }
-  return GLib.canonicalize_filename(executable, null);
-}
-
 export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
 
-  acquire(monitor: MonitorConfig<"google">, executable: string, home: string): QuotaSourceLease {
-    const key = JSON.stringify([executableIdentity(executable), home]);
+  acquire(
+    monitor: MonitorConfig<"google">,
+    executable: GoogleExecutable,
+    home: string,
+  ): QuotaSourceLease {
+    const key = JSON.stringify([executable.identity, home]);
     const previous = this._sources.get(key);
     const entry =
       previous && previous.readerCount > 0
         ? previous
         : {
-            source: new GoogleQuotaSource(monitor, executable, home, previous?.draining),
+            source: new GoogleQuotaSource(monitor, home, previous?.draining),
             readerCount: 0,
             draining: null,
           };
@@ -92,17 +86,29 @@ export class GoogleReader extends BaseReader<"google"> {
 
     const home = GLib.get_home_dir();
     const customPath = expandHomePath(this.monitor.cliPath.trim(), home);
-    const executable = customPath
+    const path = customPath
       ? GLib.find_program_in_path(customPath)
       : (GLib.find_program_in_path("agy") ?? GLib.find_program_in_path(`${home}/.local/bin/agy`));
-    if (this._lease?.executable !== executable || this._lease?.home !== home) {
+
+    if (!path) {
       this._lease?.release();
-      this._lease = executable ? this.sources.acquire(this.monitor, executable, home) : null;
+      this._lease = null;
+      return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
     }
 
-    const lease = this._lease;
-    if (!lease) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
-    const result = await lease.source.read(options);
+    const executable = resolveGoogleExecutable(path);
+    let lease = this._lease;
+    if (
+      lease?.executable.path !== executable.path ||
+      lease.executable.identity !== executable.identity ||
+      lease.home !== home
+    ) {
+      lease?.release();
+      lease = this.sources.acquire(this.monitor, executable, home);
+      this._lease = lease;
+    }
+
+    const result = await lease.source.read({ ...options, executable });
     if (this._lease !== lease) throw new Error("Google Reader source changed");
     return result;
   }
