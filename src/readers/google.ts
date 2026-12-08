@@ -6,7 +6,6 @@ import { BaseReader, type ReadOptions, type ReaderResult } from "./base.js";
 import {
   CLI_PATHS_TRIED,
   cliNotFoundMessage,
-  type GoogleExecutable,
   GoogleQuotaSource,
   resolveGoogleExecutable,
 } from "./googleQuota.js";
@@ -18,7 +17,7 @@ interface SharedQuotaSource {
 }
 
 interface QuotaSourceLease {
-  readonly executable: GoogleExecutable;
+  readonly identity: string;
   readonly home: string;
   readonly source: GoogleQuotaSource;
   release(): void;
@@ -27,12 +26,8 @@ interface QuotaSourceLease {
 export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
 
-  acquire(
-    monitor: MonitorConfig<"google">,
-    executable: GoogleExecutable,
-    home: string,
-  ): QuotaSourceLease {
-    const key = JSON.stringify([executable.identity, home]);
+  acquire(monitor: MonitorConfig<"google">, identity: string, home: string): QuotaSourceLease {
+    const key = JSON.stringify([identity, home]);
     const previous = this._sources.get(key);
     const entry =
       previous && previous.readerCount > 0
@@ -45,7 +40,7 @@ export class GoogleQuotaSources {
     entry.readerCount++;
     this._sources.set(key, entry);
     return {
-      executable,
+      identity,
       home,
       source: entry.source,
       release: () => {
@@ -98,13 +93,9 @@ export class GoogleReader extends BaseReader<"google"> {
 
     const executable = resolveGoogleExecutable(path);
     let lease = this._lease;
-    if (
-      lease?.executable.path !== executable.path ||
-      lease.executable.identity !== executable.identity ||
-      lease.home !== home
-    ) {
+    if (lease?.identity !== executable.identity || lease.home !== home) {
       lease?.release();
-      lease = this.sources.acquire(this.monitor, executable, home);
+      lease = this.sources.acquire(this.monitor, executable.identity, home);
       this._lease = lease;
     }
 

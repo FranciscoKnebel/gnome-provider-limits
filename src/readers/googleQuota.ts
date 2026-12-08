@@ -90,7 +90,7 @@ function cliBlockingMessage(error: unknown): string | null {
 }
 
 export class GoogleQuotaSource extends ScopedReader<"google"> {
-  private _pending: Promise<ReaderResult> | null = null;
+  private _pending: { result: Promise<ReaderResult>; paths: Set<string> } | null = null;
   private _recentProbe: { result: ReaderResult | null; refreshAt: number } | null = null;
 
   constructor(
@@ -102,7 +102,7 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
   }
 
   close(): Promise<void> | null {
-    const pending = this._pending;
+    const pending = this._pending?.result;
     this.destroy();
     return pending
       ? pending.then(
@@ -122,14 +122,34 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
   async read(options?: ReadOptions & { executable?: GoogleExecutable }): Promise<ReaderResult> {
     const executable = options?.executable;
     if (!executable) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
-    if (this._pending) return this._pending;
+    if (this._pending) {
+      this._pending.paths.add(executable.path);
+      return this._pending.result;
+    }
     const recent = this._recentProbe;
     if (!options?.force && recent && GLib.get_monotonic_time() < recent.refreshAt) {
       return this._resolveProbeResult(recent.result);
     }
 
+    const paths = new Set([executable.path]);
     const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
-      const result = await this._probeUsage(executable, cancellable);
+      let path = executable.path;
+      if (this.predecessor) {
+        await this.predecessor;
+        this.predecessor = null;
+        this._assertActive(cancellable);
+        const available = Array.from(paths).find((candidate) => {
+          const resolved = GLib.find_program_in_path(candidate);
+          return (
+            resolved !== null && resolveGoogleExecutable(resolved).identity === executable.identity
+          );
+        });
+        if (available === undefined) {
+          return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
+        }
+        path = available;
+      }
+      const result = await this._probeUsage(path, cancellable);
       this._assertActive(cancellable);
       this._recentProbe = {
         result,
@@ -137,7 +157,7 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
       };
       return this._resolveProbeResult(result);
     });
-    this._pending = pending;
+    this._pending = { result: pending, paths };
     try {
       return await pending;
     } finally {
@@ -156,19 +176,12 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
   }
 
   private async _probeUsage(
-    executable: GoogleExecutable,
+    path: string,
     cancellable: Gio.Cancellable,
   ): Promise<ReaderResult | null> {
-    if (this.predecessor) {
-      await this.predecessor;
-      this.predecessor = null;
-      this._assertActive(cancellable);
-      if (resolveGoogleExecutable(executable.path).identity !== executable.identity) return null;
-    }
-
     let stdout: string;
     try {
-      ({ stdout } = await runSubprocess([executable.path, ...CLI_USAGE_ARGS], {
+      ({ stdout } = await runSubprocess([path, ...CLI_USAGE_ARGS], {
         cwd: this.home,
         env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true", LC_ALL: "C" },
         timeoutSeconds: CLI_TIMEOUT_SECONDS,

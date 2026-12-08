@@ -224,6 +224,20 @@ test("an executable replaced in place shares a new probe with existing Monitors"
   added.destroy();
 });
 
+test("changing the resolved alias preserves the source cooldown and refreshes using the current path", async () => {
+  let path = "/opt/bin/agy";
+  const { reader, calls } = setup({ find: () => path, identify: () => "same-file" });
+  const first = await reader.read();
+
+  path = "/opt/alias/agy";
+  assert.equal(await reader.read(), first);
+  assert.equal(calls.length, 1);
+  await reader.read({ force: true });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].args[0], path);
+  reader.destroy();
+});
+
 test("distinct executables keep separate probes and last leases release their source", async () => {
   const { reader, createReader, calls } = setup();
   const other = createReader({ id: "google-other", cliPath: "/other/agy" });
@@ -273,6 +287,57 @@ test("a replacement waits for CLI cancellation even if another waiting Monitor w
   );
   replacement.destroy();
 });
+
+for (const joinsDuringDrain of [true, false]) {
+  test(`a disappeared alias leaves the valid path available (joins during drain: ${joinsDuringDrain})`, async () => {
+    const executable = "/opt/bin/agy";
+    const alias = "/opt/link/agy";
+    let aliasAvailable = true;
+    let finishFirst;
+    let started = 0;
+    const { reader, createReader, calls } = setup({
+      find: (program) => {
+        if (program === alias && !aliasAvailable) return null;
+        return program === "agy" ? executable : program;
+      },
+      identify: (program) => (program === alias ? executable : program),
+      run: () => {
+        started++;
+        if (started === 1) {
+          return new Promise((resolve) => {
+            finishFirst = resolve;
+          });
+        }
+        return { stdout: usageJson };
+      },
+    });
+    const retiring = Promise.allSettled([reader.read()]);
+    reader.destroy();
+
+    const first = createReader({ id: "google-alias", cliPath: alias });
+    const waiting = first.read();
+    const survivor = createReader({ id: "google-survivor", cliPath: executable });
+    const joined = joinsDuringDrain ? survivor.read() : null;
+    assert.equal(calls.length, 1);
+    aliasAvailable = false;
+    finishFirst({ stdout: usageJson });
+    await retiring;
+
+    const firstResult = await waiting;
+    if (joined) {
+      assert.equal(firstResult, await joined);
+      assert.equal(firstResult.status, "partial");
+    } else {
+      assert.equal(firstResult.status, "error");
+      assert.equal(calls.length, 1);
+      assert.equal((await survivor.read()).status, "partial");
+    }
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].args[0], executable);
+    first.destroy();
+    survivor.destroy();
+  });
+}
 
 for (const [stderr, exitCode, message] of [
   ['Error: unexpected argument "usage".', 1, /update.*1\.5\.22/i],
