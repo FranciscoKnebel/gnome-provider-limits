@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
 import {
   codexWindowMinutes,
@@ -10,7 +9,7 @@ import {
   summarizeCodexResetCredits,
 } from "../../src/readers/codexParser.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = __dirname;
 const fixtures = join(here, "..", "..", "..", "tests", "fixtures");
 
 function fixture(name: string): string {
@@ -183,7 +182,7 @@ describe("codexParser", () => {
       const summary = summarizeCodexResetCredits(normalizeCodexResetCredits(raw));
 
       expect(summary.available).toBe(2);
-      expect(summary.expiresAt).toBe(Math.floor(Date.parse("2026-10-04T00:46:13Z") / 1000));
+      expect(summary.expiresAt).toBe(Date.parse("2026-10-04T00:46:13Z"));
     });
 
     it("ignores expiration of credits not available", () => {
@@ -196,7 +195,7 @@ describe("codexParser", () => {
       });
 
       expect(summary.available).toBe(1);
-      expect(summary.expiresAt).toBe(Math.floor(Date.parse("2026-11-30T12:00:00Z") / 1000));
+      expect(summary.expiresAt).toBe(Date.parse("2026-11-30T12:00:00Z"));
     });
 
     it("falls back to counting credits when available_count is missing", () => {
@@ -209,7 +208,19 @@ describe("codexParser", () => {
       });
 
       expect(summary.available).toBe(2);
-      expect(summary.expiresAt).toBe(Math.floor(Date.parse("2026-12-01T00:00:00Z") / 1000));
+      expect(summary.expiresAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
+    });
+
+    it("ignores epoch and pre-epoch expirations when another credit has a valid expiration", () => {
+      const summary = summarizeCodexResetCredits({
+        credits: [
+          { expires_at: "1969-12-31T23:59:59Z" },
+          { expires_at: "1970-01-01T00:00:00Z" },
+          { expires_at: "2026-12-01T00:00:00Z" },
+        ],
+      });
+
+      expect(summary.expiresAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
     });
 
     it("returns null expiration when no credit carries a valid expires_at", () => {

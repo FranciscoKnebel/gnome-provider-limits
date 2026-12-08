@@ -1,6 +1,13 @@
 import type { ProviderName } from "../constants.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
-import type { FieldName } from "./fields.js";
+import { type FieldName, PROVIDER_FIELDS } from "./fields.js";
+import type { FieldType } from "./fieldTypes.js";
+import {
+  coerceFieldValue,
+  coercePercent,
+  coerceTimestamp,
+  type FieldValue,
+} from "./fieldValues.js";
 
 export const LAST_GOOD_MAX_AGE_MS = 30 * 60 * 1000;
 
@@ -20,25 +27,6 @@ export enum FieldStatus {
   ERROR = "error",
 }
 
-export type FieldType = "percent" | "count" | "tokens" | "cost" | "timestamp" | "bool" | "text";
-
-/** Whether a percent field reports used share or remaining share of its window. */
-export type FieldValueKind = "used" | "remaining";
-
-export type FieldZone = "status" | "panel";
-
-export type FieldCategory = "limit" | "telemetry";
-
-export interface FieldDef<TName extends string = string> {
-  readonly name: TName;
-  readonly label: string;
-  readonly type: FieldType;
-  readonly category: FieldCategory;
-  readonly resetField?: string;
-  /** For percent fields, the direction of the stored value. Absent means "used". */
-  readonly valueKind?: FieldValueKind;
-}
-
 /** Full typed names for the two fields of a used/remaining percent pair. */
 export interface PercentFieldNames<P extends ProviderName> {
   readonly used: FieldName<P>;
@@ -50,11 +38,16 @@ export interface WindowFieldNames<P extends ProviderName> extends PercentFieldNa
   readonly reset: FieldName<P>;
 }
 
-export interface FieldResult<T = unknown, TName extends string = string> {
+export interface FieldResult<TName extends string = string> {
   readonly name: TName;
-  readonly value: T | null;
+  readonly value: FieldValue | null;
   readonly status: FieldStatus;
   readonly error?: string | null;
+}
+
+const FIELD_TYPES = new Map<string, FieldType>();
+for (const defs of Object.values(PROVIDER_FIELDS)) {
+  for (const def of defs) FIELD_TYPES.set(def.name, def.type);
 }
 
 export interface ReaderResult {
@@ -82,12 +75,6 @@ export interface ReadOptions {
 
 export type AbsentFieldStatus = FieldStatus.UNAVAILABLE | FieldStatus.NOT_APPLICABLE;
 
-export function hasUsableFieldValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false;
-  if (typeof value === "number") return Number.isFinite(value);
-  return true;
-}
-
 export function fieldStatusDegrades(status: FieldStatus): boolean {
   return status === FieldStatus.UNAVAILABLE || status === FieldStatus.ERROR;
 }
@@ -105,18 +92,19 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
 
   destroy(): void {}
 
-  /** OK requires a renderable value; null, undefined and non-finite numbers become UNAVAILABLE. */
-  protected _makeField<T, Name extends FieldName<P>>(
+  /** A field carrying OK always holds a value valid for its declared FieldType. */
+  protected _makeField<Name extends FieldName<P>>(
     name: Name,
-    value: T | null | undefined,
+    value: unknown,
     status: FieldStatus,
     error?: string | null,
-  ): FieldResult<T, Name> {
+  ): FieldResult<Name> {
+    const type = FIELD_TYPES.get(name);
+    const normalized = type === undefined ? null : (coerceFieldValue(type, value) ?? null);
     return {
       name,
-      value: value ?? null,
-      status:
-        status === FieldStatus.OK && !hasUsableFieldValue(value) ? FieldStatus.UNAVAILABLE : status,
+      value: normalized,
+      status: status === FieldStatus.OK && normalized === null ? FieldStatus.UNAVAILABLE : status,
       error: error ?? null,
     };
   }
@@ -126,11 +114,10 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     usedPct: number | null | undefined,
     status: FieldStatus,
   ): [FieldResult, FieldResult] {
-    const hasUsedPct = typeof usedPct === "number" && Number.isFinite(usedPct);
-    const fieldStatus = hasUsedPct ? status : FieldStatus.UNAVAILABLE;
+    const used = coercePercent(usedPct);
     return [
-      this._makeField(names.used, hasUsedPct ? usedPct : null, fieldStatus),
-      this._makeField(names.remaining, hasUsedPct ? 100 - usedPct : null, fieldStatus),
+      this._makeField(names.used, used, status),
+      this._makeField(names.remaining, used === null ? null : 100 - used, status),
     ];
   }
 
@@ -150,7 +137,7 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     data:
       | {
           used_percent?: number | null | undefined;
-          reset_at?: number | string | null | undefined;
+          reset_at?: number | null | undefined;
         }
       | null
       | undefined,
@@ -159,14 +146,11 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     if (!data) {
       return this._makeAbsentWindowFields(names, FieldStatus.UNAVAILABLE);
     }
-    const percentStatus =
-      typeof data.used_percent === "number" && Number.isFinite(data.used_percent)
-        ? FieldStatus.OK
-        : FieldStatus.UNAVAILABLE;
-    const resolvedResetStatus = data.reset_at != null ? FieldStatus.OK : resetStatus;
+    const resetStatusResolved =
+      coerceTimestamp(data.reset_at) !== null ? FieldStatus.OK : resetStatus;
     return [
-      ...this._makePercentFieldPair(names, data.used_percent ?? null, percentStatus),
-      this._makeField(names.reset, data.reset_at ?? null, resolvedResetStatus),
+      ...this._makePercentFieldPair(names, data.used_percent ?? null, FieldStatus.OK),
+      this._makeField(names.reset, data.reset_at ?? null, resetStatusResolved),
     ];
   }
 

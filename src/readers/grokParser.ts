@@ -1,3 +1,5 @@
+import { capProviderPercent } from "./providerNumbers.js";
+
 export interface GrokUsage {
   usedPercent: number | null;
   resetAt: number | null;
@@ -34,10 +36,10 @@ export function parseGrokAuth(text: string, now = Date.now()): GrokAuth | null {
     if (token.startsWith("xai-") || /\s/.test(token)) return null;
     if (entry.expires_at != null) {
       const expiresAt = timestamp(entry.expires_at);
-      if (expiresAt === null || expiresAt * 1000 <= now) return null;
+      if (expiresAt === null || expiresAt <= now) return null;
     } else if (entry.create_time != null) {
       const createdAt = timestamp(entry.create_time);
-      if (createdAt === null || (createdAt + 30 * 86400) * 1000 <= now) return null;
+      if (createdAt === null || createdAt + 30 * 86400000 <= now) return null;
     }
     return {
       token,
@@ -55,7 +57,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function timestamp(value: unknown): number | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const ms = Date.parse(value);
-  return Number.isFinite(ms) && ms > 0 ? ms / 1000 : null;
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
 
 function prepaidDollars(value: unknown): number | null {
@@ -73,10 +75,7 @@ export function normalizeGrokUsagePayload(raw: unknown): GrokUsage | null {
   if (!isRecord(raw) || !isRecord(raw.config)) return null;
   const config = raw.config;
   const percent = config.creditUsagePercent;
-  let usedPercent =
-    typeof percent === "number" && Number.isFinite(percent) && percent >= 0
-      ? Math.min(100, percent)
-      : null;
+  let usedPercent = capProviderPercent(percent);
   const current = isRecord(config.currentPeriod) ? config.currentPeriod : null;
   if (config.creditUsagePercent == null && !current) {
     const used = prepaidDollars(config.used);

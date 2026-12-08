@@ -72,6 +72,24 @@ Field can raise urgency even when it is not selected. Missing usage stays
 unavailable, not zero.
 _Avoid_: Null field, missing value, absent metric.
 
+**Field Value Contract**:
+The one rule deciding whether a raw Reader value is usable. `coerceFieldValue()`
+in `src/readers/fieldValues.ts` maps each `FieldType` to one coercer and returns
+`FieldValueFor<T> | null` for that type; `FieldValueFor<T>` in
+`src/readers/fieldTypes.d.ts` is the type-level companion. `_makeField()`
+resolves the declared type from `PROVIDER_FIELDS` by field name, applies the
+coercer, stores the normalized `FieldValue` and degrades `OK` to `UNAVAILABLE`
+when it fails. `FieldResult.value` stays the `FieldValue` union, so `formatField`
+performs one explicit primitive conversion per renderer. `coerceTimestamp`
+validates timestamps in milliseconds, the canonical unit used by Readers and
+renderers. Readers convert provider-specific units before publishing Fields.
+`coercePercent` validates the 0 to 100 range at the boundary. Cursor and Grok
+cap provider-reported usage at 100 when it exceeds the limit.
+Renderers trust `FieldStatus.OK` instead of re-validating. The epoch helper
+(`epochMilliseconds`) lives in `src/readers/providerNumbers.ts`; widget geometry
+clamps live in `src/ui/fieldRows.ts`. Neither is part of this contract.
+_Avoid_: Validator, coercion helper.
+
 **Display Status**:
 The Reader Result status after excluding `DISABLED` and applying the configured
 Field policy. A `PARTIAL` result becomes `OK` when no selected Field degrades

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import {
   GOOGLE_CLOUDCODE_DAILY_URL,
@@ -212,17 +213,17 @@ describe("normalizeGoogleQuotaSummary", () => {
   it("normalizes the sanitized retrieveUserQuotaSummary fixture and suppresses idle 5h placeholder reset", () => {
     const raw = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/google-quota-summary.json", import.meta.url),
+        new URL("../../../tests/fixtures/google-quota-summary.json", pathToFileURL(__filename)),
         "utf8",
       ),
     );
     const usage = normalizeGoogleQuotaSummary(raw, NOW);
 
     expect(usage).toEqual({
-      session: presentWindow(4, presentReset(Date.parse("2026-04-20T05:10:00Z") / 1000)),
-      weekly: presentWindow(28, presentReset(Date.parse("2026-04-24T12:00:00Z") / 1000)),
+      session: presentWindow(4, presentReset(Date.parse("2026-04-20T05:10:00Z"))),
+      weekly: presentWindow(28, presentReset(Date.parse("2026-04-24T12:00:00Z"))),
       thirdPartySession: presentWindow(0, idleReset()),
-      thirdPartyWeekly: presentWindow(15, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
+      thirdPartyWeekly: presentWindow(15, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
       limitReached: false,
     });
   });
@@ -230,7 +231,10 @@ describe("normalizeGoogleQuotaSummary", () => {
   it("normalizes a weekly-only plan without inventing 5h windows", () => {
     const raw = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/google-quota-summary-weekly-only.json", import.meta.url),
+        new URL(
+          "../../../tests/fixtures/google-quota-summary-weekly-only.json",
+          pathToFileURL(__filename),
+        ),
         "utf8",
       ),
     );
@@ -240,7 +244,7 @@ describe("normalizeGoogleQuotaSummary", () => {
       session: unreportedWindow(),
       weekly: presentWindow(0, idleReset()),
       thirdPartySession: unreportedWindow(),
-      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-01-26T00:00:00Z") / 1000)),
+      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-01-26T00:00:00Z"))),
       limitReached: true,
     });
   });
@@ -284,7 +288,7 @@ describe("normalizeGoogleQuotaSummary", () => {
 
     expect(usage?.session).toEqual(malformedWindow());
     expect(usage?.weekly).toEqual(
-      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z") / 1000)),
+      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z"))),
     );
   });
 
@@ -310,7 +314,7 @@ describe("normalizeGoogleQuotaSummary", () => {
 
     expect(usage?.session).toEqual(disabledWindow());
     expect(usage?.weekly).toEqual(
-      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z") / 1000)),
+      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z"))),
     );
   });
 
@@ -386,7 +390,7 @@ describe("normalizeGoogleQuotaSummary", () => {
     );
 
     expect(usage?.session).toEqual(
-      presentWindow(10, presentReset(Date.parse("2026-04-20T06:00:00Z") / 1000)),
+      presentWindow(10, presentReset(Date.parse("2026-04-20T06:00:00Z"))),
     );
   });
 
@@ -445,10 +449,10 @@ describe("normalizeGoogleQuotaSummary", () => {
     );
 
     expect(usage).toEqual({
-      session: presentWindow(75, presentReset(Date.parse("2026-04-20T05:30:00Z") / 1000)),
-      weekly: presentWindow(30, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
-      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z") / 1000)),
-      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
+      session: presentWindow(75, presentReset(Date.parse("2026-04-20T05:30:00Z"))),
+      weekly: presentWindow(30, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
+      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z"))),
+      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
       limitReached: true,
     });
   });
@@ -525,9 +529,9 @@ describe("normalizeGoogleAvailableModels", () => {
     );
 
     expect(usage).toEqual({
-      session: presentWindow(20, presentReset(Date.parse("2026-04-20T05:00:00Z") / 1000)),
-      weekly: presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
-      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z") / 1000)),
+      session: presentWindow(20, presentReset(Date.parse("2026-04-20T05:00:00Z"))),
+      weekly: presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
+      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z"))),
       thirdPartyWeekly: presentWindow(0, idleReset()),
       limitReached: false,
     });
@@ -562,10 +566,10 @@ describe("normalizeGoogleAvailableModels", () => {
     );
 
     expect(usage?.session).toEqual(
-      presentWindow(40, presentReset(Date.parse("2026-04-20T06:00:00Z") / 1000)),
+      presentWindow(40, presentReset(Date.parse("2026-04-20T06:00:00Z"))),
     );
     expect(usage?.weekly).toEqual(
-      presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
+      presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
     );
     expect(usage?.thirdPartySession).toEqual(malformedWindow());
     expect(usage?.thirdPartyWeekly).toEqual(unreportedWindow());
@@ -658,7 +662,7 @@ describe("hasActiveGoogleUsage, mergeGoogleUsage & parseGoogleTier", () => {
   it("parses the captured Starter tier capability", () => {
     const raw = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/google-tier-starter.json", import.meta.url),
+        new URL("../../../tests/fixtures/google-tier-starter.json", pathToFileURL(__filename)),
         "utf8",
       ),
     );

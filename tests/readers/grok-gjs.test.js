@@ -115,7 +115,7 @@ export async function run() {
     const value = (name) => result.fields.find((field) => field.name === name)?.value;
     assertEqual(result.status, "partial");
     assertEqual(value("used_percent_credits"), 54);
-    assertEqual(value("reset_at_credits"), Date.parse(resetAt) / 1000);
+    assertEqual(value("reset_at_credits"), Date.parse(resetAt));
     reader.destroy();
   });
 

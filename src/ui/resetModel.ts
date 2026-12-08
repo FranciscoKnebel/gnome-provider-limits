@@ -1,13 +1,15 @@
 import { formatField } from "../formatters.js";
-import type { FieldDef, FieldZone, ReaderResult } from "../readers/base.js";
-import { FieldStatus, hasUsableFieldValue } from "../readers/base.js";
+import type { ReaderResult } from "../readers/base.js";
+import { FieldStatus } from "../readers/base.js";
+import type { FieldDef, FieldZone } from "../readers/fieldTypes.js";
+import type { FieldValue } from "../readers/fieldValues.js";
 import type { FieldView } from "./fieldViews.js";
 
 /** The one reset pairing per percent field, independent of the consuming surface. */
 export interface ResetPairing {
   readonly name: string;
   readonly label: string;
-  readonly value: unknown;
+  readonly value: FieldValue | null;
   readonly hasValue: boolean;
   readonly inPanel: boolean;
   readonly claimed: boolean;
@@ -32,7 +34,7 @@ export function deriveResetPairings(
     if (defByName.get(view.resetName)?.type !== "timestamp") continue;
 
     const resetField = fieldByName.get(view.resetName);
-    const hasValue = resetField?.status === FieldStatus.OK && hasUsableFieldValue(resetField.value);
+    const hasValue = resetField?.status === FieldStatus.OK;
     const inPanel = panelFields.includes(view.resetName);
     if (!hasValue && !zoneFields.includes(view.resetName)) continue;
     const isClaimed = panelFields.includes(view.name) && !claimed.has(view.resetName);

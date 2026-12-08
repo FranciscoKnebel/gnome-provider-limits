@@ -1,8 +1,6 @@
 import type { ProviderName } from "../constants.js";
 import type { MonitorValues } from "../helpers/monitor-identity.js";
-import type { FieldDef } from "./base.js";
-
-export type { FieldCategory } from "./base.js";
+import type { FieldDef } from "./fieldTypes.js";
 
 interface ProviderDefaults {
   readonly displayName: string;

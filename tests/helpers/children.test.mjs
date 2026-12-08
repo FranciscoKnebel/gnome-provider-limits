@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { assert, load } from "./node-harness.mjs";
 
 test("clearChildren walks siblings in order while removing them", () => {
-  const { clearChildren } = load("src/helpers/children.ts", "({ clearChildren })");
+  const { clearChildren } = load("src/helpers/children.ts");
   const children = [{ id: 1 }, { id: 2 }, { id: 3 }];
   children.forEach((child, index) => {
     child.get_next_sibling = () => children[index + 1] ?? null;
@@ -17,7 +17,7 @@ test("clearChildren walks siblings in order while removing them", () => {
 });
 
 test("clearChildren is a no-op for an empty container", () => {
-  const { clearChildren } = load("src/helpers/children.ts", "({ clearChildren })");
+  const { clearChildren } = load("src/helpers/children.ts");
   let removals = 0;
   clearChildren({ get_first_child: () => null }, () => removals++);
   assert.equal(removals, 0);

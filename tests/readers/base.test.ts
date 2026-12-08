@@ -3,7 +3,6 @@ import {
   BaseReader,
   FieldStatus,
   fieldStatusDegrades,
-  hasUsableFieldValue,
   ReaderStatus,
   type AbsentFieldStatus,
   type FieldResult,
@@ -30,12 +29,12 @@ class TestReader extends BaseReader<"codex"> {
     return this._okResult([], []);
   }
 
-  testMakeField<T>(
+  testMakeField(
     name: string,
-    value: T | null | undefined,
+    value: unknown,
     status: FieldStatus,
     error?: string | null,
-  ): FieldResult<T> {
+  ): FieldResult {
     // @ts-expect-error test-only names exercise runtime behaviour, not the field-name contract.
     return this._makeField(name, value, status, error);
   }
@@ -60,7 +59,7 @@ class TestReader extends BaseReader<"codex"> {
     data:
       | {
           used_percent?: number | null;
-          reset_at?: number | string | null;
+          reset_at?: number | null;
         }
       | null
       | undefined,
@@ -137,9 +136,9 @@ describe("BaseReader", () => {
 
   describe("_makeField", () => {
     it("creates a FieldResult with value and status", () => {
-      const field = reader.testMakeField("test_field", 42, FieldStatus.OK);
+      const field = reader.testMakeField("used_percent_primary", 42, FieldStatus.OK);
       expect(field).toEqual({
-        name: "test_field",
+        name: "used_percent_primary",
         value: 42,
         status: FieldStatus.OK,
         error: null,
@@ -147,16 +146,15 @@ describe("BaseReader", () => {
     });
 
     it("normalizes OK with a null value to UNAVAILABLE", () => {
-      const field = reader.testMakeField("empty_field", null, FieldStatus.OK);
+      const field = reader.testMakeField("limit_reached", null, FieldStatus.OK);
       expect(field.value).toBeNull();
       expect(field.status).toBe(FieldStatus.UNAVAILABLE);
     });
 
     it("normalizes OK with a non-finite number to UNAVAILABLE", () => {
-      const field = reader.testMakeField("nan_field", Number.NaN, FieldStatus.OK);
+      const field = reader.testMakeField("window_minutes_primary", Number.NaN, FieldStatus.OK);
       expect(field.status).toBe(FieldStatus.UNAVAILABLE);
-      expect(hasUsableFieldValue(Number.NaN)).toBeFalse();
-      expect(hasUsableFieldValue(0)).toBeTrue();
+      expect(field.value).toBeNull();
     });
 
     it("classifies degrading field statuses", () => {
@@ -167,28 +165,46 @@ describe("BaseReader", () => {
     });
 
     it("sets error to null when omitted", () => {
-      const field = reader.testMakeField("err_field", null, FieldStatus.ERROR);
+      const field = reader.testMakeField("plan_type", null, FieldStatus.ERROR);
       expect(field.error).toBeNull();
     });
 
     it("passes through the error string", () => {
-      const field = reader.testMakeField("err_field", null, FieldStatus.ERROR, "fail");
+      const field = reader.testMakeField("plan_type", null, FieldStatus.ERROR, "fail");
       expect(field.error).toBe("fail");
     });
 
     it("accepts string values", () => {
-      const field = reader.testMakeField("label", "plus", FieldStatus.OK);
+      const field = reader.testMakeField("plan_type", "plus", FieldStatus.OK);
       expect(field.value).toBe("plus");
     });
 
     it("accepts boolean values", () => {
-      const field = reader.testMakeField("flag", true, FieldStatus.OK);
+      const field = reader.testMakeField("limit_reached", true, FieldStatus.OK);
       expect(field.value).toBe(true);
     });
 
     it("uses null for undefined value", () => {
-      const field = reader.testMakeField("missing", undefined, FieldStatus.UNAVAILABLE);
+      const field = reader.testMakeField("reset_at_primary", undefined, FieldStatus.UNAVAILABLE);
       expect(field.value).toBeNull();
+    });
+
+    it("validates every catalogued field by its declared type", () => {
+      const zeroCount = reader.testMakeField("reset_credits_available", 0, FieldStatus.OK);
+      expect(zeroCount.value).toBe(0);
+      expect(zeroCount.status).toBe(FieldStatus.OK);
+
+      const staleExpiry = reader.testMakeField("reset_credits_expire_at", 0, FieldStatus.OK);
+      expect(staleExpiry.value).toBeNull();
+      expect(staleExpiry.status).toBe(FieldStatus.UNAVAILABLE);
+
+      const negativeExpiry = reader.testMakeField("reset_credits_expire_at", -1, FieldStatus.OK);
+      expect(negativeExpiry.value).toBeNull();
+      expect(negativeExpiry.status).toBe(FieldStatus.UNAVAILABLE);
+
+      const plan = reader.testMakeField("plan_type", "plus", FieldStatus.OK);
+      expect(plan.value).toBe("plus");
+      expect(plan.status).toBe(FieldStatus.OK);
     });
   });
 
@@ -239,13 +255,41 @@ describe("BaseReader", () => {
       const [, all] = reader.testMakePercentFieldPair(PRIMARY_NAMES, 0, FieldStatus.OK);
       expect(all.value).toBe(100);
     });
+
+    it("rejects out-of-range percentages as unavailable", () => {
+      for (const invalid of [150, -10]) {
+        const [used, remaining] = reader.testMakePercentFieldPair(
+          PRIMARY_NAMES,
+          invalid,
+          FieldStatus.OK,
+        );
+        expect(used.value).toBeNull();
+        expect(remaining.value).toBeNull();
+        expect(used.status).toBe(FieldStatus.UNAVAILABLE);
+        expect(remaining.status).toBe(FieldStatus.UNAVAILABLE);
+      }
+    });
+
+    it("keeps both percent fields consistent when the input is unusable", () => {
+      for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
+        const [used, remaining] = reader.testMakePercentFieldPair(
+          PRIMARY_NAMES,
+          invalid,
+          FieldStatus.OK,
+        );
+        expect(used.value).toBeNull();
+        expect(remaining.value).toBeNull();
+        expect(used.status).toBe(FieldStatus.UNAVAILABLE);
+        expect(remaining.status).toBe(FieldStatus.UNAVAILABLE);
+      }
+    });
   });
 
   describe("_makeWindowFields", () => {
     it("creates OK fields when data is provided", () => {
       const fields = reader.testMakeWindowFields(PRIMARY_NAMES, {
         used_percent: 25,
-        reset_at: 1700000000,
+        reset_at: 1700000000000,
       });
 
       expect(fields).toHaveSize(3);
@@ -255,7 +299,7 @@ describe("BaseReader", () => {
       expect(fields[1].name).toBe("remaining_percent_primary");
       expect(fields[1].value).toBe(75);
       expect(fields[2].name).toBe("reset_at_primary");
-      expect(fields[2].value).toBe(1700000000);
+      expect(fields[2].value).toBe(1700000000000);
     });
 
     it("handles null data with UNAVAILABLE status", () => {
@@ -308,19 +352,44 @@ describe("BaseReader", () => {
 
       const presentReset = reader.testMakeWindowFields(
         PRIMARY_NAMES,
-        { used_percent: 25, reset_at: 1700000000 },
+        { used_percent: 25, reset_at: 1700000000000 },
         FieldStatus.NOT_APPLICABLE,
       );
-      expect(presentReset[2].value).toBe(1700000000);
+      expect(presentReset[2].value).toBe(1700000000000);
       expect(presentReset[2].status).toBe(FieldStatus.OK);
     });
 
-    it("handles string reset_at", () => {
+    it("rejects non-positive and non-finite reset_at numbers", () => {
+      for (const invalid of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const fields = reader.testMakeWindowFields(PRIMARY_NAMES, { reset_at: invalid });
+
+        expect(fields[2].value).toBeNull();
+        expect(fields[2].status).toBe(FieldStatus.UNAVAILABLE);
+      }
+    });
+
+    it("falls back to the supplied reset status for invalid values", () => {
+      const fields = reader.testMakeWindowFields(
+        PRIMARY_NAMES,
+        { used_percent: 25, reset_at: 0 },
+        FieldStatus.NOT_APPLICABLE,
+      );
+
+      expect(fields[2].value).toBeNull();
+      expect(fields[2].status).toBe(FieldStatus.NOT_APPLICABLE);
+    });
+
+    it("rejects an out-of-range percent without losing a valid reset", () => {
       const fields = reader.testMakeWindowFields(PRIMARY_NAMES, {
-        reset_at: "1700000000",
+        used_percent: 150,
+        reset_at: 1700000000000,
       });
 
-      expect(fields[2].value).toBe("1700000000");
+      expect(fields[0].value).toBeNull();
+      expect(fields[0].status).toBe(FieldStatus.UNAVAILABLE);
+      expect(fields[1].value).toBeNull();
+      expect(fields[2].value).toBe(1700000000000);
+      expect(fields[2].status).toBe(FieldStatus.OK);
     });
   });
 
@@ -333,7 +402,7 @@ describe("BaseReader", () => {
     });
 
     it("includes fields and lastUpdated", () => {
-      const field = reader.testMakeField("x", 1, FieldStatus.OK);
+      const field = reader.testMakeField("used_percent_primary", 1, FieldStatus.OK);
       const result = reader.testOkResult([field], ["path1"]);
       expect(result.fields).toEqual([field]);
       expect(result.lastUpdated).toBeGreaterThan(0);
@@ -455,15 +524,18 @@ describe("BaseReader", () => {
         return this._makeField("used_percent_primary", 1, FieldStatus.OK);
       }
 
-      undeclared(): FieldResult {
-        // @ts-expect-error undeclared names are rejected without runtime checks
+      undeclaredName(): FieldResult {
+        // @ts-expect-error undeclared names are rejected by the type contract
         return this._makeField("not_declared_by_codex", 1, FieldStatus.OK);
       }
     }
 
-    it("accepts only names declared in PROVIDER_FIELDS", () => {
+    it("accepts declared names and degrades undeclared ones", () => {
       const contractReader = new CodexContractReader(monitor);
       expect(contractReader.declared().name).toBe("used_percent_primary");
+      const unknown = contractReader.undeclaredName();
+      expect(unknown.value).toBeNull();
+      expect(unknown.status).toBe(FieldStatus.UNAVAILABLE);
     });
   });
 });

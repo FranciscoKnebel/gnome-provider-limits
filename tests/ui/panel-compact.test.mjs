@@ -57,17 +57,13 @@ function PanelStyleSection(shell) {
 }
 
 function loadCompact() {
-  const matrixPlan = load(
-    "src/ui/matrixPlan.ts",
-    "({ areAllMonitorsExpanded, formatSegmentedBar, resolveMonitorExpanded, toggleAllMonitorsExpanded })",
-    { clampFillRatio },
-  );
-  const { addPlaceholderIfNeeded } = load("src/ui/panelShell.ts", "({ addPlaceholderIfNeeded })", {
+  const matrixPlan = load("src/ui/matrixPlan.ts", { clampFillRatio });
+  const { addPlaceholderIfNeeded } = load("src/ui/panelShell.ts", {
     PopupMenu: { PopupMenuSection },
     phaseResult,
   });
   const activations = new Map();
-  const api = load("src/ui/panelCompact.ts", "({ CompactPanelSection, createExpandAllControl })", {
+  const api = load("src/ui/panelCompact.ts", {
     Clutter: {
       ActorAlign: { CENTER: 0, START: 1, END: 2 },
       KEY_Left: 1,

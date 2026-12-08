@@ -105,7 +105,7 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
     EVENT_STOP: 1,
     EVENT_PROPAGATE: 0,
   };
-  const { bindActivation } = load("src/helpers/keyboard.ts", "({ bindActivation })", {
+  const { bindActivation } = load("src/helpers/keyboard.ts", {
     Clutter,
     St: { Button: Actor },
   });
@@ -127,19 +127,18 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
     PopupMenu: { PopupBaseMenuItem: Actor },
     formatTimestampTemplate: (_pattern, at, locale) => (at === null ? "" : `${at}:${locale}`),
   };
-  const { STYLE_CATALOG } = load("src/ui/styleCatalog.ts", "({ STYLE_CATALOG })");
+  const { STYLE_CATALOG } = load("src/ui/styleCatalog.ts");
   const { buildGaugesFooter, buildCardsFooter, buildHudFooter } = load(
     "src/ui/panelFooter.ts",
-    "({ buildGaugesFooter, buildCardsFooter, buildHudFooter })",
     footerGlobals,
   );
-  const { STYLE_REGISTRY } = load("src/ui/styles.ts", "({ STYLE_REGISTRY })", {
+  const { STYLE_REGISTRY } = load("src/ui/styles.ts", {
     STYLE_CATALOG,
     buildGaugesFooter,
     buildCardsFooter,
     buildHudFooter,
   });
-  const { PanelShell } = load("src/ui/panelShell.ts", "({ PanelShell })", {
+  const { PanelShell } = load("src/ui/panelShell.ts", {
     Clutter,
     GObject: { type_is_a: () => true },
     _: footerGlobals._,

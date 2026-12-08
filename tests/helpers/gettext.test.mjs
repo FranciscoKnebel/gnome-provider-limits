@@ -8,8 +8,8 @@ function StubClass() {}
 test("Language override, system selection, self-heal and disable preserve shared gettext state", async () => {
   const env = { LANGUAGE: "de:en" };
   let domain = "gnome-shell";
-  const parseCatalog = load("src/helpers/catalog.ts", "parseCatalog");
-  const translations = load("src/helpers/gettext.ts", "({configureTranslations, gettext})", {
+  const { parseCatalog } = load("src/helpers/catalog.ts");
+  const translations = load("src/helpers/gettext.ts", {
     GLib: {
       get_language_names: () => ["de", "en"],
       build_filenamev: (parts) => parts.join("/"),
@@ -32,7 +32,7 @@ test("Language override, system selection, self-heal and disable preserve shared
   await translations.configureTranslations("dist", "");
   assert.equal(translations.gettext("Settings"), "Einstellungen");
   assert.equal(unrelated(), before);
-  const K = load("src/extension.ts", "ProviderLimitsExtension", {
+  const { default: K } = load("src/extension.ts", {
     GObject: { registerClass: (k) => k },
     PanelMenu: { Button: StubClass },
     Extension: StubClass,

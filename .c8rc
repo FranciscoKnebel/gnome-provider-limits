@@ -1,5 +1,14 @@
 {
-  "reporter": ["text", "lcov", "cobertura"],
+  "reporter": ["text", "lcov", "cobertura", "json-summary"],
+  "all": true,
+  "include": [
+    "dist-test/src/constants.js",
+    "dist-test/src/formatters.js",
+    "dist-test/src/helpers/{children,keyboard,locale,log,monitor-identity,monitor-source,paths,provider-settings,reader,refresh-coordinator,refresh,reorder,retry,scroll}.js",
+    "dist-test/src/readers/{base,claudeProbe,fields,fieldValues,providerNumbers,scoped}.js",
+    "dist-test/src/readers/*Parser.js",
+    "dist-test/src/ui/{cairoDrawing,cockpitModel,displayModel,fieldRows,fieldViews,matrixPlan,panel,panelCards,panelFooter,providerHealth,resetModel,tone,viewContext,viewMessages}.js"
+  ],
   "check-coverage": true,
   "lines": 90,
   "statements": 90,

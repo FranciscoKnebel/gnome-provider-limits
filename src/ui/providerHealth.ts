@@ -1,5 +1,6 @@
-import type { FieldDef, FieldResult } from "../readers/base.js";
+import type { FieldResult } from "../readers/base.js";
 import { FieldStatus, fieldStatusDegrades, isLimitReached, ReaderStatus } from "../readers/base.js";
+import type { FieldDef } from "../readers/fieldTypes.js";
 import type { DisplayStatus } from "./displayStatus.js";
 import type { FieldTone } from "./fieldRows.js";
 import { fieldTone } from "./fieldRows.js";

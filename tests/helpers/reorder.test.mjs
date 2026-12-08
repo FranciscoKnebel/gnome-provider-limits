@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { assert, load } from "./node-harness.mjs";
 
 test("reordering preserves unknown fields and uses identities in both directions", () => {
-  const reorder = load("src/helpers/reorder.ts", "reorderValue");
+  const { reorderValue: reorder } = load("src/helpers/reorder.ts");
   for (const values of [
     ["obsolete", "A", "B", "C"],
     ["A", "obsolete", "B", "C"],

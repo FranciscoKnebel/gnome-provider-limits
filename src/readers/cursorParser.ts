@@ -1,3 +1,5 @@
+import { capProviderPercent, epochMilliseconds } from "./providerNumbers.js";
+
 export const CURSOR_BACKEND_URL = "https://api2.cursor.sh";
 
 export interface CursorAuth {
@@ -176,12 +178,6 @@ export function parseCursorExchangeResponse(raw: unknown, now = Date.now()): str
   return token;
 }
 
-function clampPercent(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? Math.min(100, value)
-    : null;
-}
-
 function centsToDollars(value: unknown): number | null {
   if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value))) {
     return null;
@@ -190,10 +186,10 @@ function centsToDollars(value: unknown): number | null {
   return Number.isSafeInteger(cents) && cents >= 0 ? cents / 100 : null;
 }
 
-function epochTimestampSeconds(value: unknown): number | null {
+function epochTimestampMs(value: unknown): number | null {
   if (typeof value === "number") {
     if (!Number.isFinite(value) || value <= 0) return null;
-    return value >= 1e11 ? value / 1000 : value;
+    return epochMilliseconds(value, 1e11);
   }
   if (typeof value === "string") {
     const trimmed = value.trim();
@@ -201,10 +197,10 @@ function epochTimestampSeconds(value: unknown): number | null {
     if (/^\d+$/.test(trimmed)) {
       const numeric = Number(trimmed);
       if (!Number.isSafeInteger(numeric) || numeric <= 0) return null;
-      return numeric >= 1e11 ? numeric / 1000 : numeric;
+      return epochMilliseconds(numeric, 1e11);
     }
     const ms = Date.parse(trimmed);
-    return Number.isFinite(ms) && ms > 0 ? ms / 1000 : null;
+    return Number.isFinite(ms) && ms > 0 ? ms : null;
   }
   return null;
 }
@@ -270,7 +266,7 @@ export function normalizeCursorUsagePayload(raw: unknown): CursorUsage | null {
   const spendLimitUsage = isRecord(raw.spendLimitUsage) ? raw.spendLimitUsage : null;
   if (raw.enabled === false && !planUsage && !spendLimitUsage) return null;
 
-  let usedPercentCredits = clampPercent(planUsage?.totalPercentUsed);
+  let usedPercentCredits = capProviderPercent(planUsage?.totalPercentUsed);
   if (planUsage && planUsage.totalPercentUsed == null) {
     const included = centsToDollars(planUsage.includedSpend);
     const limit = centsToDollars(planUsage.limit);
@@ -293,14 +289,14 @@ export function normalizeCursorUsagePayload(raw: unknown): CursorUsage | null {
   const usedPercentAuto =
     planUsage?.autoPercentUsed === undefined && hasUsagePool
       ? 0
-      : clampPercent(planUsage?.autoPercentUsed);
+      : capProviderPercent(planUsage?.autoPercentUsed);
   const usedPercentApi =
     planUsage?.apiPercentUsed === undefined && hasUsagePool
       ? 0
-      : clampPercent(planUsage?.apiPercentUsed);
+      : capProviderPercent(planUsage?.apiPercentUsed);
   const remainingCredits = resolveRemainingCredits(planUsage, usedPercentCredits);
   const spendLimitUsed = resolveSpendLimitUsed(spendLimitUsage);
-  const resetAtCredits = epochTimestampSeconds(raw.billingCycleEnd);
+  const resetAtCredits = epochTimestampMs(raw.billingCycleEnd);
 
   if (
     usedPercentCredits === null &&
@@ -339,7 +335,6 @@ export function parseCursorPlanInfo(raw: unknown): CursorPlanInfo {
   const planName =
     typeof info.planName === "string" && info.planName.trim() ? info.planName.trim() : null;
   const resetAt =
-    epochTimestampSeconds(info.includedUsageResetsAt) ??
-    epochTimestampSeconds(info.billingCycleEnd);
+    epochTimestampMs(info.includedUsageResetsAt) ?? epochTimestampMs(info.billingCycleEnd);
   return { planName, resetAt };
 }

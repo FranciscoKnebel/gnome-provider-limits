@@ -1,8 +1,9 @@
 import type { ProviderName } from "../constants.js";
 import { formatAbsoluteTimestamp } from "../formatters.js";
 import type { MonitorId } from "../helpers/monitor-identity.js";
-import type { FieldDef, ReaderResult } from "../readers/base.js";
+import type { ReaderResult } from "../readers/base.js";
 import { isHardStatus, ReaderStatus } from "../readers/base.js";
+import type { FieldDef } from "../readers/fieldTypes.js";
 import { emptyMeter } from "./cairoDrawing.js";
 import type { DisplayStatus } from "./displayStatus.js";
 import type { FieldView, UsageFacts } from "./fieldViews.js";

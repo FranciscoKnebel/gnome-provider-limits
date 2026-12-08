@@ -1,17 +1,14 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { PROVIDER_NAMES, SCHEMA_ID } from "../src/constants.js";
 import { MONITOR_KEYS } from "../src/helpers/monitor-identity.js";
 import { defaultValuesFor } from "../src/readers/fields.js";
 
-const SRC_DIR = fileURLToPath(new URL("../../src", import.meta.url));
-const SCHEMA_PATH = fileURLToPath(
-  new URL(
-    "../../src/schemas/org.gnome.shell.extensions.gnome-provider-limits.gschema.xml",
-    import.meta.url,
-  ),
+const SRC_DIR = join(__dirname, "../../src");
+const SCHEMA_PATH = join(
+  SRC_DIR,
+  "schemas/org.gnome.shell.extensions.gnome-provider-limits.gschema.xml",
 );
 
 const PROVIDER_KEY_SUFFIXES = [

@@ -3,6 +3,7 @@ import {
   formatField,
   formatTimestampTemplate,
 } from "../src/formatters.js";
+import { coerceFieldValue } from "../src/readers/fieldValues.js";
 
 describe("formatters", () => {
   describe("percent", () => {
@@ -19,14 +20,72 @@ describe("formatters", () => {
     it("returns dash for null", () => {
       expect(formatField({ type: "percent", value: null, zone: "status", locale: "en" })).toBe("—");
     });
+
+    it("renders the unavailable placeholder when the boundary rejects a value", () => {
+      for (const value of [150, -10, "50", Number.NaN]) {
+        expect(
+          formatField({
+            type: "percent",
+            value: coerceFieldValue("percent", value),
+            zone: "status",
+            locale: "en",
+          }),
+        ).toBe("—");
+      }
+    });
   });
 
   describe("timestamp", () => {
-    it('returns "now" for past timestamps', () => {
-      const past = Date.now() - 10000;
-      expect(formatField({ type: "timestamp", value: past, zone: "status", locale: "en" })).toBe(
-        "now",
+    it('returns "now" within a minute of the current time', () => {
+      const recentPast = Date.now() - 10000;
+      const nearFuture = Date.now() + 30000;
+      for (const value of [recentPast, nearFuture]) {
+        expect(formatField({ type: "timestamp", value, zone: "status", locale: "en" })).toBe("now");
+      }
+    });
+
+    it("renders an absolute time for resets further in the past", () => {
+      const stale = Date.now() - 20 * 60 * 1000;
+      const status = formatField({ type: "timestamp", value: stale, zone: "status", locale: "en" });
+      const panel = formatField({ type: "timestamp", value: stale, zone: "panel", locale: "en" });
+
+      expect(status).not.toBe("now");
+      expect(status).toMatch(/\d{1,2}:\d{2}/);
+      expect(panel).not.toContain("now");
+      expect(panel).toMatch(/\d{1,2}:\d{2}/);
+    });
+
+    it("keeps relative formatting at the 60 second boundaries", () => {
+      const justPast = Date.now() - 59_000;
+      const justFuture = Date.now() + 59_000;
+      const past = Date.now() - 61_000;
+      const future = Date.now() + 61_000;
+
+      expect(
+        formatField({ type: "timestamp", value: justPast, zone: "status", locale: "en" }),
+      ).toBe("now");
+      expect(
+        formatField({ type: "timestamp", value: justFuture, zone: "status", locale: "en" }),
+      ).toBe("now");
+      expect(formatField({ type: "timestamp", value: future, zone: "status", locale: "en" })).toBe(
+        "1m",
       );
+      expect(
+        formatField({ type: "timestamp", value: past, zone: "status", locale: "en" }),
+      ).not.toBe("now");
+    });
+
+    it("renders the unavailable placeholder for timestamps the boundary rejects", () => {
+      for (const value of ["", "not-a-date", 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(
+          formatField({
+            type: "timestamp",
+            value: coerceFieldValue("timestamp", value),
+            zone: "status",
+            locale: "en",
+          }),
+        ).toBe("—");
+      }
     });
 
     it("formats minutes", () => {

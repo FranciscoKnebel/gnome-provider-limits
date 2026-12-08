@@ -7,6 +7,15 @@ import {
 } from "../../src/readers/opencodeParser.js";
 
 describe("opencodeParser", () => {
+  it("keeps numeric zero and negative reset strings unavailable", () => {
+    for (const resetsAt of ["0", "-1"]) {
+      const result = normalizeOpenCodeUsagePayload({
+        weekly: { status: "ok", percent: 25, resetsAt },
+      });
+      expect(result?.weekly?.reset_at).toBeNull();
+    }
+  });
+
   describe("normalizeOpenCodeDbRow", () => {
     it("keeps absent rows unavailable", () => {
       expect(normalizeOpenCodeDbRow(null)).toEqual({ totalCost: null, sessionsCount: null });
@@ -116,17 +125,17 @@ describe("opencodeParser", () => {
         rolling: {
           status: "ok",
           percent: 0,
-          reset_at: Math.floor(Date.parse("2026-09-27T20:35:00.105Z") / 1000),
+          reset_at: Date.parse("2026-09-27T20:35:00.105Z"),
         },
         weekly: {
           status: "ok",
           percent: 11,
-          reset_at: Math.floor(Date.parse("2026-09-28T00:00:00.000Z") / 1000),
+          reset_at: Date.parse("2026-09-28T00:00:00.000Z"),
         },
         monthly: {
           status: "rate-limited",
           percent: 100,
-          reset_at: Math.floor(Date.parse("2026-10-22T00:17:24.000Z") / 1000),
+          reset_at: Date.parse("2026-10-22T00:17:24.000Z"),
         },
       });
     });
@@ -152,7 +161,7 @@ describe("opencodeParser", () => {
 
       expect(usage?.rolling).toEqual({ status: "ok", percent: null, reset_at: null });
       expect(usage?.weekly).toBeNull();
-      expect(usage?.monthly).toEqual({ status: null, percent: 12, reset_at: 1790523298 });
+      expect(usage?.monthly).toEqual({ status: null, percent: 12, reset_at: 1790523298000 });
     });
 
     it("returns null when no usage window is present", () => {
@@ -160,6 +169,20 @@ describe("opencodeParser", () => {
       expect(normalizeOpenCodeUsagePayload("nope")).toBeNull();
       expect(normalizeOpenCodeUsagePayload({ usage: {} })).toBeNull();
       expect(normalizeOpenCodeUsagePayload({ usage: { rolling: {} } })).toBeNull();
+    });
+
+    it("rejects non-numeric percent values while keeping numeric strings", () => {
+      for (const percent of ["", "  ", true, [], {}]) {
+        const usage = normalizeOpenCodeUsagePayload({
+          rolling: { status: "ok", percent },
+        });
+        expect(usage?.rolling?.percent).toBeNull();
+      }
+
+      const numericString = normalizeOpenCodeUsagePayload({
+        rolling: { status: "ok", percent: "12" },
+      });
+      expect(numericString?.rolling?.percent).toBe(12);
     });
   });
 

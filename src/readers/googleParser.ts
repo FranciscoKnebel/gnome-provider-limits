@@ -1,3 +1,5 @@
+import { epochMilliseconds } from "./providerNumbers.js";
+
 export const GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_CLOUDCODE_DAILY_URL = "https://daily-cloudcode-pa.googleapis.com";
 export const GOOGLE_CLOUDCODE_PROD_URL = "https://cloudcode-pa.googleapis.com";
@@ -78,16 +80,16 @@ function sanitizeProjectId(value: unknown): string | null {
   return /^[a-z0-9][a-z0-9.:-]{0,127}$/i.test(token) ? token : null;
 }
 
-function parseTimestampSeconds(value: unknown): number | null {
+function parseTimestampMs(value: unknown): number | null {
   if (typeof value === "number") {
     if (!Number.isFinite(value) || value <= 0) return null;
-    return value >= 1e11 ? value / 1000 : value;
+    return epochMilliseconds(value, 1e11);
   }
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (!trimmed) return null;
     const ms = Date.parse(trimmed);
-    return Number.isFinite(ms) && ms > 0 ? ms / 1000 : null;
+    return Number.isFinite(ms) && ms > 0 ? ms : null;
   }
   return null;
 }
@@ -119,8 +121,8 @@ export function parseGoogleAuth(text: string, now = Date.now()): GoogleAuth | nu
       accessToken = null;
     }
   } else if (raw.expires_at !== undefined) {
-    const expiresSec = parseTimestampSeconds(raw.expires_at);
-    if (expiresSec === null || expiresSec * 1000 <= now + ACCESS_TOKEN_EXPIRY_BUFFER_MS) {
+    const expiresMs = parseTimestampMs(raw.expires_at);
+    if (expiresMs === null || expiresMs <= now + ACCESS_TOKEN_EXPIRY_BUFFER_MS) {
       accessToken = null;
     }
   }
@@ -174,13 +176,13 @@ function parseBucketWindowUsage(
 ): GoogleWindow {
   if (bucket.disabled === true) return { state: "disabled" };
 
-  const rawResetSec = parseTimestampSeconds(bucket.resetTime);
+  const rawResetMs = parseTimestampMs(bucket.resetTime);
   const rawFraction = bucket.remainingFraction;
 
   let usedPercent: number;
   let remainingFraction: number;
   if (rawFraction === undefined) {
-    if (rawResetSec === null) return { state: "malformed" };
+    if (rawResetMs === null) return { state: "malformed" };
     remainingFraction = 0;
     usedPercent = 100;
   } else {
@@ -197,13 +199,13 @@ function parseBucketWindowUsage(
   }
 
   let reset: GoogleWindowReset =
-    rawResetSec === null ? { state: "missing" } : { state: "present", at: rawResetSec };
+    rawResetMs === null ? { state: "missing" } : { state: "present", at: rawResetMs };
   const hasDescription =
     typeof bucket.description === "string" && bucket.description.trim().length > 0;
-  if (remainingFraction === 1 && !hasDescription && rawResetSec !== null) {
+  if (remainingFraction === 1 && !hasDescription && rawResetMs !== null) {
     const windowMs = window === "5h" ? FIVE_HOUR_MS : WEEKLY_MS;
     const expectedResetMs = requestedAtMs + windowMs;
-    if (Math.abs(rawResetSec * 1000 - expectedResetMs) <= UNTOUCHED_WINDOW_TOLERANCE_MS) {
+    if (Math.abs(rawResetMs - expectedResetMs) <= UNTOUCHED_WINDOW_TOLERANCE_MS) {
       reset = { state: "idle" };
     }
   }

@@ -85,9 +85,8 @@ export function summarizeCodexResetCredits(
     if (credit.status && credit.status !== "available") continue;
     if (typeof credit.expires_at !== "string") continue;
     const parsedMs = Date.parse(credit.expires_at);
-    if (!Number.isFinite(parsedMs)) continue;
-    const parsedSec = Math.floor(parsedMs / 1000);
-    if (expiresAt === null || parsedSec < expiresAt) expiresAt = parsedSec;
+    if (!Number.isFinite(parsedMs) || parsedMs <= 0) continue;
+    if (expiresAt === null || parsedMs < expiresAt) expiresAt = parsedMs;
   }
 
   return { available, expiresAt };

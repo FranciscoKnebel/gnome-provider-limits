@@ -19,12 +19,14 @@ import {
   parseCodexLogBody,
   summarizeCodexResetCredits,
 } from "./codexParser.js";
+import { epochMilliseconds } from "./providerNumbers.js";
 import { ScopedReader } from "./scoped.js";
 
 const CODEX_ALL_PATHS_FAILED = "Codex: all paths failed. Run `codex login`.";
 const CODEX_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage";
 const CODEX_RESET_CREDITS_URL = "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits";
 const CODEX_LOG_ROW_SCAN_LIMIT = 5;
+const WEEKLY_WINDOW_MINUTES = 7 * 24 * 60;
 
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
 
@@ -193,6 +195,8 @@ export class CodexReader extends ScopedReader<"codex"> {
     }
 
     const fields: FieldResult[] = [];
+    const weeklyInPrimary =
+      !rl.secondary && codexWindowMinutes(rl.primary) === WEEKLY_WINDOW_MINUTES;
 
     const windows = [
       {
@@ -202,7 +206,8 @@ export class CodexReader extends ScopedReader<"codex"> {
           reset: "reset_at_primary",
           minutes: "window_minutes_primary",
         },
-        data: rl.primary,
+        data: weeklyInPrimary ? null : rl.primary,
+        absentStatus: weeklyInPrimary ? FieldStatus.NOT_APPLICABLE : FieldStatus.UNAVAILABLE,
       },
       {
         names: {
@@ -211,38 +216,30 @@ export class CodexReader extends ScopedReader<"codex"> {
           reset: "reset_at_secondary",
           minutes: "window_minutes_secondary",
         },
-        data: rl.secondary,
+        data: weeklyInPrimary ? rl.primary : rl.secondary,
+        absentStatus: FieldStatus.UNAVAILABLE,
       },
     ] as const;
 
-    for (const { names, data } of windows) {
-      fields.push(...this._makeWindowFields(names, data));
-      const minutes = codexWindowMinutes(data ?? null);
+    for (const { names, data, absentStatus } of windows) {
+      if (!data) {
+        fields.push(
+          ...this._makeAbsentWindowFields(names, absentStatus),
+          this._makeField(names.minutes, null, absentStatus),
+        );
+        continue;
+      }
       fields.push(
-        this._makeField(
-          names.minutes,
-          minutes,
-          typeof minutes === "number" && Number.isFinite(minutes)
-            ? FieldStatus.OK
-            : FieldStatus.UNAVAILABLE,
-        ),
+        ...this._makeWindowFields(names, {
+          used_percent: data.used_percent,
+          reset_at: typeof data.reset_at === "number" ? epochMilliseconds(data.reset_at) : null,
+        }),
+        this._makeField(names.minutes, codexWindowMinutes(data), FieldStatus.OK),
       );
     }
 
-    fields.push(
-      this._makeField(
-        "limit_reached",
-        rl.limit_reached ?? null,
-        typeof rl.limit_reached === "boolean" ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
-    fields.push(
-      this._makeField(
-        "plan_type",
-        payload.plan_type ?? null,
-        payload.plan_type ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
+    fields.push(this._makeField("limit_reached", rl.limit_reached ?? null, FieldStatus.OK));
+    fields.push(this._makeField("plan_type", payload.plan_type ?? null, FieldStatus.OK));
     fields.push(...this._makeResetCreditFields(payload.reset_credits));
 
     return this._classifyResult(fields, pathsTried, "Codex");
@@ -252,14 +249,9 @@ export class CodexReader extends ScopedReader<"codex"> {
     resetCredits: CodexResetCredits | null | undefined,
   ): FieldResult[] {
     const summary = summarizeCodexResetCredits(resetCredits);
-    const expireStatus = summary.expiresAt !== null ? FieldStatus.OK : FieldStatus.UNAVAILABLE;
     return [
-      this._makeField(
-        "reset_credits_available",
-        summary.available,
-        summary.available !== null ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-      this._makeField("reset_credits_expire_at", summary.expiresAt, expireStatus),
+      this._makeField("reset_credits_available", summary.available, FieldStatus.OK),
+      this._makeField("reset_credits_expire_at", summary.expiresAt, FieldStatus.OK),
     ];
   }
 }

@@ -1,4 +1,6 @@
 import { maskSecrets } from "../helpers/log.js";
+import { coerceNumeric } from "./fieldValues.js";
+import { epochMilliseconds } from "./providerNumbers.js";
 
 export interface OpenCodeDbRow {
   total_cost: number | null;
@@ -26,25 +28,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-function finiteNumber(value: unknown): number | null {
-  if (value === null || value === undefined) return null;
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : null;
+/** The OpenCode Go API may encode numbers as strings; blank strings are not numbers. */
+function numericOrNumericString(value: unknown): number | null {
+  const num = coerceNumeric(value);
+  if (num !== null) return num;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
-function timestampSeconds(value: unknown): number | null {
-  let ms: number;
-  if (typeof value === "number") {
-    ms = value < 1e12 ? value * 1000 : value;
-  } else if (typeof value === "string" && value.trim() !== "") {
-    const numeric = Number(value);
-    ms = Number.isFinite(numeric) ? (numeric < 1e12 ? numeric * 1000 : numeric) : Date.parse(value);
-  } else {
-    return null;
-  }
+function timestampMs(value: unknown): number | null {
+  const numeric = numericOrNumericString(value);
+  if (numeric !== null) return numeric > 0 ? Math.floor(epochMilliseconds(numeric)) : null;
 
-  if (!Number.isFinite(ms) || ms <= 0) return null;
-  return Math.floor(ms / 1000);
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsedMs = Date.parse(value);
+    return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs) : null;
+  }
+  return null;
 }
 
 export function normalizeOpenCodeDbRow(
@@ -52,8 +55,8 @@ export function normalizeOpenCodeDbRow(
 ): OpenCodeDiskTelemetry {
   if (!row) return { totalCost: null, sessionsCount: null };
   return {
-    totalCost: finiteNumber(row.total_cost),
-    sessionsCount: finiteNumber(row.sessions_count),
+    totalCost: numericOrNumericString(row.total_cost),
+    sessionsCount: numericOrNumericString(row.sessions_count),
   };
 }
 
@@ -114,8 +117,8 @@ function normalizeWindow(value: unknown): OpenCodeUsageWindow | null {
 
   const status =
     typeof value.status === "string" && value.status.trim() ? value.status.trim() : null;
-  const percent = finiteNumber(value.percent);
-  const resetAt = timestampSeconds(value.resetsAt);
+  const percent = numericOrNumericString(value.percent);
+  const resetAt = timestampMs(value.resetsAt);
 
   if (status === null && percent === null && resetAt === null) return null;
 

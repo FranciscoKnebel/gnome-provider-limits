@@ -16,12 +16,12 @@ function indicator(onChangeCapture) {
   glib.getenv = () => null;
   let disposed = false;
   const calls = [];
-  const RefreshCoordinator = load("src/helpers/refresh-coordinator.ts", "RefreshCoordinator", {
+  const { RefreshCoordinator } = load("src/helpers/refresh-coordinator.ts", {
     readerResultsEqual: (a, b) => JSON.stringify(a.fields) === JSON.stringify(b.fields),
     ReaderStatus: { ERROR: "error" },
     maskSecrets: (value) => value,
   });
-  const K = load("src/extension.ts", "ProviderLimitsIndicator", {
+  const { ProviderLimitsIndicator: K } = load("src/extension.ts", {
     GObject: { registerClass: (k) => k },
     PanelMenu: {
       Button: class {
@@ -349,7 +349,7 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
       if (this.uuid) delete statusArea[this.uuid];
     }
   };
-  const ExtensionClass = load("src/extension.ts", "ProviderLimitsExtension", {
+  const { default: ExtensionClass } = load("src/extension.ts", {
     GObject: { registerClass: () => IndicatorStub },
     PanelMenu: { Button: StubExtension },
     Extension: class {

@@ -27,6 +27,26 @@ This extension reads the local files and SQLite databases that providers already
 - Protect credentials: the extension reads tokens and cookies fresh on each update and discards them immediately.
 - Translate easily: the interface supports multiple languages.
 
+## Mobile app and Remote API (planned)
+
+A companion Android app and home screen widgets are planned. The extension will
+expose a read-only HTTP API only as an extra opt-in: the server starts only
+after you grant permission in the new **Mobile** tab of the extension
+preferences. When the option is off, no server, pairing code or device
+credential exists.
+
+The default is off and loopback-only. Choosing the local network is a separate
+explicit step. The API never exposes provider credentials, cookies or raw
+payloads. The phone can only read the snapshot that the extension already
+refreshes; it cannot register providers, change configuration or trigger a
+provider refresh.
+
+Pairing is QR-only. The Mobile tab generates a single-use code valid for 120
+seconds, and the app exchanges it for its own device token. You can revoke each
+device and choose which Monitors are visible to the phone in the same tab.
+
+Tracking: [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103).
+
 ## Provider support
 
 | Provider         | Limit fields                                                                                       | Telemetry fields                                                | Data source                                                                                                                          |
@@ -295,7 +315,7 @@ no-op).
 
 ## Project structure
 
-```
+```text
 src/
 ├── extension.ts         # Entry point: PanelMenu.Button and the refresh loop
 ├── prefs.ts             # Preferences window (libadwaita)

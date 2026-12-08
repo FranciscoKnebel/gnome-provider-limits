@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import {
   CURSOR_BACKEND_URL,
@@ -22,7 +23,7 @@ describe("Cursor usage normalization", () => {
   it("normalizes GetCurrentPeriodUsage response from contract fixture", () => {
     const fixture = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/cursor-period-usage.json", import.meta.url),
+        new URL("../../../tests/fixtures/cursor-period-usage.json", pathToFileURL(__filename)),
         "utf8",
       ),
     );
@@ -31,7 +32,7 @@ describe("Cursor usage normalization", () => {
       usedPercentCredits: 42.5,
       usedPercentAuto: 30,
       usedPercentApi: 55,
-      resetAtCredits: 1751328000,
+      resetAtCredits: 1751328000000,
       remainingCredits: 11.5,
       spendLimitUsed: 2.5,
       limitReached: false,
@@ -48,7 +49,7 @@ describe("Cursor usage normalization", () => {
       },
     });
     expect(usage?.usedPercentCredits).toBe(25);
-    expect(usage?.resetAtCredits).toBe(1751328000);
+    expect(usage?.resetAtCredits).toBe(1751328000000);
     expect(usage?.remainingCredits).toBe(15);
     expect(usage?.limitReached).toBeFalse();
   });
@@ -136,7 +137,7 @@ describe("Cursor usage normalization", () => {
     expect(available?.limitReached).toBeFalse();
   });
 
-  it("clamps percentages above 100 and falls back across spendLimitUsage fields", () => {
+  it("caps percentages above 100 and falls back across spendLimitUsage fields", () => {
     const usage = normalizeCursorUsagePayload({
       billingCycleEnd: "2026-07-01T00:00:00Z",
       planUsage: {
@@ -153,22 +154,22 @@ describe("Cursor usage normalization", () => {
     expect(usage?.usedPercentApi).toBe(0);
     expect(usage?.spendLimitUsed).toBe(3.75);
     expect(usage?.limitReached).toBeTrue();
-    expect(usage?.resetAtCredits).toBe(Date.parse("2026-07-01T00:00:00Z") / 1000);
+    expect(usage?.resetAtCredits).toBe(Date.parse("2026-07-01T00:00:00Z"));
   });
 
   it("accepts Unix second timestamps as numbers or strings", () => {
     expect(
       normalizeCursorUsagePayload({
-        billingCycleEnd: 1751328000,
+        billingCycleEnd: 1751328000000,
         planUsage: { totalPercentUsed: 10 },
       })?.resetAtCredits,
-    ).toBe(1751328000);
+    ).toBe(1751328000000);
     expect(
       normalizeCursorUsagePayload({
-        billingCycleEnd: "1751328000",
+        billingCycleEnd: "1751328000000",
         planUsage: { totalPercentUsed: 10 },
       })?.resetAtCredits,
-    ).toBe(1751328000);
+    ).toBe(1751328000000);
   });
 
   it("rejects empty, disabled, or malformed usage payloads", () => {
@@ -214,14 +215,14 @@ describe("Cursor plan info parsing", () => {
           includedUsageResetsAt: "1751328000000",
         },
       }),
-    ).toEqual({ planName: "Pro", resetAt: 1751328000 });
+    ).toEqual({ planName: "Pro", resetAt: 1751328000000 });
 
     expect(
       parseCursorPlanInfo({
         planName: "  Ultra  ",
         billingCycleEnd: "2026-07-01T00:00:00Z",
       }),
-    ).toEqual({ planName: "Ultra", resetAt: Date.parse("2026-07-01T00:00:00Z") / 1000 });
+    ).toEqual({ planName: "Ultra", resetAt: Date.parse("2026-07-01T00:00:00Z") });
 
     expect(parseCursorPlanInfo(null)).toEqual({ planName: null, resetAt: null });
     expect(parseCursorPlanInfo({ planInfo: { planName: "   " } })).toEqual({

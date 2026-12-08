@@ -15,8 +15,8 @@ function assertKnownKeys(config, schema, label) {
 }
 
 test("oxfmt configuration uses schema-backed options", () => {
-  const schema = readJson("../node_modules/oxfmt/configuration_schema.json");
-  const config = readJson("../.oxfmtrc.json");
+  const schema = readJson("../../node_modules/oxfmt/configuration_schema.json");
+  const config = readJson("../../.oxfmtrc.json");
 
   assertKnownKeys(config, schema, "oxfmt");
   assert.equal(config.singleQuote, false);
@@ -27,8 +27,8 @@ test("oxfmt configuration uses schema-backed options", () => {
 });
 
 test("oxlint configuration uses schema-backed options", () => {
-  const schema = readJson("../node_modules/oxlint/configuration_schema.json");
-  const config = readJson("../.oxlintrc.json");
+  const schema = readJson("../../node_modules/oxlint/configuration_schema.json");
+  const config = readJson("../../.oxlintrc.json");
 
   assertKnownKeys(config, schema, "oxlint");
   assert.ok(config.plugins.includes("import"), "oxlint import plugin must be enabled");
@@ -38,7 +38,7 @@ test("oxlint configuration uses schema-backed options", () => {
 });
 
 test("quality scripts enforce the configured gates", () => {
-  const pkg = readJson("../package.json");
+  const pkg = readJson("../../package.json");
   const lint = pkg.scripts.lint;
 
   for (const flag of [
@@ -54,4 +54,7 @@ test("quality scripts enforce the configured gates", () => {
   assert.match(pkg.scripts.typecheck, /typecheck:tests/);
   assert.ok(pkg.engines?.node, "package.json must declare an engines.node range");
   assert.ok(pkg.packageManager, "package.json must pin the package manager");
+  assert.match(pkg.scripts["check:static"], /check:architecture/);
+  assert.match(pkg.scripts["check:static"], /check:dead-code/);
+  assert.match(pkg.scripts.check, /test:coverage/);
 });
