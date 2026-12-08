@@ -1,236 +1,115 @@
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import Module, { createRequire } from "node:module";
-import path from "node:path";
+import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
-
-import ts from "typescript";
 
 export { assert };
 
 const require = createRequire(import.meta.url);
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const sourceRoot = path.join(root, "src");
-const generatedRoot = path.join(root, ".node-harness");
+const output = new URL("../../dist-test/", import.meta.url);
+const sourceRoot = new URL("src/", output);
+const mockRoot = new URL("mocks/", output);
+const bridge = Symbol.for("provider-limits.test-mocks");
+const requireMock = 'globalThis[Symbol.for("provider-limits.test-mocks")]';
 
-const generic = new Proxy(function HarnessStub() {}, {
+const gjsModules = new Set([
+  "Adw",
+  "Clutter",
+  "GLib",
+  "GObject",
+  "Gdk",
+  "Gio",
+  "Gtk",
+  "Soup",
+  "St",
+  "Animation",
+  "AnimationUtils",
+  "Extension",
+  "Main",
+  "PanelMenu",
+  "PopupMenu",
+  "Prefs",
+]);
+
+function StubClass() {}
+const generic = new Proxy(StubClass, {
   get(target, property) {
-    if (property === "prototype") return target.prototype;
-    if (property === "name" || property === "length") return target[property];
+    if (property in target) return Reflect.get(target, property);
     return generic;
   },
   apply() {
     return generic;
   },
-  construct() {
-    return {};
-  },
 });
 
-const gjsStub = new Proxy(Object.create(null), {
-  get(target, property) {
-    if (property === "__esModule") return true;
-    return generic;
-  },
-});
+const noOp = () => {};
+globalThis.log ??= noOp;
 
-function baseName(specifier) {
-  if (specifier.startsWith("gi://")) {
-    return specifier.slice("gi://".length).split("?")[0];
-  }
-  const file = specifier.split("/").pop() ?? specifier;
-  const stem = file.replace(/\.js$/, "");
-  return stem.charAt(0).toUpperCase() + stem.slice(1);
-}
-
-function isGjsBoundary(specifier) {
-  return specifier.startsWith("gi://") || specifier.startsWith("resource:///");
-}
-
-function isGenerated(filename) {
-  return typeof filename === "string" && filename.startsWith(generatedRoot + path.sep);
-}
-
-function wrapModule(real, specifier, registry) {
-  const target = real && typeof real === "object" ? real : {};
-  const moduleName = baseName(specifier);
-  const injectedModule = registry[moduleName];
-  const moduleStub =
-    injectedModule && typeof injectedModule === "object"
-      ? new Proxy(injectedModule, {
-          get(object, property) {
-            return property in object ? object[property] : generic;
-          },
-        })
-      : null;
-  return new Proxy(target, {
-    get(object, property) {
+function boundaryMock(specifier, stubs) {
+  const name = specifier.split("?")[0].split("/").at(-1).replace(/\.js$/, "");
+  const key = name.charAt(0).toUpperCase() + name.slice(1);
+  if (!gjsModules.has(key)) throw new Error(`Unknown GJS module ${specifier}`);
+  const stub = stubs[key];
+  const members = stub && typeof stub === "object" ? stub : {};
+  return new Proxy(members, {
+    get(target, property) {
       if (property === "__esModule") return true;
-      if (property === "default") return moduleStub ?? object.default ?? generic;
-      if (property in registry) return registry[property];
-      if (moduleStub && property in moduleStub) return moduleStub[property];
-      if (property in object) return object[property];
-      return generic;
+      if (property === "default") return key === "Gio" ? { ...gio, ...stub } : (stub ?? generic);
+      return target[property] ?? stubs[property] ?? generic;
     },
   });
 }
 
-function topLevelNames(sourceText) {
-  const sourceFile = ts.createSourceFile(
-    "source.ts",
-    sourceText,
-    ts.ScriptTarget.ES2022,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const names = [];
-  for (const statement of sourceFile.statements) {
-    const modifiers = statement.modifiers ?? [];
-    const isExport = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
-    const isDefault = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
-    if (modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword)) continue;
-    if (isExport && !isDefault) continue;
-    if (
-      (ts.isClassDeclaration(statement) ||
-        ts.isFunctionDeclaration(statement) ||
-        ts.isEnumDeclaration(statement)) &&
-      statement.name
-    ) {
-      names.push(statement.name.text);
-    } else if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name)) names.push(declaration.name.text);
-      }
-    }
-  }
-  return names;
-}
-
-function writeIfChanged(output, content) {
-  if (existsSync(output) && readFileSync(output, "utf8") === content) return;
-  const temporary = `${output}.${process.pid}.tmp`;
-  writeFileSync(temporary, content);
-  renameSync(temporary, output);
-}
-
-const inlineMap = /sourceMappingURL=data:application\/json;base64,([A-Za-z0-9+/=]+)/;
-
-function withAbsoluteSources(compiled, source) {
-  const match = inlineMap.exec(compiled);
-  if (!match) return compiled;
-  const map = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
-  map.sources = [source];
-  const encoded = Buffer.from(JSON.stringify(map)).toString("base64");
-  return compiled.replace(match[0], `sourceMappingURL=data:application/json;base64,${encoded}`);
-}
-
-function emitGeneratedModules() {
-  const files = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir)) {
-      const full = path.join(dir, entry);
-      if (statSync(full).isDirectory()) walk(full);
-      else if (entry.endsWith(".ts") && !entry.endsWith(".d.ts")) files.push(full);
-    }
-  };
-  walk(sourceRoot);
-  for (const source of files) {
-    const relative = path.relative(root, source);
-    const output = path.join(generatedRoot, relative.replace(/\.ts$/, ".cjs"));
-    mkdirSync(path.dirname(output), { recursive: true });
-    const sourceText = readFileSync(source, "utf8");
-    const rawCompiled = ts.transpileModule(sourceText, {
-      fileName: source,
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.CommonJS,
-        esModuleInterop: false,
-        inlineSourceMap: true,
-        inlineSources: true,
-        verbatimModuleSyntax: false,
-      },
-    }).outputText;
-    const compiled = withAbsoluteSources(rawCompiled, source);
-    const names = topLevelNames(sourceText);
-    const locals = `Object.assign(exports, { ${names.join(", ")} });\n`;
-    const marker = "//# sourceMappingURL=";
-    const markerAt = compiled.lastIndexOf(marker);
-    const head = markerAt < 0 ? compiled : compiled.slice(0, markerAt);
-    const tail = markerAt < 0 ? "" : compiled.slice(markerAt);
-    writeIfChanged(output, `${head}${locals}${tail}`);
-  }
-}
-
-emitGeneratedModules();
-
-const gjsGlobals = ["log", "logError", "print", "printerr"];
-const nativeConsole = globalThis.console;
-for (const name of gjsGlobals) {
-  if (!(name in globalThis)) globalThis[name] = () => {};
-}
-
-const originalLoad = Module._load;
-let activeRegistry = {};
-
-Module._load = function harnessLoad(request, parent, isMain) {
-  if (!isGenerated(parent?.filename)) {
-    return originalLoad.call(this, request, parent, isMain);
-  }
-  if (isGjsBoundary(request)) {
-    return wrapModule(gjsStub, request, activeRegistry);
-  }
-  const mapped =
-    request.startsWith(".") && request.endsWith(".js")
-      ? `${request.slice(0, -".js".length)}.cjs`
-      : request;
-  const real = originalLoad.call(this, mapped, parent, isMain);
-  return wrapModule(real, mapped, activeRegistry);
-};
-
-function clearGeneratedCache() {
+function clearModuleCache() {
+  const root = fileURLToPath(output);
   for (const key of Object.keys(require.cache)) {
-    if (key.startsWith(generatedRoot + path.sep)) delete require.cache[key];
+    if (key.startsWith(root)) delete require.cache[key];
   }
 }
 
-function evaluate(expression, scope) {
-  const destructured = /^\(\{\s*([^}]*?)\s*\}\)$/.exec(expression);
-  if (destructured) {
-    const result = {};
-    for (const name of destructured[1].split(",")) {
-      const key = name.trim();
-      if (key) result[key] = scope[key];
-    }
-    return result;
-  }
-  const identifier = /^[A-Za-z_$][\w$]*$/.exec(expression)?.[0];
-  if (identifier) {
-    if (identifier in scope) return scope[identifier];
-    if ("default" in scope) return scope.default;
-  }
-  throw new Error(`Unsupported harness expression: ${expression}`);
-}
+export function load(source, stubs = {}) {
+  const virtual = new Map();
+  const target = fileURLToPath(new URL(source.replace(/\.ts$/, ".js"), output));
+  clearModuleCache();
+  globalThis[bridge] = (specifier) => boundaryMock(specifier, stubs);
 
-export function load(source, expression, globals = {}) {
-  activeRegistry = { ...globals };
-  for (const name of gjsGlobals) {
-    if (name in globals) globalThis[name] = globals[name];
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (!context.parentURL?.startsWith(sourceRoot.href)) return nextResolve(specifier, context);
+      const boundary = specifier.startsWith("gi://") || specifier.startsWith("resource:///");
+      const resolved = boundary ? null : nextResolve(specifier, context);
+      if (resolved && !resolved.url.startsWith(sourceRoot.href)) return resolved;
+      const key = boundary ? specifier : resolved.url;
+      const url = new URL(`${Buffer.from(key).toString("base64url")}.cjs`, mockRoot).href;
+      virtual.set(url, { specifier, resolved });
+      return { url, format: "commonjs", shortCircuit: true };
+    },
+    load(url, context, nextLoad) {
+      const mock = virtual.get(url);
+      if (!mock) return nextLoad(url, context);
+      const moduleSource = mock.resolved
+        ? `const actual = require(${JSON.stringify(fileURLToPath(mock.resolved.url))});
+module.exports = ${requireMock}("internal", actual);`
+        : `module.exports = ${requireMock}(${JSON.stringify(mock.specifier)});`;
+      return { format: "commonjs", source: moduleSource, shortCircuit: true };
+    },
+  });
+
+  const makeBoundaryMock = globalThis[bridge];
+  globalThis[bridge] = (specifier, actual) =>
+    specifier === "internal"
+      ? new Proxy(actual, {
+          get(module, name) {
+            return name in module && name in stubs ? stubs[name] : module[name];
+          },
+        })
+      : makeBoundaryMock(specifier);
+
+  try {
+    return require(target);
+  } finally {
+    hooks.deregister();
+    delete globalThis[bridge];
   }
-  if (globals.console) {
-    globalThis.console = Object.assign(Object.create(nativeConsole), globals.console);
-  }
-  clearGeneratedCache();
-  const generated = path.join(generatedRoot, path.relative(root, source).replace(/\.ts$/, ".cjs"));
-  const exports = require(generated);
-  return evaluate(expression, { ...globals, ...exports });
 }
 
 export function timers() {
@@ -291,4 +170,12 @@ export class Cancellable {
   }
 }
 
-export const gio = { Cancellable, _promisify() {}, File: { prototype: {} } };
+export const gio = {
+  Cancellable,
+  _promisify() {},
+  File: { prototype: {} },
+  Subprocess: StubClass,
+  SubprocessLauncher: StubClass,
+  InputStream: StubClass,
+  OutputStream: StubClass,
+};

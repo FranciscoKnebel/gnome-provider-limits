@@ -158,10 +158,9 @@ pages/                     # GitHub Pages site (kept separate from app code)
 
 The suite is split between two runners:
 
-- **Node + Jasmine**: `npm run test:node` loads the real compiled module graph
-  in Node with only the GJS boundary mocked; `npm run test` runs the Jasmine
-  suite of TypeScript parsers and helpers. `npm run check` runs both and is
-  Node-only. No GNOME stack is required for either runner.
+- **Node + Jasmine**: `npm run test:node` and `npm run test:jasmine` use the
+  same CommonJS test build in `dist-test/`. The Node harness uses the resolved
+  module graph and scoped GJS stubs. The production GJS build remains ESM.
 - **GJS** (`npm run test:gjs`): builds `dist/` and runs
   `tests/run-gjs-tests.mjs` against the specs in `tests/helpers`,
   `tests/readers`, and `tests/ui`. Covers gi-dependent modules; CI runs it

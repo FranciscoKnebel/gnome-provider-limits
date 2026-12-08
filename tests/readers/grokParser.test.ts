@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import { normalizeGrokUsagePayload, parseGrokAuth } from "../../src/readers/grokParser.js";
 
@@ -6,7 +7,10 @@ describe("Grok subscription credits", () => {
   it("reads the reported percentage and current credit period", () => {
     const fixture = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/grok-subscription-credits.json", import.meta.url),
+        new URL(
+          "../../../tests/fixtures/grok-subscription-credits.json",
+          pathToFileURL(__filename),
+        ),
         "utf8",
       ),
     );

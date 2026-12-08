@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import {
   GOOGLE_CLOUDCODE_DAILY_URL,
@@ -212,7 +213,7 @@ describe("normalizeGoogleQuotaSummary", () => {
   it("normalizes the sanitized retrieveUserQuotaSummary fixture and suppresses idle 5h placeholder reset", () => {
     const raw = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/google-quota-summary.json", import.meta.url),
+        new URL("../../../tests/fixtures/google-quota-summary.json", pathToFileURL(__filename)),
         "utf8",
       ),
     );
@@ -230,7 +231,10 @@ describe("normalizeGoogleQuotaSummary", () => {
   it("normalizes a weekly-only plan without inventing 5h windows", () => {
     const raw = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/google-quota-summary-weekly-only.json", import.meta.url),
+        new URL(
+          "../../../tests/fixtures/google-quota-summary-weekly-only.json",
+          pathToFileURL(__filename),
+        ),
         "utf8",
       ),
     );
@@ -658,7 +662,7 @@ describe("hasActiveGoogleUsage, mergeGoogleUsage & parseGoogleTier", () => {
   it("parses the captured Starter tier capability", () => {
     const raw = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/google-tier-starter.json", import.meta.url),
+        new URL("../../../tests/fixtures/google-tier-starter.json", pathToFileURL(__filename)),
         "utf8",
       ),
     );

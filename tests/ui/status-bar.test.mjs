@@ -4,7 +4,7 @@ import { assert, load } from "../helpers/node-harness.mjs";
 
 function loadViewContext() {
   const derivations = [];
-  const api = load("src/ui/viewContext.ts", "({ viewContextFor, resolveViewPhase })", {
+  const api = load("src/ui/viewContext.ts", {
     ReaderStatus: { DISABLED: "disabled", OK: "ok" },
     deriveDisplayModel: (monitorId, provider, result, options) => {
       derivations.push({ monitorId, provider, result, options });

@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
 import {
   codexWindowMinutes,
@@ -10,7 +9,7 @@ import {
   summarizeCodexResetCredits,
 } from "../../src/readers/codexParser.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = __dirname;
 const fixtures = join(here, "..", "..", "..", "tests", "fixtures");
 
 function fixture(name: string): string {

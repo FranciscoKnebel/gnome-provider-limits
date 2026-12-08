@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import {
   CURSOR_BACKEND_URL,
@@ -22,7 +23,7 @@ describe("Cursor usage normalization", () => {
   it("normalizes GetCurrentPeriodUsage response from contract fixture", () => {
     const fixture = JSON.parse(
       readFileSync(
-        new URL("../../../tests/fixtures/cursor-period-usage.json", import.meta.url),
+        new URL("../../../tests/fixtures/cursor-period-usage.json", pathToFileURL(__filename)),
         "utf8",
       ),
     );

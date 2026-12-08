@@ -14,11 +14,12 @@ function makeScopedReader(HttpClient, GioStub = gio) {
       return {};
     }
   };
-  return load("src/readers/scoped.ts", "ScopedReader", {
+  const { ScopedReader } = load("src/readers/scoped.ts", {
     Gio: GioStub,
     BaseReader,
     HttpClient,
   });
+  return ScopedReader;
 }
 
 for (const phase of ["auth", "billing", "settings"])
@@ -48,7 +49,7 @@ for (const phase of ["auth", "billing", "settings"])
       }
     };
     const ScopedReader = makeScopedReader(HttpClient);
-    const K = load("src/readers/grok.ts", "GrokReader", {
+    const { GrokReader: K } = load("src/readers/grok.ts", {
       GROK_FIELDS: [],
       ScopedReader,
       Gio: {
@@ -120,7 +121,7 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
       }
     };
     const ScopedReader = makeScopedReader(HttpClient);
-    const K = load("src/readers/cursor.ts", "CursorReader", {
+    const { CursorReader: K } = load("src/readers/cursor.ts", {
       CURSOR_FIELDS: [],
       ScopedReader,
       Gio: {
@@ -207,7 +208,7 @@ for (const phase of ["auth", "refresh", "quota", "tier"])
       }
     };
     const ScopedReader = makeScopedReader(HttpClient);
-    const K = load("src/readers/google.ts", "GoogleReader", {
+    const { GoogleReader: K } = load("src/readers/google.ts", {
       GOOGLE_FIELDS: [],
       ScopedReader,
       Gio: {

@@ -42,7 +42,7 @@ function isRealMenu(menu: PanelMenu.Button["menu"]): menu is PopupMenu.PopupMenu
   return "addMenuItem" in menu;
 }
 
-const ProviderLimitsIndicator = GObject.registerClass(
+export const ProviderLimitsIndicator = GObject.registerClass(
   class ProviderLimitsIndicator extends PanelMenu.Button {
     declare _extension: Extension;
     declare _settings: Gio.Settings;

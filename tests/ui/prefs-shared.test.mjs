@@ -2,7 +2,7 @@ import { test } from "node:test";
 
 import { assert, load } from "../helpers/node-harness.mjs";
 
-const { clearChildren } = load("src/helpers/children.ts", "({ clearChildren })");
+const { clearChildren } = load("src/helpers/children.ts");
 
 function ActionRow(props) {
   Object.assign(this, props);
@@ -67,7 +67,7 @@ function createHarness(initialValues) {
       },
     };
   };
-  const { buildReorderableList } = load("src/ui/prefs/shared.ts", "({ buildReorderableList })", {
+  const { buildReorderableList } = load("src/ui/prefs/shared.ts", {
     Adw: {
       ActionRow,
     },
