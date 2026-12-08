@@ -118,4 +118,13 @@
     <string name="widget_show_reset">Mostrar horas de restablecimiento</string>
     <string name="widget_save">Guardar widget</string>
     <string name="widget_save_error">No se pudo guardar el widget. Comprueba el escritorio vinculado y el monitor.</string>
+    <string name="widget_list">Widget de lista de monitores</string>
+    <string name="widget_list_description">Uso, estado y horas de restablecimiento de los monitores seleccionados.</string>
+    <string name="widget_update">Actualizar</string>
+    <string name="widget_updating">Actualizando monitores</string>
+    <string name="widget_offline">Sin conexión</string>
+    <string name="widget_select_list">Elige de 2 a 6 monitores</string>
+    <string name="widget_list_missing">Algunos monitores seleccionados no están disponibles.</string>
+    <string name="widget_move_up">Subir %1$s</string>
+    <string name="widget_move_down">Bajar %1$s</string>
 </resources>

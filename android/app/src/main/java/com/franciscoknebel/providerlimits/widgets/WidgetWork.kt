@@ -65,7 +65,7 @@ class WidgetSnapshotWorker(context: Context, parameters: WorkerParameters) : Cor
                 widgets.requestRefresh().await()
                 return Result.success()
             }
-            return when (container.snapshots.refreshForWidget()) {
+            return when (widgets.fetchSnapshot(container.snapshots::refreshForWidget)) {
                 WidgetRefreshResult.Completed -> Result.success()
                 WidgetRefreshResult.Retry -> retryIfAvailable()
             }

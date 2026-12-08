@@ -118,4 +118,13 @@
     <string name="widget_show_reset">Zurücksetzungszeiten anzeigen</string>
     <string name="widget_save">Widget speichern</string>
     <string name="widget_save_error">Das Widget konnte nicht gespeichert werden. Prüfe den gekoppelten Desktop und den Monitor.</string>
+    <string name="widget_list">Monitorlisten-Widget</string>
+    <string name="widget_list_description">Nutzung, Zustand und Zurücksetzungszeiten für ausgewählte Monitore.</string>
+    <string name="widget_update">Aktualisieren</string>
+    <string name="widget_updating">Monitore werden aktualisiert</string>
+    <string name="widget_offline">Offline</string>
+    <string name="widget_select_list">2 bis 6 Monitore auswählen</string>
+    <string name="widget_list_missing">Einige ausgewählte Monitore sind nicht verfügbar.</string>
+    <string name="widget_move_up">%1$s nach oben verschieben</string>
+    <string name="widget_move_down">%1$s nach unten verschieben</string>
 </resources>

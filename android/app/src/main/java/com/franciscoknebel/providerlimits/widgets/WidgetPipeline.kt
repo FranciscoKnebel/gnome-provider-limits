@@ -3,14 +3,20 @@ package com.franciscoknebel.providerlimits.widgets
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.os.Process
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.work.WorkManager
+import androidx.work.await
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.pairing.PairingStore
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotCache
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotIdentity
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
+import com.franciscoknebel.providerlimits.data.snapshot.WidgetRefreshResult
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,10 +34,33 @@ internal class WidgetPipeline(
     private val manager = AppWidgetManager.getInstance(context)
     private val work by lazy { WidgetWork(WorkManager.getInstance(context)) }
     private val rendering = Mutex()
+    private val activeFetches = AtomicInteger()
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
     suspend fun canRefresh(): Boolean = installedWidgets().isNotEmpty() && pairing.server.first() != null
 
     fun requestRefresh() = work.requestRefresh()
+
+    suspend fun requestManualRefresh(id: Int) {
+        if (widgetKind(context, id) != WidgetKind.List) return
+        val server = pairing.server.first() ?: return
+        if (configurations.read(id)?.matches(server) != true) return
+        val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        if (!configurations.claimManualRefresh(boot, SystemClock.elapsedRealtime())) return
+        redraw()
+        requestRefresh().await()
+    }
+
+    suspend fun fetchSnapshot(fetch: suspend () -> WidgetRefreshResult): WidgetRefreshResult {
+        activeFetches.incrementAndGet()
+        try {
+            redraw()
+            return fetch()
+        } finally {
+            activeFetches.decrementAndGet()
+            redraw()
+        }
+    }
 
     suspend fun synchronize(refresh: Boolean = true) {
         val ready = try {
@@ -79,7 +108,7 @@ internal class WidgetPipeline(
                         state == null -> WidgetSnapshot.Unavailable(SnapshotProblem.CredentialsUnavailable)
                         else -> widgetSnapshot(configuration, state, stored, now)
                     }
-                    WidgetRenderState(snapshot, configuration)
+                    WidgetRenderState(snapshot, configuration, activeFetches.get() > 0, connectivity.activeNetwork == null)
                 } catch (_: IOException) {
                     WidgetRenderState(WidgetSnapshot.Unavailable(SnapshotProblem.CredentialsUnavailable), null)
                 }
@@ -110,4 +139,9 @@ internal class WidgetPipeline(
         }
 }
 
-internal data class WidgetRenderState(val snapshot: WidgetSnapshot, val configuration: WidgetConfiguration?)
+internal data class WidgetRenderState(
+    val snapshot: WidgetSnapshot,
+    val configuration: WidgetConfiguration?,
+    val updating: Boolean = false,
+    val offline: Boolean = false,
+)

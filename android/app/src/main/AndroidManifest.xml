@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -18,7 +19,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".widgets.SingleWidgetSettingsActivity"
+            android:name=".widgets.WidgetSettingsActivity"
             android:exported="true"
             android:label="@string/widget_configure">
             <intent-filter>
@@ -35,6 +36,17 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/monitor_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MonitorListWidget"
+            android:exported="false"
+            android:label="@string/widget_list">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/monitor_list_widget_info" />
         </receiver>
     </application>
 </manifest>

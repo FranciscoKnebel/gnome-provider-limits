@@ -1326,3 +1326,39 @@ msgstr "Widget speichern"
 #: android/app/src/main/res/values/strings.xml:120
 msgid "Could not save the widget. Check the paired desktop and Monitor."
 msgstr "Das Widget konnte nicht gespeichert werden. Prüfe den gekoppelten Desktop und den Monitor."
+
+#: android/app/src/main/res/values/strings.xml:121
+msgid "Monitor list widget"
+msgstr "Monitorlisten-Widget"
+
+#: android/app/src/main/res/values/strings.xml:122
+msgid "Usage, health and reset times for selected Monitors."
+msgstr "Nutzung, Zustand und Zurücksetzungszeiten für ausgewählte Monitore."
+
+#: android/app/src/main/res/values/strings.xml:123
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: android/app/src/main/res/values/strings.xml:124
+msgid "Updating Monitors"
+msgstr "Monitore werden aktualisiert"
+
+#: android/app/src/main/res/values/strings.xml:125
+msgid "Offline"
+msgstr "Offline"
+
+#: android/app/src/main/res/values/strings.xml:126
+msgid "Choose 2 to 6 Monitors"
+msgstr "2 bis 6 Monitore auswählen"
+
+#: android/app/src/main/res/values/strings.xml:127
+msgid "Some selected Monitors are unavailable."
+msgstr "Einige ausgewählte Monitore sind nicht verfügbar."
+
+#: android/app/src/main/res/values/strings.xml:128
+msgid "Move %1$s up"
+msgstr "%1$s nach oben verschieben"
+
+#: android/app/src/main/res/values/strings.xml:129
+msgid "Move %1$s down"
+msgstr "%1$s nach unten verschieben"

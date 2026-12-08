@@ -118,4 +118,13 @@
     <string name="widget_show_reset">Afficher les heures de réinitialisation</string>
     <string name="widget_save">Enregistrer le widget</string>
     <string name="widget_save_error">Impossible d’enregistrer le widget. Vérifiez l’ordinateur associé et le moniteur.</string>
+    <string name="widget_list">Widget de liste de moniteurs</string>
+    <string name="widget_list_description">Utilisation, état et heures de réinitialisation des moniteurs sélectionnés.</string>
+    <string name="widget_update">Actualiser</string>
+    <string name="widget_updating">Actualisation des moniteurs</string>
+    <string name="widget_offline">Hors ligne</string>
+    <string name="widget_select_list">Choisissez de 2 à 6 moniteurs</string>
+    <string name="widget_list_missing">Certains moniteurs sélectionnés sont indisponibles.</string>
+    <string name="widget_move_up">Monter %1$s</string>
+    <string name="widget_move_down">Descendre %1$s</string>
 </resources>

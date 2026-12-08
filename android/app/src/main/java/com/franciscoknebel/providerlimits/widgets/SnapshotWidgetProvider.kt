@@ -14,6 +14,11 @@ import kotlinx.coroutines.launch
 
 internal abstract class SnapshotWidgetProvider : AppWidgetProvider() {
     final override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == REFRESH_LIST_WIDGET) {
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            handle(context) { widgets -> widgets.requestManualRefresh(id) }
+            return
+        }
         if (intent.action != REDRAW_WIDGETS) {
             super.onReceive(context, intent)
             return
