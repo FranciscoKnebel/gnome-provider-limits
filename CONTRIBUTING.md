@@ -38,11 +38,13 @@ See [`package.json`](package.json) under `scripts` for the full list. Key ones:
 | `npm run typecheck`          | `tsc --noEmit` for src and tests                  |
 | `npm run lint`               | oxlint, fails on warnings                         |
 | `npm run check:static`       | typecheck + lint + format + i18n + tooling config |
-| `npm run check`              | `check:static` + catalogs + Node + Jasmine        |
+| `npm run check`              | `check:static` + catalogs + unified coverage run  |
 | `npm run check:all`          | `npm run check` + GJS suite (skips without gjs)   |
 | `npm run check:architecture` | dependency-cruiser module boundary rules          |
 | `npm run check:dead-code`    | knip report for unused exports, files and deps    |
-| `npm run test`               | Build test bundle and run jasmine                 |
+| `npm run test`               | Node + Jasmine under one c8 coverage report       |
+| `npm run test:coverage`      | One c8 report + per-directory thresholds          |
+| `npm run check:coverage`     | Enforce `coverage-thresholds.json`                |
 
 Run `npm run check` before pushing to catch type errors, lint violations, formatting issues, and test failures in one step. `npm run check:all` also runs the GJS suite, which skips gracefully when `gjs` is not installed.
 
@@ -71,7 +73,7 @@ From there you can enable or disable providers, choose which fields appear in th
 npm run test
 ```
 
-Each reader has a corresponding `tests/readers/<provider>.test.ts` file backed by payload fixtures in `tests/fixtures/`. Tests mock all network and disk I/O, so no real credentials or connections are used.
+Each reader has a corresponding `tests/readers/<provider>.test.ts` file backed by payload fixtures in `tests/fixtures/`. Tests mock all network and disk I/O, so no real credentials or connections are used. See [COVERAGE.md](COVERAGE.md) for the report scope, thresholds and ratchet policy.
 
 ### 6. Logs
 

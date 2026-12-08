@@ -40,11 +40,14 @@ npm run lint:ci              # oxlint with GitHub annotations
 npm run lint:fix             # oxlint --type-aware --fix
 npm run format               # oxfmt --write .
 npm run format:check         # oxfmt --check .
-npm run test                 # Node jasmine suite
+npm run test                 # Node + Jasmine under one c8 coverage report
 npm run test:node            # node:test suites
+npm run test:unit            # Node + Jasmine suites without coverage
+npm run test:coverage        # one c8 report + per-directory thresholds
+npm run check:coverage       # enforce coverage-thresholds.json
 npm run test:tooling         # validates oxlint/oxfmt configuration
 npm run check:static         # typecheck + lint + format + i18n + tooling
-npm run check                # check:static + catalogs + Node + Jasmine
+npm run check                # check:static + catalogs + unified coverage run
 npm run check:all            # check + GJS suite (skips without gjs)
 npm run check:architecture   # dependency-cruiser module boundary rules
 npm run check:dead-code      # knip report for unused exports, files and deps
@@ -161,6 +164,7 @@ The suite is split between two runners:
 - **Node + Jasmine**: `npm run test:node` and `npm run test:jasmine` use the
   same CommonJS test build in `dist-test/`. The Node harness uses the resolved
   module graph and scoped GJS stubs. The production GJS build remains ESM.
+  `npm run test:coverage` runs both suites with the same c8 coverage data.
 - **GJS** (`npm run test:gjs`): builds `dist/` and runs
   `tests/run-gjs-tests.mjs` against the specs in `tests/helpers`,
   `tests/readers`, and `tests/ui`. Covers gi-dependent modules; CI runs it
@@ -170,9 +174,9 @@ The suite is split between two runners:
   gracefully when `gjs` is not installed.
 
 - One `*.test.ts` per module, in `tests/`.
-- Coverage is collected from the Jasmine suite and enforced by `c8` at 90%
-  lines, statements, functions, and branches. Raise the values
-  when the suite improves; never lower them without a written justification.
+- The unit coverage gate requires 90% lines, statements, functions and branches.
+  The selected core Reader and helper modules also have directory floors. See
+  [the coverage policy](COVERAGE.md) for report scope and thresholds.
 - Gio/Soup mocks live in the GJS tests (`tests/mocks/`); Node tests mock the
   GJS boundary through `tests/helpers/node-harness.mjs`. No test makes live
   provider network calls.
