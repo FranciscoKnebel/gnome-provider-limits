@@ -407,20 +407,13 @@ export async function run() {
     [
       "google",
       () =>
-        new GoogleReader(monitorFor("google"))._fieldsFromUsage(
-          {
-            session: {
-              state: "present",
-              usage: { usedPercent: 0, reset: { state: "idle" } },
-            },
-            weekly: { state: "unreported" },
-            thirdPartySession: { state: "unreported" },
-            thirdPartyWeekly: { state: "unreported" },
-            limitReached: false,
-          },
-          null,
-          "cloudcode-pa.googleapis.com",
-        ),
+        new GoogleReader(monitorFor("google"))._fieldsFromUsage({
+          session: { state: "present", usedPercent: 0, reset: { state: "idle" } },
+          weekly: { state: "unavailable" },
+          thirdPartySession: { state: "unavailable" },
+          thirdPartyWeekly: { state: "unavailable" },
+          limitReached: false,
+        }),
     ],
   ];
 

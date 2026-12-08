@@ -491,24 +491,24 @@ msgid "Reset at (Claude & GPT weekly)"
 msgstr "Réinitialisation à (Claude et GPT hebdo)"
 
 #: src/readers/google.ts
-msgid "Google: no valid login. Sign in with Gemini CLI or Antigravity."
-msgstr "Google : aucune connexion valide. Connectez-vous avec Gemini CLI ou Antigravity."
-
-#: src/readers/google.ts
-msgid "Google: login rejected. Sign in again with Gemini CLI or Antigravity."
-msgstr "Google : connexion refusée. Reconnectez-vous avec Gemini CLI ou Antigravity."
-
-#: src/readers/google.ts
 msgid "Google: subscription quota unavailable. Try again later."
 msgstr "Google : quota d’abonnement indisponible. Réessayez plus tard."
 
-#: src/ui/prefs/provider-page.ts
-msgid "Sign in with Gemini CLI or Antigravity."
-msgstr "Connectez-vous avec Gemini CLI ou Antigravity."
+#: src/readers/google.ts
+msgid "Google: Antigravity CLI not found. Install version 1.5.22 or newer."
+msgstr "Google : Antigravity CLI est introuvable. Installez la version 1.5.22 ou ultérieure."
 
-#: src/ui/prefs/provider-page.ts
-msgid "Leave the authentication file empty to use ~/.gemini/oauth_creds.json or Antigravity credentials."
-msgstr "Laissez le fichier d’authentification vide pour utiliser ~/.gemini/oauth_creds.json ou les identifiants Antigravity."
+#: src/readers/google.ts
+msgid "Google: update Antigravity CLI to version 1.5.22 or newer."
+msgstr "Google : mettez à jour Antigravity CLI vers la version 1.5.22 ou ultérieure."
+
+#: src/readers/google.ts
+msgid "Google: sign in with a Google account in Antigravity CLI."
+msgstr "Google : connectez-vous à Antigravity CLI avec un compte Google."
+
+#: src/ui/prefs/monitor-page.ts
+msgid "Leave empty to find agy automatically. Sign in through Antigravity CLI."
+msgstr "Laissez ce champ vide pour détecter agy automatiquement. Connectez-vous via Antigravity CLI."
 
 
 msgid "Cached"

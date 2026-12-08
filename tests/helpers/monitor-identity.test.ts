@@ -71,7 +71,7 @@ describe("provider defaults", () => {
 });
 
 describe("legacy migration planning", () => {
-  it("maps cli-path to auth-path for auth-file providers", () => {
+  it("keeps the historical Google credential path out of the executable setting", () => {
     const values = legacyToMonitorValues("google", legacy({ cliPath: "~/google/creds.json" }));
     expect(values.authPath).toBe("~/google/creds.json");
     expect(values.cliPath).toBe("");

@@ -24,26 +24,26 @@ export const PROVIDER_META: Record<ProviderName, ProviderSourceMeta> = {
   opencode: { authPath: false, stateDir: true, cliPath: false, envKey: null },
   grok: { authPath: true, stateDir: false, cliPath: false, envKey: null },
   cursor: { authPath: true, stateDir: false, cliPath: false, envKey: null },
-  google: { authPath: true, stateDir: false, cliPath: false, envKey: null },
+  google: { authPath: false, stateDir: false, cliPath: true, envKey: null },
 };
 
 export function usesAuthPath(provider: ProviderName): boolean {
   return PROVIDER_META[provider].authPath;
 }
 
-/** Legacy key meaning depends on the provider: auth file for three, CLI binary otherwise. */
 export function legacyToMonitorValues<P extends ProviderName>(
   provider: P,
   legacy: LegacyProviderValues,
 ): MonitorValues<P> {
-  const authPath = usesAuthPath(provider) ? legacy.cliPath : "";
+  // Historical Google settings stored a credential path in the CLI key.
+  const legacyAuthFile = provider === "google" || usesAuthPath(provider);
   return {
     ...defaultValuesFor(provider),
     enabled: legacy.enabled,
     displayName: legacy.displayName || provider,
     shortDisplayName: legacy.shortDisplayName || provider,
-    authPath,
-    cliPath: usesAuthPath(provider) ? "" : legacy.cliPath,
+    authPath: legacyAuthFile ? legacy.cliPath : "",
+    cliPath: legacyAuthFile ? "" : legacy.cliPath,
     statusFields: [...legacy.statusFields],
     panelFields: [...legacy.panelFields],
   };

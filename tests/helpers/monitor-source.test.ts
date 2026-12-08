@@ -16,10 +16,10 @@ const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
 
 describe("provider source metadata", () => {
   it("classifies auth-file and state-dir providers", () => {
-    for (const provider of ["grok", "cursor", "google"] as const) {
+    for (const provider of ["grok", "cursor"] as const) {
       expect(usesAuthPath(provider)).toBeTrue();
     }
-    for (const provider of ["codex", "claude", "opencode"] as const) {
+    for (const provider of ["codex", "claude", "opencode", "google"] as const) {
       expect(usesAuthPath(provider)).toBeFalse();
     }
   });

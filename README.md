@@ -5,7 +5,7 @@
 [![GNOME Shell](https://img.shields.io/badge/GNOME_Shell-45-51-4a86cf)](https://extensions.gnome.org)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-GNOME Shell extension that displays usage limits for Codex, Claude, OpenCode Go, Grok/SuperGrok, Cursor, and Google (Gemini / Antigravity) in your top bar. It reads existing local credentials and usage state, querying only provider endpoints, so you do not need to open browser dashboards.
+GNOME Shell extension that displays usage limits for Codex, Claude, OpenCode Go, Grok/SuperGrok, Cursor, and Google (Gemini / Antigravity) in your top bar. It reads usage from existing sign-ins, local state, and official CLIs.
 
 > Note: The extension is in active development. If you rely on it daily, test new versions before updating.
 
@@ -56,7 +56,7 @@ Tracking: [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues
 | OpenCode Go      | Used % (rolling 5h), Used % (weekly), Used % (monthly), Reset at, Limit reached                    | Total cost, Sessions count                                      | Usage API (`opencode.ai/zen/go/v1/usage`), SQLite telemetry (`~/.local/share/opencode/opencode.db`)                                  |
 | Grok / SuperGrok | Used % (credits), Remaining % (credits), Reset at (credits)                                        | Purchased credits (USD), Shared subscription credits, Plan type | Grok subscription credits API (`cli-chat-proxy.grok.com`), login from `~/.grok/auth.json`                                            |
 | Cursor           | Used % (credits), Remaining % (credits), Reset at (credits), Used % (Auto + Composer / API), Limit | Remaining credits (USD), On-demand spend (USD), Plan type       | Cursor SDK `DashboardService` (`api2.cursor.sh`), login from `~/.cursor/sdk/auth.json`, `~/.cursor/auth.json`, or `~/.config/cursor` |
-| Google           | Used % (session 5h), Used % (weekly), Used % (Claude & GPT 5h / weekly), Reset at, Limit reached   | Plan type                                                       | Google Cloud Code quota API (`cloudcode-pa.googleapis.com`), login from Gemini CLI or Antigravity                                    |
+| Google           | Used % (session 5h), Used % (weekly), Used % (Claude & GPT 5h / weekly), Reset at, Limit reached   | Usage source                                                    | Official Antigravity CLI (`agy usage --json`)                                                                                        |
 
 Each provider needs its own CLI login or local credential file. See
 [Provider dependencies](#provider-dependencies) for the required dependency and
@@ -120,8 +120,8 @@ From there you can:
 
 The extension reads credentials and usage state that the official provider tools
 already store locally. Install the provider tool and sign in once before enabling
-the provider. The extension does not install provider tools and does not launch
-them during refreshes, except for the Claude CLI fallback.
+the provider. The Google Reader launches Antigravity CLI for quota reads, and
+Claude Code can launch as a usage fallback.
 
 | Provider         | Required dependency                               | Sign-in                                       | What the extension reads                                                                                                                |
 | ---------------- | ------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -130,7 +130,7 @@ them during refreshes, except for the Claude CLI fallback.
 | OpenCode Go      | OpenCode CLI (`opencode`) with OpenCode Go access | `opencode auth login`, then start OpenCode Go | `$XDG_DATA_HOME/opencode/opencode.db` or `~/.local/share/opencode/opencode.db`; `auth.json`; `OPENCODE_API_KEY`                         |
 | Grok / SuperGrok | Grok Build CLI (`grok`)                           | `grok login`                                  | `$GROK_HOME/auth.json` or `~/.grok/auth.json`                                                                                           |
 | Cursor           | Cursor CLI (`cursor-agent`)                       | `cursor-agent login`                          | `$CURSOR_HOME/sdk/auth.json`, `$XDG_CONFIG_HOME/cursor/auth.json`, or `$CURSOR_HOME/auth.json`; `CURSOR_AUTH_TOKEN` or `CURSOR_API_KEY` |
-| Google           | Gemini CLI (`gemini`) or Antigravity              | Sign in with either tool                      | Gemini `oauth_creds.json`, Antigravity ACP token, or Google Application Default Credentials                                             |
+| Google           | Antigravity CLI 1.5.22+ (`agy`)                   | Sign in with Google in Antigravity CLI        | Antigravity CLI session                                                                                                                 |
 
 The Codex and OpenCode Go disk sources use the Python 3 SQLite helper listed in
 [Requirements](#requirements). `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `XDG_DATA_HOME`,
@@ -237,28 +237,21 @@ behavior was not captured in this repository.
 
 ### Google (Gemini / Antigravity)
 
-Google is disabled by default. Sign in with the official Gemini CLI (`gemini`) or
-Antigravity, then enable Google in the extension preferences. The reader checks
-`$ANTIGRAVITY_ACP_TOKEN_PATH`, `$GEMINI_HOME/oauth_creds.json` (or
-`$GEMINI_CLI_HOME/.gemini/oauth_creds.json` / `~/.gemini/oauth_creds.json`),
-`~/.gemini/antigravity-acp/acp_token.json`, `~/.gemini/antigravity/acp_token.json`,
-`~/.config/antigravity/acp_token.json`, existing T3 Code Antigravity ACP logins, and
-finally Application Default Credentials (`$GOOGLE_APPLICATION_CREDENTIALS` and
-`~/.config/gcloud/application_default_credentials.json`) on every refresh (or an
-explicit authentication file configured in Google preferences; `~/` is supported).
-Service-account keys and credentials with non-Google `token_uri` values are rejected.
+Google is disabled by default. Install [Antigravity CLI](https://antigravity.google/docs/cli/tutorial/)
+1.5.22 or newer and sign in with a Google account in the CLI. Enable the Google
+Monitor in the extension preferences. Leave **CLI path** empty to search
+the GNOME session's `PATH` and then `~/.local/bin/agy`, or enter the executable path.
 
-Unexpired `access_token` values (such as `@google/gemini-cli` `oauth_creds.json`) are
-used directly. When `refresh_token`, `client_id`, and `client_secret` are all present
-in the credential file (such as Antigravity `acp_token.json` or `authorized_user` ADC
-files), expired OAuth tokens are refreshed in memory via
-`https://oauth2.googleapis.com/token` and discarded immediately after the refresh
-cycle (never written back to disk). Subscription quotas are queried via
-`v1internal:retrieveUserQuotaSummary` (falling back to `v1internal:fetchAvailableModels`)
-and optional plan-tier lookup (`v1internal:loadCodeAssist`) across
-`https://daily-cloudcode-pa.googleapis.com` and `https://cloudcode-pa.googleapis.com`,
-covering both Google AI Pro / Google AI Ultra / Gemini Code Assist 5-hour and weekly
-Gemini windows as well as Antigravity's Claude & GPT 5-hour and weekly pools.
+The extension runs [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/)
+using the CLI's active sign-in. It shows the reported 5-hour and weekly windows for
+Gemini and for Claude & GPT. The CLI's quota output does not include Plan type.
+Background refreshes run at most once every five minutes per Monitor. A manual
+refresh requests a new reading.
+
+Existing Google Monitors keep their names, visibility, and field selections.
+Previously configured authentication files are ignored. Google Monitors using
+the same CLI sign-in display the same account's quota. A Gemini API key has its
+own limits in Google AI Studio.
 
 ## Development
 
@@ -349,12 +342,10 @@ This project is licensed under the GPL-3.0 license. See [LICENSE](LICENSE) for t
 
 ### Authenticated data flow and local SQLite access
 
-Existing credentials are sent only to their respective first-party provider APIs
-(chatgpt.com, api.anthropic.com, opencode.ai, cli-chat-proxy.grok.com,
-api2.cursor.sh, oauth2.googleapis.com, cloudcode-pa.googleapis.com, and
-daily-cloudcode-pa.googleapis.com) to read usage. There is no separate extension
-account or third-party credential collection. The extension does not persist
-credentials or raw provider error payloads in logs.
+Existing credentials used for direct API reads go only to their respective
+first-party endpoints (chatgpt.com, api.anthropic.com, opencode.ai,
+cli-chat-proxy.grok.com, and api2.cursor.sh). Antigravity CLI handles Google's
+sign-in and quota requests. See [Security and data flow](SECURITY.md).
 
 The SQLite Helper always opens databases with `mode=ro`, behind a Linux seccomp
 filter that denies writable file opens and filesystem mutation before SQLite runs.

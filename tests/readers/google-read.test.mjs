@@ -1,0 +1,165 @@
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { assert, load } from "../helpers/node-harness.mjs";
+
+const usageJson = readFileSync(
+  new URL("../fixtures/google-agy-usage.json", import.meta.url),
+  "utf8",
+);
+const home = "/home/tester";
+
+class CliError extends Error {
+  constructor(stderr, exitCode = 1) {
+    super("Subprocess exited");
+    this.stderr = stderr;
+    this.exitCode = exitCode;
+  }
+}
+
+class Timeout extends Error {}
+
+function unexpectedHttpClient() {
+  assert.fail("Google usage must not create an HTTP client");
+}
+
+function setup({ find = (program) => program, run = () => ({ stdout: usageJson }), config } = {}) {
+  const calls = [];
+  const searches = [];
+  let time = 0;
+  const { GoogleReader } = load("src/readers/google.ts", {
+    GLib: {
+      get_home_dir: () => home,
+      get_monotonic_time: () => time,
+      find_program_in_path(program) {
+        searches.push(program);
+        return find(program);
+      },
+    },
+    HttpClient: unexpectedHttpClient,
+    SubprocessError: CliError,
+    SubprocessTimeoutError: Timeout,
+    async runSubprocess(args, options) {
+      calls.push({ args, options });
+      return run(options);
+    },
+  });
+  const reader = new GoogleReader({
+    id: "google",
+    provider: "google",
+    cliPath: "",
+    authPath: "/unused/google-oauth.json",
+    ...config,
+  });
+  return { reader, calls, searches, setTime: (next) => (time = next) };
+}
+
+test("Google checks PATH and the local install directory without using legacy credential paths", async () => {
+  const localAgy = `${home}/.local/bin/agy`;
+  const { reader, searches, calls } = setup({
+    find: (program) => (program === localAgy ? program : null),
+  });
+  const result = await reader.read();
+
+  assert.deepEqual(searches, ["agy", localAgy]);
+  assert.deepEqual(calls[0].args, [localAgy, "usage", "--json"]);
+  assert.equal(calls[0].options.cwd, home);
+  assert.equal(calls[0].options.env.AGY_CLI_DISABLE_AUTO_UPDATE, "true");
+  assert.equal(calls[0].options.timeoutSeconds, 30);
+  assert.equal(result.fields.find(({ name }) => name === "usage_source")?.value, "agy usage");
+  assert.equal(result.fields.find(({ name }) => name === "used_percent_session")?.value, 100);
+});
+
+test("Google honors the configured executable and does not fall back when it is unavailable", async () => {
+  const expectedPath = `${home}/test bin/agy`;
+  const explicit = setup({ config: { cliPath: " ~/test bin/agy " } });
+  await explicit.reader.read();
+  assert.deepEqual(explicit.searches, [expectedPath]);
+  assert.deepEqual(explicit.calls[0].args, [expectedPath, "usage", "--json"]);
+
+  const missing = setup({ find: () => null, config: { cliPath: expectedPath } });
+  assert.match((await missing.reader.read()).lastError, /install version 1\.5\.22/i);
+  assert.deepEqual(missing.searches, [expectedPath]);
+  assert.equal(missing.calls.length, 0);
+});
+
+test("Google reuses recent readings for five minutes and honors manual refresh", async () => {
+  const { reader, calls, setTime } = setup();
+  const first = await reader.read();
+  setTime(5 * 60 * 1_000_000 - 1);
+  assert.equal(await reader.read(), first);
+  assert.equal(calls.length, 1);
+
+  setTime(5 * 60 * 1_000_000);
+  await reader.read();
+  assert.equal(calls.length, 2);
+  await reader.read({ force: true });
+  assert.equal(calls.length, 3);
+});
+
+test("concurrent refreshes share a CLI process and destruction cancels it", async () => {
+  let release;
+  const { reader, calls } = setup({
+    run: () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  });
+  const first = reader.read();
+  const second = reader.read({ force: true });
+  assert.equal(calls.length, 1);
+
+  const settled = Promise.allSettled([first, second]);
+  reader.destroy();
+  assert.equal(calls[0].options.cancellable.is_cancelled(), true);
+  release({ stdout: usageJson });
+  for (const outcome of await settled) {
+    assert.equal(outcome.status, "rejected");
+    assert.match(outcome.reason.message, /destroyed/);
+  }
+  await assert.rejects(reader.read(), /destroyed/);
+  assert.equal(calls.length, 1);
+});
+
+for (const [stderr, exitCode, message] of [
+  ['Error: unexpected argument "usage".', 1, /update.*1\.5\.22/i],
+  ["Error: Please sign in to view account usage.", 1, /sign in with a Google account/i],
+  ["Usage is unavailable with a Gemini API key.", 2, /sign in with a Google account/i],
+  ["Permission denied. Private upstream detail.", 1, /subscription quota unavailable/i],
+  ["Executable removed before spawn.", 127, /install version 1\.5\.22/i],
+]) {
+  test(`Google reports ${message} without exposing CLI output or a prior account`, async () => {
+    let error;
+    const { reader, calls } = setup({
+      run: () => {
+        if (error) throw error;
+        return { stdout: usageJson };
+      },
+    });
+    assert.notEqual((await reader.read()).fields.length, 0);
+    error = new CliError(stderr, exitCode);
+    const result = await reader.read({ force: true });
+    assert.equal(result.status, "error");
+    assert.match(result.lastError, message);
+    assert.equal(result.fields.length, 0);
+    assert.equal(result.fromCache, false);
+    assert.equal(calls.length, 2);
+  });
+}
+
+test("Google reuses a last-known-good reading for timeouts and invalid JSON", async () => {
+  let mode = "valid";
+  const { reader } = setup({
+    run: () => {
+      if (mode === "timeout") throw new Timeout();
+      return { stdout: mode === "valid" ? usageJson : "unparseable private output" };
+    },
+  });
+  const first = await reader.read();
+  for (mode of ["timeout", "invalid"]) {
+    const result = await reader.read({ force: true });
+    assert.equal(result.fromCache, true);
+    assert.equal(result.fields, first.fields);
+    assert.match(result.lastError, /subscription quota unavailable/i);
+  }
+});
