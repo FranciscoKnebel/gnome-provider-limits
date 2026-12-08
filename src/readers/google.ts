@@ -6,6 +6,7 @@ import { BaseReader, type ReadOptions, type ReaderResult } from "./base.js";
 import {
   CLI_PATHS_TRIED,
   cliNotFoundMessage,
+  GoogleQuotaQueue,
   GoogleQuotaSource,
   resolveGoogleExecutable,
 } from "./googleQuota.js";
@@ -13,7 +14,6 @@ import {
 interface SharedQuotaSource {
   readonly source: GoogleQuotaSource;
   readerCount: number;
-  draining: Promise<void> | null;
 }
 
 interface QuotaSourceLease {
@@ -25,18 +25,14 @@ interface QuotaSourceLease {
 
 export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
+  private readonly _queue = new GoogleQuotaQueue();
 
   acquire(monitor: MonitorConfig<"google">, identity: string, home: string): QuotaSourceLease {
     const key = JSON.stringify([identity, home]);
-    const previous = this._sources.get(key);
-    const entry =
-      previous && previous.readerCount > 0
-        ? previous
-        : {
-            source: new GoogleQuotaSource(monitor, home, previous?.draining),
-            readerCount: 0,
-            draining: null,
-          };
+    const entry = this._sources.get(key) ?? {
+      source: new GoogleQuotaSource(monitor, home, this._queue),
+      readerCount: 0,
+    };
     entry.readerCount++;
     this._sources.set(key, entry);
     return {
@@ -46,16 +42,19 @@ export class GoogleQuotaSources {
       release: () => {
         entry.readerCount--;
         if (entry.readerCount > 0) return;
-        entry.draining = entry.source.close();
-        if (!entry.draining) {
+        // An indicator remount can attach the replacement in the same turn.
+        void Promise.resolve().then(() => {
+          if (entry.readerCount > 0 || this._sources.get(key) !== entry) return;
           this._sources.delete(key);
-          return;
-        }
-        void entry.draining.then(() => {
-          if (this._sources.get(key) === entry) this._sources.delete(key);
+          entry.source.destroy();
         });
       },
     };
+  }
+
+  clear(): void {
+    for (const { source } of this._sources.values()) source.destroy();
+    this._sources.clear();
   }
 }
 

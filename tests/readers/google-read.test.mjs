@@ -74,6 +74,7 @@ function setup({
   return {
     reader: createReader(config),
     createReader,
+    sources,
     calls,
     searches,
     setTime: (next) => (time = next),
@@ -87,7 +88,7 @@ test("Google checks PATH and the local install directory without using legacy cr
   });
   const result = await reader.read();
 
-  assert.deepEqual(searches, ["agy", localAgy]);
+  assert.deepEqual(searches, ["agy", localAgy, localAgy]);
   assert.deepEqual(calls[0].args, [localAgy, "--log-file", "/dev/null", "usage", "--json"]);
   assert.equal(calls[0].options.cwd, home);
   assert.equal(calls[0].options.env.AGY_CLI_DISABLE_AUTO_UPDATE, "true");
@@ -101,7 +102,7 @@ test("Google honors the configured executable and does not fall back when it is 
   const expectedPath = `${home}/test bin/agy`;
   const explicit = setup({ config: { cliPath: " ~/test bin/agy " } });
   await explicit.reader.read();
-  assert.deepEqual(explicit.searches, [expectedPath]);
+  assert.deepEqual(explicit.searches, [expectedPath, expectedPath]);
   assert.deepEqual(explicit.calls[0].args, [
     expectedPath,
     "--log-file",
@@ -144,6 +145,7 @@ test("concurrent refreshes share a CLI process and destruction cancels it", asyn
 
   const settled = Promise.allSettled([first, second]);
   reader.destroy();
+  await Promise.resolve();
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
   release({ stdout: usageJson });
   for (const outcome of await settled) {
@@ -224,6 +226,55 @@ test("an executable replaced in place shares a new probe with existing Monitors"
   added.destroy();
 });
 
+test("replacing a running executable waits for cancellation before dispatching the new binary", async () => {
+  let fileIdentity = "original";
+  let finishFirst;
+  let started = 0;
+  const { reader, createReader, calls } = setup({
+    identify: () => fileIdentity,
+    run: () => {
+      started++;
+      if (started === 1) {
+        return new Promise((resolve) => {
+          finishFirst = resolve;
+        });
+      }
+      return { stdout: usageJson };
+    },
+  });
+  const before = Promise.allSettled([reader.read()]);
+  fileIdentity = "replacement";
+  const replacement = reader.read({ force: true });
+  const added = createReader({ id: "google-added" });
+  const reading = added.read();
+  await Promise.resolve();
+  assert.equal(calls[0].options.cancellable.is_cancelled(), true);
+  assert.equal(calls.length, 1);
+
+  finishFirst({ stdout: usageJson });
+  assert.equal((await before)[0].status, "rejected");
+  assert.equal(await replacement, await reading);
+  assert.equal(calls.length, 2);
+  reader.destroy();
+  added.destroy();
+});
+
+test("an immediate remount keeps the quota snapshot and explicit disable clears it", async () => {
+  const { reader, createReader, sources, calls } = setup();
+  const previous = await reader.read();
+  reader.destroy();
+  const remounted = createReader({ id: "google-remounted" });
+  assert.equal(await remounted.read(), previous);
+  assert.equal(calls.length, 1);
+
+  remounted.destroy();
+  sources.clear();
+  const reenabled = createReader({ id: "google-reenabled" });
+  await reenabled.read();
+  assert.equal(calls.length, 2);
+  reenabled.destroy();
+});
+
 test("changing the resolved alias preserves the source cooldown and refreshes using the current path", async () => {
   let path = "/opt/bin/agy";
   const { reader, calls } = setup({ find: () => path, identify: () => "same-file" });
@@ -246,6 +297,7 @@ test("distinct executables keep separate probes and last leases release their so
   assert.equal(calls[0].args[0], "agy");
   assert.equal(calls[1].args[0], "/other/agy");
   reader.destroy();
+  await Promise.resolve();
   await createReader({ id: "google-reenabled" }).read();
   assert.equal(calls.length, 3);
   assert.equal(calls[2].args[0], "agy");
@@ -267,12 +319,14 @@ test("a replacement waits for CLI cancellation even if another waiting Monitor w
   });
   const first = reader.read();
   reader.destroy();
+  await Promise.resolve();
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
 
   const waitingReader = createReader({ id: "google-waiting" });
   const waiting = waitingReader.read();
   waitingReader.destroy();
   const previous = Promise.allSettled([first, waiting]);
+  await Promise.resolve();
 
   const replacement = createReader({ id: "google-replacement" });
   const active = replacement.read({ force: true });
@@ -313,6 +367,7 @@ for (const joinsDuringDrain of [true, false]) {
     });
     const retiring = Promise.allSettled([reader.read()]);
     reader.destroy();
+    await Promise.resolve();
 
     const first = createReader({ id: "google-alias", cliPath: alias });
     const waiting = first.read();

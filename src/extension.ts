@@ -462,6 +462,7 @@ export default class ProviderLimitsExtension extends Extension {
     this._positionChangedId = 0;
     this._settings = null;
     this._unmountIndicator();
+    this._googleQuotaSources.clear();
     clearSqliteCache();
   }
 }

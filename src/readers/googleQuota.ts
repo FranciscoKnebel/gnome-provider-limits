@@ -89,6 +89,25 @@ function cliBlockingMessage(error: unknown): string | null {
   return null;
 }
 
+export class GoogleQuotaQueue {
+  private readonly _tails = new Map<string, Promise<void>>();
+
+  async run<T>(home: string, probe: () => Promise<T>): Promise<T> {
+    const previous = this._tails.get(home);
+    const result = previous ? previous.then(probe) : probe();
+    const settled = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    this._tails.set(home, settled);
+    try {
+      return await result;
+    } finally {
+      if (this._tails.get(home) === settled) this._tails.delete(home);
+    }
+  }
+}
+
 export class GoogleQuotaSource extends ScopedReader<"google"> {
   private _pending: { result: Promise<ReaderResult>; paths: Set<string> } | null = null;
   private _recentProbe: { result: ReaderResult | null; refreshAt: number } | null = null;
@@ -96,20 +115,9 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
   constructor(
     monitor: MonitorConfig<"google">,
     private readonly home: string,
-    private predecessor: Promise<void> | null = null,
+    private readonly queue: GoogleQuotaQueue,
   ) {
     super(monitor, "Google");
-  }
-
-  close(): Promise<void> | null {
-    const pending = this._pending?.result;
-    this.destroy();
-    return pending
-      ? pending.then(
-          () => undefined,
-          () => undefined,
-        )
-      : this.predecessor;
   }
 
   override destroy(): void {
@@ -132,31 +140,25 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
     }
 
     const paths = new Set([executable.path]);
-    const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
-      let path = executable.path;
-      if (this.predecessor) {
-        await this.predecessor;
-        this.predecessor = null;
+    const pending = this._runRead(CLI_PATHS_TRIED, (cancellable) =>
+      this.queue.run(this.home, async () => {
         this._assertActive(cancellable);
-        const available = Array.from(paths).find((candidate) => {
+        const path = Array.from(paths).find((candidate) => {
           const resolved = GLib.find_program_in_path(candidate);
           return (
             resolved !== null && resolveGoogleExecutable(resolved).identity === executable.identity
           );
         });
-        if (available === undefined) {
-          return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
-        }
-        path = available;
-      }
-      const result = await this._probeUsage(path, cancellable);
-      this._assertActive(cancellable);
-      this._recentProbe = {
-        result,
-        refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
-      };
-      return this._resolveProbeResult(result);
-    });
+        if (!path) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
+        const result = await this._probeUsage(path, cancellable);
+        this._assertActive(cancellable);
+        this._recentProbe = {
+          result,
+          refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
+        };
+        return this._resolveProbeResult(result);
+      }),
+    );
     this._pending = { result: pending, paths };
     try {
       return await pending;
