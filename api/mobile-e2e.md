@@ -82,7 +82,7 @@ Mobile tab's handoff and the production QR encoder. The WireGuard run blocked
 direct TCP to the API port on the LAN interface. Both runs exercised application
 traffic over the test networks and decoded QR images through instrumentation.
 
-## Physical Android pairing and LAN
+## Physical Android pairing, LAN, and widgets
 
 The LG LM-K520 ran Android 12 (API 31) with the LG launcher. It connected
 over Wi-Fi to the Fedora desktop on the same IPv4 subnet. The packaged
@@ -94,6 +94,17 @@ The installed app matched the SHA-256 of the signed, R8-optimized test APK
 Mobile tab, the paired device appeared on the desktop, and the device record
 showed a successful authenticated request. The app displayed a Monitor
 detail screen using the desktop snapshot.
+
+The LG launcher hosted both widgets from the signed APK. The single-Monitor
+widget showed usage and reset information. The list widget showed both selected
+Monitors with accessible health descriptions and a snapshot timestamp. Tapping
+the single-Monitor widget or a list row opened the corresponding Monitor detail.
+**Update** advanced the handset's last-use timestamp in the desktop device store.
+
+With the Mobile server briefly disabled, **Update** kept the two cached rows
+and marked the list widget's timestamp stale. When the server was re-enabled,
+**Update** restored a fresh timestamp with both rows. This run simulated a
+desktop connection loss.
 
 The 153-line logcat sample for the app process contained no Bearer token or
 pairing URL pattern.
@@ -113,9 +124,10 @@ pairing URL pattern.
 
 ## Remaining device run
 
-Verify widgets with the signed APK on a physical device and repeat pairing
-over a VPN. Suspend and wake the desktop while observing the app and widgets.
-Use the same paired phone for a 24-hour widget run, recording Android battery
+Repeat pairing over a VPN on a physical device. Suspend and wake the desktop
+while observing the app and widgets. Verify the widgets in Samsung One UI.
+The LG handset was charging at 7% at the end of the widget checks. The 24-hour
+run awaits an unplugged session with enough charge. Record Android battery
 statistics, battery percentage, and widget update times. A matching run with
 the widget removed gives a baseline for that phone. Add the results to #127
 and link the completed evidence from the epic.
