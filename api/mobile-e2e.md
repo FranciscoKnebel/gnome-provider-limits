@@ -1,8 +1,7 @@
 # Mobile end-to-end validation
 
-Validation for [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127) used
-`4171123`, the head of the list widget implementation, on December 7, 2026.
-The physical device cases are still open.
+Isolated validation for [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
+used `4171123`, the head of the list widget implementation, on December 7, 2026. The physical LAN run used the stack at `a8d8ae7` on December 8, 2026.
 
 ## Test environment
 
@@ -16,7 +15,7 @@ The physical device cases are still open.
 - Android SDK x86_64 emulators on Android 12 (API 31) and Android 16 (API 36)
   ran the debug APK. An Android 16 Pixel 7 profile with the Google Play system
   image ran Pixel Launcher. The Android host checks used contract-derived
-  snapshots and a temporary AppWidgetHost. No physical phone was available.
+  snapshots and a temporary AppWidgetHost.
 
 ## Matrix
 
@@ -60,8 +59,8 @@ counter did not advance.
 The isolated Shell's captured output contained none of the sampled Pairing
 Codes or Mobile Device Tokens. The GJS log probe captures requests with
 credentials and verifies the logs omit their headers and values. The snapshot
-redaction tests cover Provider paths. Checking desktop `journalctl` and
-physical Android logcat during a hardware run remains open.
+redaction tests cover Provider paths. Desktop journal verification remains
+open. The handset log sample is recorded below.
 
 ## Android pairing with the packaged Shell
 
@@ -83,6 +82,22 @@ Mobile tab's handoff and the production QR encoder. The WireGuard run blocked
 direct TCP to the API port on the LAN interface. Both runs exercised application
 traffic over the test networks and decoded QR images through instrumentation.
 
+## Physical Android pairing and LAN
+
+The LG LM-K520 ran Android 12 (API 31) with the LG launcher. It connected
+over Wi-Fi to the Fedora desktop on the same IPv4 subnet. The packaged
+extension ran in the desktop's GNOME Shell 51.1 session with **Local
+network** enabled and the default TCP port. USB was used for ADB inspection.
+
+The installed app matched the SHA-256 of the signed, R8-optimized test APK
+(version `0.1.0`, code `1000`). The phone's camera scanned a QR from the
+Mobile tab, the paired device appeared on the desktop, and the device record
+showed a successful authenticated request. The app displayed a Monitor
+detail screen using the desktop snapshot.
+
+The 153-line logcat sample for the app process contained no Bearer token or
+pairing URL pattern.
+
 ## Checks
 
 - `npm run check:all`, `npm run test:api-contract`, and `npm run pack` passed.
@@ -98,10 +113,9 @@ traffic over the test networks and decoded QR images through instrumentation.
 
 ## Remaining device run
 
-Use a physical phone to scan the QR from the Mobile tab over a trusted LAN
-and over a VPN. Record the phone model, Android version, launcher, routing and
-firewall setup. Suspend and wake the desktop while observing the app and
-widget. Use the same paired phone for a 24-hour widget run, recording Android
-battery statistics, battery percentage, and widget update times. A matching
-run with the widget removed gives a baseline for that phone. Add the results
-to #127 and link the completed evidence from the epic.
+Verify widgets with the signed APK on a physical device and repeat pairing
+over a VPN. Suspend and wake the desktop while observing the app and widgets.
+Use the same paired phone for a 24-hour widget run, recording Android battery
+statistics, battery percentage, and widget update times. A matching run with
+the widget removed gives a baseline for that phone. Add the results to #127
+and link the completed evidence from the epic.
