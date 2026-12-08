@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const output = new URL("../dist-test/", import.meta.url);
 const tsc = new URL("../node_modules/typescript/bin/tsc", import.meta.url);
@@ -10,7 +11,7 @@ rmSync(output, { recursive: true, force: true });
 const build = spawnSync(
   process.execPath,
   [
-    tsc.pathname,
+    fileURLToPath(tsc),
     "-p",
     "tsconfig.test.json",
     "--noCheck",
