@@ -118,5 +118,4 @@
     <string name="widget_show_reset">Show reset times</string>
     <string name="widget_save">Save widget</string>
     <string name="widget_save_error">Could not save the widget. Check the paired desktop and Monitor.</string>
-    <string name="widget_reset_timer">Reset %1$s</string>
 </resources>

@@ -73,32 +73,15 @@
         android:progressBackgroundTint="#7E83A2"
         android:progressTint="#667AC0" />
 
-    <LinearLayout
-        android:id="@+id/widget_reset_row"
+    <TextView
+        android:id="@+id/widget_reset"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
-        android:gravity="center_vertical"
-        android:importantForAccessibility="noHideDescendants"
-        android:orientation="horizontal">
-
-        <Chronometer
-            android:id="@+id/widget_countdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:singleLine="true"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/widget_reset"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textSize="11sp" />
-    </LinearLayout>
+        android:ellipsize="end"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/widget_updated"

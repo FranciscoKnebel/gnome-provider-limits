@@ -118,5 +118,4 @@
     <string name="widget_show_reset">Zurücksetzungszeiten anzeigen</string>
     <string name="widget_save">Widget speichern</string>
     <string name="widget_save_error">Das Widget konnte nicht gespeichert werden. Prüfe den gekoppelten Desktop und den Monitor.</string>
-    <string name="widget_reset_timer">Zurücksetzen %1$s</string>
 </resources>

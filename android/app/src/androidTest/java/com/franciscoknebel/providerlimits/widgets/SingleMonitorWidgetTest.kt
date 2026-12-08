@@ -2,7 +2,6 @@ package com.franciscoknebel.providerlimits.widgets
 
 import android.os.Build
 import android.view.View
-import android.widget.Chronometer
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -12,6 +11,7 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
+import com.franciscoknebel.providerlimits.ui.monitorTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -40,9 +40,7 @@ class SingleMonitorWidgetTest {
     fun resetVisibilityAndTheChosenThemeApplyToRemoteViews() {
         val first = inflate(cached.copy(stale = false), configuration.copy(theme = ThemeMode.Light))
         val second = inflate(cached.copy(stale = false), configuration.copy(theme = ThemeMode.Dark, showResetTime = false))
-        assertEquals(View.VISIBLE, first.findViewById<Chronometer>(R.id.widget_countdown).visibility)
-        assertTrue(first.findViewById<Chronometer>(R.id.widget_countdown).isCountDown)
-        assertEquals(View.GONE, second.findViewById<Chronometer>(R.id.widget_countdown).visibility)
+        assertEquals(View.VISIBLE, first.findViewById<TextView>(R.id.widget_reset).visibility)
         assertEquals(View.GONE, second.findViewById<TextView>(R.id.widget_reset).visibility)
         assertEquals(View.GONE, second.findViewById<TextView>(R.id.widget_updated).visibility)
         assertNotEquals(
@@ -55,10 +53,20 @@ class SingleMonitorWidgetTest {
     }
 
     @Test
-    fun expiredResetShowsDueWithoutStartingACountdown() {
-        val view = inflate(cached.copy(stale = false, rows = listOf(monitor.copy(remainingMillis = 0))), configuration)
-        assertEquals(View.GONE, view.findViewById<Chronometer>(R.id.widget_countdown).visibility)
-        assertEquals(context.getString(R.string.monitors_reset_due), view.findViewById<TextView>(R.id.widget_reset).text)
+    fun resetTimeStaysAbsoluteAfterTheDeadline() {
+        val before = inflate(cached.copy(stale = false), configuration)
+        val expired = cached.copy(stale = false, rows = listOf(monitor.copy(remainingMillis = 0)))
+        val after = inflate(expired, configuration)
+        val stale = inflate(expired.copy(stale = true), configuration)
+        val locale = context.resources.configuration.locales[0]
+        val reset = context.getString(R.string.widget_reset_at, monitorTime(requireNotNull(monitor.resetAt), locale))
+        val due = context.getString(R.string.monitors_reset_due)
+        for (view in listOf(before, after, stale)) {
+            assertEquals(reset, view.findViewById<TextView>(R.id.widget_reset).text.toString())
+        }
+        assertEquals(View.GONE, before.findViewById<TextView>(R.id.widget_updated).visibility)
+        assertEquals(due, after.findViewById<TextView>(R.id.widget_updated).text.toString())
+        assertTrue(stale.contentDescription.contains(due))
     }
 
     @Test

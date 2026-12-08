@@ -1326,7 +1326,3 @@ msgstr "Widget speichern"
 #: android/app/src/main/res/values/strings.xml:120
 msgid "Could not save the widget. Check the paired desktop and Monitor."
 msgstr "Das Widget konnte nicht gespeichert werden. Prüfe den gekoppelten Desktop und den Monitor."
-
-#: android/app/src/main/res/values/strings.xml:121
-msgid "Reset %1$s"
-msgstr "Zurücksetzen %1$s"

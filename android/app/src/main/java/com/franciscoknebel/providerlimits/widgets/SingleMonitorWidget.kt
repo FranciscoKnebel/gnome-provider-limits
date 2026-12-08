@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
-import android.os.SystemClock
 import android.text.format.DateUtils
 import android.util.SizeF
 import android.util.TypedValue
@@ -108,20 +107,10 @@ private fun monitorLayout(
     setViewVisibility(R.id.widget_progress, if (used != null) View.VISIBLE else View.GONE)
     if (used != null) setProgressBar(R.id.widget_progress, 1_000, (used * 10).roundToInt(), false)
 
-    val remainingMillis = text.countdownMillis
-    val ticking = remainingMillis != null && remainingMillis > 0
-    val elapsed = SystemClock.elapsedRealtime()
-    setViewVisibility(R.id.widget_countdown, if (ticking) View.VISIBLE else View.GONE)
-    setTextColor(R.id.widget_countdown, palette.muted)
-    setChronometerCountDown(R.id.widget_countdown, true)
-    val base = elapsed + (remainingMillis ?: 0L).coerceIn(0L, Long.MAX_VALUE - elapsed)
-    setChronometer(R.id.widget_countdown, base, context.getString(R.string.widget_reset_timer), ticking)
-
-    val reset = if (wide) listOfNotNull(text.resetDue, text.resetShort).joinToString(" · ").ifEmpty { null }
-        else text.resetDue
-    val footer = if (wide) text.updated else text.staleCompact ?: text.resetShort
+    val reset = if (wide) listOfNotNull(text.resetShort, text.resetDue).joinToString(" · ").ifEmpty { null }
+        else text.resetShort ?: text.resetDue
+    val footer = if (wide) text.updated else text.staleCompact ?: text.resetDue.takeIf { text.resetShort != null }
     line(R.id.widget_reset, reset, palette.muted)
-    setViewVisibility(R.id.widget_reset_row, if (ticking || reset != null) View.VISIBLE else View.GONE)
     line(R.id.widget_updated, footer, if (text.staleCompact != null) palette.accent else palette.muted)
     setContentDescription(android.R.id.background, text.description)
     setOnClickPendingIntent(android.R.id.background, action)
@@ -148,8 +137,7 @@ private class SingleWidgetText(
     val remaining = monitor.remainingPercent?.let {
         context.getString(R.string.widget_remaining_percent, monitorPercent(it, locale))
     }
-    val countdownMillis = monitor.remainingMillis?.takeIf { showReset }
-    val resetDue = context.getString(R.string.monitors_reset_due).takeIf { countdownMillis == 0L }
+    val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
     private val resetTimestamp = monitor.resetAt?.takeIf { showReset }?.minus(snapshot.clockSkewMillis)
     val resetShort = resetTimestamp?.let { context.getString(R.string.widget_reset_at, resetTime(it)) }
     private val resetAt = resetTimestamp?.let {
