@@ -37,7 +37,7 @@
     "pack": "npm run clean && npm run build && npm run schema:compile && npm run copy:assets && cd dist && zip -r ../dist/gnome-provider-limits@franciscoknebel.com.shell-extension.zip . -x '*.zip' && cd .. && python3 scripts/check-package.py",
     "install:local": "npm run pack && gnome-extensions install --force dist/*.zip",
     "uninstall:local": "gnome-extensions uninstall gnome-provider-limits@franciscoknebel.com",
-    "check:static": "npm run typecheck && npm run lint && npm run format:check && npm run check:i18n && npm run test:tooling && npm run check:architecture && npm run check:dead-code",
+    "check:static": "npm run typecheck && npm run lint && npm run format:check && npm run check:i18n && npm run test:tooling && npm run check:architecture && npm run check:dead-code && npm run check:docs",
     "check:architecture": "depcruise src --config .dependency-cruiser.mjs --output-type err",
     "check:dead-code": "knip --no-progress",
     "check:fast": "npm run check:static",
@@ -49,7 +49,11 @@
     "test:node": "npm run build:tests && npm run compile:mo && npm run test:node:built",
     "test:node:built": "node --test tests/helpers/*.test.mjs tests/ui/*.test.mjs tests/readers/*.test.mjs",
     "test:jasmine:built": "jasmine --config=jasmine.json",
-    "test:unit:built": "npm run test:node:built && npm run test:jasmine:built"
+    "test:unit:built": "npm run test:node:built && npm run test:jasmine:built",
+    "check:docs": "npm run check:doc-commands && npm run lint:markdown && npm run check:links",
+    "check:doc-commands": "node scripts/check-doc-commands.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "lint:markdown": "markdownlint-cli2"
   },
   "devDependencies": {
     "@girs/adw-1": "^5.6.0",
@@ -65,8 +69,11 @@
     "@types/node": "^26.6.11",
     "c8": "^12.0.0",
     "dependency-cruiser": "^18.9.0",
+    "github-slugger": "^2.0.0",
     "jasmine": "^7.0.0",
     "knip": "^6.49.0",
+    "markdown-it": "^15.0.3",
+    "markdownlint-cli2": "^0.24.2",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",

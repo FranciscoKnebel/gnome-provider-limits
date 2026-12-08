@@ -42,6 +42,7 @@ See [`package.json`](package.json) under `scripts` for the full list. Key ones:
 | `npm run check:all`          | `npm run check` + GJS suite (skips without gjs)   |
 | `npm run check:architecture` | dependency-cruiser module boundary rules          |
 | `npm run check:dead-code`    | knip report for unused exports, files and deps    |
+| `npm run check:docs`         | documented commands, Markdown lint and links      |
 | `npm run test`               | Node + Jasmine under one c8 coverage report       |
 | `npm run test:coverage`      | One c8 report + per-directory thresholds          |
 | `npm run check:coverage`     | Enforce `coverage-thresholds.json`                |
@@ -83,9 +84,28 @@ Look for `[codex]`, `[claude]`, or `[opencode]` prefixed lines in the GNOME Shel
 journalctl -f /usr/bin/gnome-shell
 ```
 
+### 7. Documentation checks
+
+`npm run check:docs` runs three checks that are also part of `npm run check:static`:
+
+- `npm run check:doc-commands` verifies every `npm run <name>` mentioned in
+  `AGENTS.md`, `CONTRIBUTING.md`, `README.md` and the other root Markdown
+  files exists in `package.json`. A documented command that does not exist
+  fails CI.
+- `npm run lint:markdown` runs `markdownlint-cli2` with a small rule set for
+  headings, code fences and trailing spaces (`.markdownlint-cli2.mjs`).
+- `npm run check:links` checks local destinations and heading anchors in the
+  root Markdown files, `.github/`, and `pages/`. It also checks the private
+  `docs/` submodule when available in the checkout. Static CI uses the public
+  checkout. The scheduled remote link job uses HEAD and retries with GET when
+  needed. Confirmed 404 and 410 responses fail that job. Other errors are
+  reported as warnings. The pending GNOME Extensions listing has an explicit
+  404 exception. Run `LINK_CHECK_REMOTE=1 npm run check:links` to reproduce the
+  remote job locally.
+
 ## Project structure
 
-```
+```text
 src/
 ├── extension.ts          # Entry point: PanelMenu.Button + refresh loop
 ├── prefs.ts              # Adw preferences window

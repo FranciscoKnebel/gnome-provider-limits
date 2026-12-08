@@ -50,6 +50,9 @@ jobs:
       - name: Dead code
         run: npm run check:dead-code
 
+      - name: Documentation checks
+        run: npm run check:docs
+
   unit:
     runs-on: ubuntu-26.04
     timeout-minutes: 15

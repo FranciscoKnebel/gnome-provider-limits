@@ -18,7 +18,7 @@ header:
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/FranciscoKnebel/gnome-provider-limits/gh-pages/coverage.json)](https://github.com/FranciscoKnebel/gnome-provider-limits/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/FranciscoKnebel/gnome-provider-limits)](https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest)
 [![GNOME Shell](https://img.shields.io/badge/GNOME_Shell-45--51-4a86cf)](https://extensions.gnome.org)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](https://github.com/FranciscoKnebel/gnome-provider-limits/blob/main/LICENSE)
 
 ## Why
 
