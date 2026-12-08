@@ -3,6 +3,7 @@ import {
   formatField,
   formatTimestampTemplate,
 } from "../src/formatters.js";
+import { coerceFieldValue } from "../src/readers/fieldValues.js";
 
 describe("formatters", () => {
   describe("percent", () => {
@@ -18,6 +19,19 @@ describe("formatters", () => {
 
     it("returns dash for null", () => {
       expect(formatField({ type: "percent", value: null, zone: "status", locale: "en" })).toBe("—");
+    });
+
+    it("renders the unavailable placeholder when the boundary rejects a value", () => {
+      for (const value of [150, -10, "50", Number.NaN]) {
+        expect(
+          formatField({
+            type: "percent",
+            value: coerceFieldValue("percent", value),
+            zone: "status",
+            locale: "en",
+          }),
+        ).toBe("—");
+      }
     });
   });
 
@@ -61,9 +75,16 @@ describe("formatters", () => {
       ).not.toBe("now");
     });
 
-    it("returns a dash for invalid timestamps", () => {
+    it("renders the unavailable placeholder for timestamps the boundary rejects", () => {
       for (const value of ["", "not-a-date", 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-        expect(formatField({ type: "timestamp", value, zone: "status", locale: "en" })).toBe("—");
+        expect(
+          formatField({
+            type: "timestamp",
+            value: coerceFieldValue("timestamp", value),
+            zone: "status",
+            locale: "en",
+          }),
+        ).toBe("—");
       }
     });
 

@@ -220,10 +220,10 @@ describe("normalizeGoogleQuotaSummary", () => {
     const usage = normalizeGoogleQuotaSummary(raw, NOW);
 
     expect(usage).toEqual({
-      session: presentWindow(4, presentReset(Date.parse("2026-04-20T05:10:00Z") / 1000)),
-      weekly: presentWindow(28, presentReset(Date.parse("2026-04-24T12:00:00Z") / 1000)),
+      session: presentWindow(4, presentReset(Date.parse("2026-04-20T05:10:00Z"))),
+      weekly: presentWindow(28, presentReset(Date.parse("2026-04-24T12:00:00Z"))),
       thirdPartySession: presentWindow(0, idleReset()),
-      thirdPartyWeekly: presentWindow(15, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
+      thirdPartyWeekly: presentWindow(15, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
       limitReached: false,
     });
   });
@@ -244,7 +244,7 @@ describe("normalizeGoogleQuotaSummary", () => {
       session: unreportedWindow(),
       weekly: presentWindow(0, idleReset()),
       thirdPartySession: unreportedWindow(),
-      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-01-26T00:00:00Z") / 1000)),
+      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-01-26T00:00:00Z"))),
       limitReached: true,
     });
   });
@@ -288,7 +288,7 @@ describe("normalizeGoogleQuotaSummary", () => {
 
     expect(usage?.session).toEqual(malformedWindow());
     expect(usage?.weekly).toEqual(
-      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z") / 1000)),
+      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z"))),
     );
   });
 
@@ -314,7 +314,7 @@ describe("normalizeGoogleQuotaSummary", () => {
 
     expect(usage?.session).toEqual(disabledWindow());
     expect(usage?.weekly).toEqual(
-      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z") / 1000)),
+      presentWindow(50, presentReset(Date.parse("2026-04-24T12:00:00Z"))),
     );
   });
 
@@ -390,7 +390,7 @@ describe("normalizeGoogleQuotaSummary", () => {
     );
 
     expect(usage?.session).toEqual(
-      presentWindow(10, presentReset(Date.parse("2026-04-20T06:00:00Z") / 1000)),
+      presentWindow(10, presentReset(Date.parse("2026-04-20T06:00:00Z"))),
     );
   });
 
@@ -449,10 +449,10 @@ describe("normalizeGoogleQuotaSummary", () => {
     );
 
     expect(usage).toEqual({
-      session: presentWindow(75, presentReset(Date.parse("2026-04-20T05:30:00Z") / 1000)),
-      weekly: presentWindow(30, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
-      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z") / 1000)),
-      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
+      session: presentWindow(75, presentReset(Date.parse("2026-04-20T05:30:00Z"))),
+      weekly: presentWindow(30, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
+      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z"))),
+      thirdPartyWeekly: presentWindow(100, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
       limitReached: true,
     });
   });
@@ -529,9 +529,9 @@ describe("normalizeGoogleAvailableModels", () => {
     );
 
     expect(usage).toEqual({
-      session: presentWindow(20, presentReset(Date.parse("2026-04-20T05:00:00Z") / 1000)),
-      weekly: presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
-      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z") / 1000)),
+      session: presentWindow(20, presentReset(Date.parse("2026-04-20T05:00:00Z"))),
+      weekly: presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
+      thirdPartySession: presentWindow(10, presentReset(Date.parse("2026-04-20T07:00:00Z"))),
       thirdPartyWeekly: presentWindow(0, idleReset()),
       limitReached: false,
     });
@@ -566,10 +566,10 @@ describe("normalizeGoogleAvailableModels", () => {
     );
 
     expect(usage?.session).toEqual(
-      presentWindow(40, presentReset(Date.parse("2026-04-20T06:00:00Z") / 1000)),
+      presentWindow(40, presentReset(Date.parse("2026-04-20T06:00:00Z"))),
     );
     expect(usage?.weekly).toEqual(
-      presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z") / 1000)),
+      presentWindow(50, presentReset(Date.parse("2026-04-25T00:00:00Z"))),
     );
     expect(usage?.thirdPartySession).toEqual(malformedWindow());
     expect(usage?.thirdPartyWeekly).toEqual(unreportedWindow());

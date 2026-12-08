@@ -1,3 +1,4 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { assert, assertDeepEqual, assertEqual, assertNotNull } from "../helpers/assert.js";
@@ -28,16 +29,16 @@ export async function run() {
         return this._errorResult("not impl", ["test"]);
       }
     };
-    const reader = new ConcreteReader(monitorFor("codex", { provider: "test-provider" }));
+    const reader = new ConcreteReader(monitorFor("codex"));
     assertNotNull(reader, "reader created");
 
-    const field = reader._makeField("f1", 42, FieldStatus.OK);
-    assertEqual(field.name, "f1", "field name");
+    const field = reader._makeField("window_minutes_primary", 42, FieldStatus.OK);
+    assertEqual(field.name, "window_minutes_primary", "field name");
     assertEqual(field.value, 42, "field value");
     assertEqual(field.status, FieldStatus.OK, "field status");
 
     const okResult = reader._okResult([field], ["path1"]);
-    assertEqual(okResult.provider, "test-provider");
+    assertEqual(okResult.provider, "codex");
     assertEqual(okResult.status, ReaderStatus.OK);
     assertEqual(okResult.fields.length, 1);
 
@@ -123,12 +124,12 @@ export async function run() {
         limit_reached: false,
         primary: {
           used_percent: 30,
-          reset_at: Date.now() / 1000 + 3600,
+          reset_at: Date.now() + 3600 * 1000,
           window_minutes: 300,
         },
         secondary: {
           used_percent: 50,
-          reset_at: Date.now() / 1000 + 86400,
+          reset_at: Date.now() + 86400 * 1000,
           window_minutes: 10080,
         },
       },
@@ -159,7 +160,7 @@ export async function run() {
     const zeroCreditsPayload = {
       rate_limits: {
         limit_reached: false,
-        primary: { used_percent: 10, reset_at: Date.now() / 1000 + 3600, window_minutes: 300 },
+        primary: { used_percent: 10, reset_at: Date.now() + 3600 * 1000, window_minutes: 300 },
       },
       plan_type: "plus",
       reset_credits: { available_count: 0 },
@@ -185,11 +186,11 @@ export async function run() {
   // With an actual expiration the same field is OK and carries the epoch seconds.
   try {
     const codex = new CodexReader(monitorFor("codex"));
-    const expiresAt = Math.floor(Date.parse("2026-11-30T12:00:00Z") / 1000);
+    const expiresAt = Date.parse("2026-11-30T12:00:00Z");
     const payloadWithExpiry = {
       rate_limits: {
         limit_reached: false,
-        primary: { used_percent: 10, reset_at: Date.now() / 1000 + 3600, window_minutes: 300 },
+        primary: { used_percent: 10, reset_at: Date.now() + 3600 * 1000, window_minutes: 300 },
       },
       plan_type: "plus",
       reset_credits: {
@@ -200,7 +201,7 @@ export async function run() {
     const result = codex._parsePayload(payloadWithExpiry, ["test-path"]);
     const expire = result.fields.find((field) => field.name === "reset_credits_expire_at");
     assertNotNull(expire, "reset_credits_expire_at field present");
-    assertEqual(expire.value, expiresAt, "expiration is reported as epoch seconds");
+    assertEqual(expire.value, expiresAt, "expiration is reported in milliseconds");
     assertEqual(expire.status, FieldStatus.OK, "a real expiration is usable");
     results.push({ name: "CodexReader expiring reset credit keeps expire ok", passed: true });
   } catch (e) {
@@ -230,8 +231,8 @@ export async function run() {
   try {
     const claude = new ClaudeReader(monitorFor("claude"));
     const validPayload = {
-      five_hour: { used_percent: 25, reset_at: Date.now() / 1000 + 3600 },
-      seven_day: { used_percent: 60, reset_at: Date.now() / 1000 + 86400 },
+      five_hour: { used_percent: 25, reset_at: Date.now() + 3600 * 1000 },
+      seven_day: { used_percent: 60, reset_at: Date.now() + 86400 * 1000 },
       seven_day_sonnet: { used_percent: 10 },
       seven_day_opus: { used_percent: 5 },
       extra_usage: { enabled: true, disabled_reason: "not_entitled" },
@@ -266,11 +267,11 @@ export async function run() {
   // ---------- OpenCodeReader._parseResult ----------
   try {
     const oc = new OpenCodeReader(monitorFor("opencode"));
-    const nowSec = Math.floor(Date.now() / 1000);
+    const nowMs = Date.now();
     const usage = {
-      rolling: { status: "ok", percent: 0, reset_at: nowSec + 3600 },
-      weekly: { status: "ok", percent: 11, reset_at: nowSec + 86400 },
-      monthly: { status: "rate-limited", percent: 100, reset_at: nowSec + 2592000 },
+      rolling: { status: "ok", percent: 0, reset_at: nowMs + 3600 * 1000 },
+      weekly: { status: "ok", percent: 11, reset_at: nowMs + 86400 * 1000 },
+      monthly: { status: "rate-limited", percent: 100, reset_at: nowMs + 2592000 * 1000 },
     };
     const result = oc._parseResult(usage, { totalCost: 12.5, sessionsCount: 42 }, ["test-path"]);
     assertEqual(result.provider, "opencode", "provider set");
@@ -440,6 +441,47 @@ export async function run() {
     name: "field names are a type-level union over PROVIDER_FIELDS",
     passed: true,
   });
+
+  // ---------- Real Codex fixture: parser -> fields -> renderer ----------
+  try {
+    const { formatField } = await import("../../dist/formatters.js");
+    const { normalizeCodexOauthPayload } = await import("../../dist/readers/codexParser.js");
+    const fixtureUri = GLib.Uri.resolve_relative(
+      import.meta.url,
+      "../fixtures/codex-oauth-usage.json",
+      GLib.UriFlags.NONE,
+    );
+    const fixtureFile = Gio.File.new_for_uri(fixtureUri);
+    const [loaded, contents] = fixtureFile.load_contents(null);
+    assert(loaded, "codex fixture readable");
+    const raw = JSON.parse(new TextDecoder().decode(contents));
+    const payload = normalizeCodexOauthPayload(raw);
+    const codex = new CodexReader(monitorFor("codex"));
+    const result = codex._parsePayload(payload, ["oauth-api"]);
+    const reset = result.fields.find((field) => field.name === "reset_at_primary");
+    assertNotNull(reset, "codex reset_at_primary present");
+    assertEqual(reset.status, FieldStatus.OK, "codex reset_at_primary usable");
+    assert(reset.value >= 1e12, "codex reset stored in milliseconds");
+    assertEqual(new Date(reset.value).getUTCFullYear(), 2026, "codex reset keeps its year");
+    const rendered = formatField({
+      type: "timestamp",
+      value: reset.value,
+      zone: "panel",
+      locale: "en",
+    });
+    assert(!rendered.includes("1970"), `codex reset does not render a 1970 date: ${rendered}`);
+    codex.destroy();
+    results.push({
+      name: "Real Codex fixture keeps its reset year through parser and renderer",
+      passed: true,
+    });
+  } catch (error) {
+    results.push({
+      name: "Real Codex fixture keeps its reset year through parser and renderer",
+      passed: false,
+      error: String(error) + "\n" + error.stack,
+    });
+  }
 
   return results;
 }

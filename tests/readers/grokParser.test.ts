@@ -17,7 +17,7 @@ describe("Grok subscription credits", () => {
     const usage = normalizeGrokUsagePayload(fixture);
 
     expect(usage?.usedPercent).toBe(42.5);
-    expect(usage?.resetAt).toBe(Date.parse("2026-06-08T00:00:00Z") / 1000);
+    expect(usage?.resetAt).toBe(Date.parse("2026-06-08T00:00:00Z"));
     expect(usage?.prepaidBalance).toBe(12.5);
     expect(usage?.unifiedBilling).toBeTrue();
   });
@@ -47,7 +47,7 @@ describe("Grok subscription credits", () => {
       },
     });
     expect(usage?.usedPercent).toBe(25);
-    expect(usage?.resetAt).toBe(Date.parse("2026-11-01T00:00:00Z") / 1000);
+    expect(usage?.resetAt).toBe(Date.parse("2026-11-01T00:00:00Z"));
   });
 
   it("does not substitute legacy usage for an unknown current credit period", () => {
@@ -95,7 +95,7 @@ describe("Grok subscription credits", () => {
     }
   });
 
-  it("clamps over-limit percentages and prefers the current reset over the legacy reset", () => {
+  it("caps over-limit percentages and prefers the current reset over the legacy reset", () => {
     const usage = normalizeGrokUsagePayload({
       config: {
         creditUsagePercent: 120,
@@ -104,7 +104,7 @@ describe("Grok subscription credits", () => {
       },
     });
     expect(usage?.usedPercent).toBe(100);
-    expect(usage?.resetAt).toBe(Date.parse("2026-10-29T00:00:00Z") / 1000);
+    expect(usage?.resetAt).toBe(Date.parse("2026-10-29T00:00:00Z"));
     expect(
       normalizeGrokUsagePayload({ config: { currentPeriod: { end: "invalid" } } })?.resetAt,
     ).toBeNull();

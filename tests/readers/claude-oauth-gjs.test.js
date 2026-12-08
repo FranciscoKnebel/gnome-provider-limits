@@ -32,7 +32,7 @@ export async function run() {
     assertEqual(value("remaining_percent_weekly"), 40);
     assertEqual(value("used_percent_sonnet"), 10);
     assertEqual(value("used_percent_opus"), 5);
-    assertEqual(value("reset_at_session"), Date.parse("2099-01-01T01:00:00Z") / 1000);
+    assertEqual(value("reset_at_session"), Date.parse("2099-01-01T01:00:00Z"));
     assertEqual(value("has_extra_usage_enabled"), false);
     reader._http.getJson = async () => ({ five_hour: { utilization: "bad", resets_at: "bad" } });
     const invalid = await reader._fetchUsage("synthetic", cancellable);
