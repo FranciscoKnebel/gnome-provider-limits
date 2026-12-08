@@ -1,6 +1,7 @@
 package com.franciscoknebel.providerlimits.widgets
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -54,7 +55,10 @@ internal class WidgetPipeline(
     suspend fun fetchSnapshot(fetch: suspend () -> WidgetRefreshResult): WidgetRefreshResult {
         activeFetches.incrementAndGet()
         try {
-            redraw()
+            val provider = ComponentName(context, MonitorListWidget::class.java)
+            renderWidgets(manager.getAppWidgetIds(provider).toSet()) { id, model ->
+                publishMonitorListWidget(context, id, model)
+            }
             return fetch()
         } finally {
             activeFetches.decrementAndGet()

@@ -43,19 +43,38 @@ internal fun monitorListViews(
         WidgetSnapshot.Revoked -> widgetPlaceholder(
             context, palette, R.string.widget_revoked, R.string.widget_pair_again, repairMonitorWidget(context, widgetId),
         )
-        is WidgetSnapshot.Unavailable -> widgetPlaceholder(
+        is WidgetSnapshot.Unavailable -> listUnavailable(
             context, palette, when {
                 model.offline -> R.string.widget_offline
                 model.updating -> R.string.widget_updating
                 else -> snapshot.problem?.message() ?: R.string.widget_waiting
-            }, R.string.widget_open_app, openMonitorWidget(context, widgetId),
+            }, widgetId, model.configuration != null,
         )
-        is WidgetSnapshot.Monitors -> if (snapshot.rows.isEmpty()) {
-            widgetPlaceholder(
-                context, palette, R.string.monitors_empty, R.string.widget_open_app, openMonitorWidget(context, widgetId),
-            )
-        } else listViews(context, widgetId, snapshot, model, palette, height)
+        is WidgetSnapshot.Monitors -> listViews(context, widgetId, snapshot, model, palette, height)
     }
+}
+
+private fun listUnavailable(
+    context: Context,
+    palette: WidgetPalette,
+    title: Int,
+    widgetId: Int,
+    canUpdate: Boolean,
+): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list).apply {
+    palette.background(this)
+    setListMessage(context, widgetId, title, palette)
+    widgetLine(R.id.widget_updated, null, palette.muted)
+    if (canUpdate) showUpdate(context, widgetId, palette)
+    else setViewVisibility(R.id.widget_list_update, View.GONE)
+}
+
+private fun RemoteViews.setListMessage(context: Context, widgetId: Int, title: Int, palette: WidgetPalette) {
+    setViewVisibility(R.id.widget_list_rows, View.GONE)
+    setViewVisibility(R.id.widget_list_legacy, View.GONE)
+    setViewVisibility(R.id.widget_list_empty, View.VISIBLE)
+    widgetLine(R.id.widget_title, context.getString(title), palette.text)
+    widgetLine(R.id.widget_action, context.getString(R.string.widget_open_app), palette.accent)
+    setOnClickPendingIntent(R.id.widget_action, openMonitorWidget(context, widgetId))
 }
 
 private fun listViews(
@@ -68,10 +87,27 @@ private fun listViews(
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list).apply {
     palette.background(this)
     val rows = snapshot.rows.take(WidgetKind.List.selectionSize.last)
-    val renderRow = { monitor: WidgetMonitor ->
-        listRow(context, snapshot.clockSkewMillis, monitor, model.configuration?.showResetTime != false, palette)
+    if (rows.isEmpty()) {
+        setListMessage(context, widgetId, R.string.monitors_empty, palette)
+    } else {
+        setViewVisibility(R.id.widget_list_empty, View.GONE)
+        showRows(context, widgetId, rows, height) { monitor ->
+            listRow(context, snapshot.clockSkewMillis, monitor, model.configuration?.showResetTime != false, palette)
+        }
     }
+    showFooter(context, snapshot, model, palette)
+    showUpdate(context, widgetId, palette)
+}
+
+private fun RemoteViews.showRows(
+    context: Context,
+    widgetId: Int,
+    rows: List<WidgetMonitor>,
+    height: Int,
+    renderRow: (WidgetMonitor) -> RemoteViews,
+) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        setViewVisibility(R.id.widget_list_rows, View.VISIBLE)
         attachCollection(context, widgetId, rows, renderRow)
     } else {
         val count = ((height - 34) / 36).coerceIn(WidgetKind.List.selectionSize)
@@ -84,7 +120,15 @@ private fun listViews(
         setViewVisibility(R.id.widget_list_rows, View.GONE)
         setViewVisibility(R.id.widget_list_legacy, View.VISIBLE)
     }
-    val stale = snapshot.stale || model.offline || rows.any { it.fromCache }
+}
+
+private fun RemoteViews.showFooter(
+    context: Context,
+    snapshot: WidgetSnapshot.Monitors,
+    model: WidgetRenderState,
+    palette: WidgetPalette,
+) {
+    val stale = snapshot.stale || model.offline
     val timestamp = shortWidgetTime(context, snapshot.fetchedAt)
     val freshness = context.getString(if (stale) R.string.widget_stale_at else R.string.monitors_updated, timestamp)
     val status = when {
@@ -103,6 +147,9 @@ private fun listViews(
             status,
         ).joinToString(", "),
     )
+}
+
+private fun RemoteViews.showUpdate(context: Context, widgetId: Int, palette: WidgetPalette) {
     widgetLine(R.id.widget_list_update, context.getString(R.string.widget_update), palette.accent)
     setOnClickPendingIntent(R.id.widget_list_update, refreshListWidget(context, widgetId))
 }
@@ -142,7 +189,7 @@ private fun listRow(
     widgetLine(R.id.widget_percent, percentage, palette.text)
     widgetLine(
         R.id.widget_reset,
-        resetDue ?: resetAt?.let { context.getString(R.string.widget_reset_at, shortWidgetTime(context, it)) },
+        resetAt?.let { context.getString(R.string.widget_reset_at, shortWidgetTime(context, it)) } ?: resetDue,
         palette.muted,
     )
     setInt(R.id.widget_health, "setColorFilter", palette.health(health))

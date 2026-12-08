@@ -26,6 +26,10 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+        <activity-alias
+            android:name=".widgets.SingleWidgetSettingsActivity"
+            android:exported="true"
+            android:targetActivity=".widgets.WidgetSettingsActivity" />
         <receiver
             android:name=".widgets.SingleMonitorWidget"
             android:exported="false"

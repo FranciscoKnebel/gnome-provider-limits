@@ -49,8 +49,9 @@ class MonitorListWidgetTest {
                 val row = list.adapter.getView(index, null, list)
                 assertEquals(monitor.displayName, row.findViewById<TextView>(R.id.widget_title).text.toString())
                 assertEquals(425, row.findViewById<ProgressBar>(R.id.widget_progress).progress)
-                assertTrue(row.contentDescription.contains(context.getString(R.string.monitors_health_healthy)))
-                assertTrue(row.contentDescription.contains(context.getString(R.string.widget_reset_at, "").trim()))
+                val label = row.findViewById<View>(R.id.widget_list_row).contentDescription
+                assertTrue(label.contains(context.getString(R.string.monitors_health_healthy)))
+                assertTrue(label.contains(context.getString(R.string.widget_reset_at, "").trim()))
             }
             assertTrue(view.findViewById<TextView>(R.id.widget_list_update).hasOnClickListeners())
         }
@@ -102,8 +103,14 @@ class MonitorListWidgetTest {
     private fun assertPlaceholder(model: WidgetSnapshot, title: Int, action: Int, offline: Boolean = false) {
         val view = inflate(model, offline = offline)
         assertEquals(context.getString(title), view.findViewById<TextView>(R.id.widget_title).text.toString())
-        assertEquals(context.getString(action), view.findViewById<TextView>(R.id.widget_action).text.toString())
-        assertTrue(view.hasOnClickListeners())
+        val appAction = view.findViewById<TextView>(R.id.widget_action)
+        assertEquals(context.getString(action), appAction.text.toString())
+        if (model is WidgetSnapshot.Revoked) {
+            assertTrue(view.hasOnClickListeners())
+        } else {
+            assertTrue(appAction.hasOnClickListeners())
+            assertTrue(view.findViewById<TextView>(R.id.widget_list_update).hasOnClickListeners())
+        }
     }
 
     private fun inflate(

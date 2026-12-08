@@ -1,6 +1,9 @@
 package com.franciscoknebel.providerlimits.widgets
 
 import android.content.Context
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -23,7 +26,14 @@ internal const val WIDGET_PERIODIC_WORK = "provider-limits-widget-timer"
 private const val PERIODIC_TICK = "periodic_tick"
 private const val BACKOFF_SECONDS = 30L
 private const val MAX_ATTEMPTS = 3
-private val connected = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+private val connected = Constraints.Builder().apply {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val localNetwork = NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
+        setRequiredNetworkRequest(localNetwork, NetworkType.CONNECTED)
+    } else {
+        setRequiredNetworkType(NetworkType.CONNECTED)
+    }
+}.build()
 
 internal class WidgetWork(private val manager: WorkManager) {
     fun schedulePeriodic() = manager.enqueueUniquePeriodicWork(
