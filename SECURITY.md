@@ -48,6 +48,13 @@ after pairing, expiry or disable. Pairing returns a per-device bearer token.
 GSettings retains its SHA-256 digest and device metadata. Revoke a device in
 the Mobile tab to reject its next request.
 
+The Android Client saves the token encrypted in DataStore with an AES-GCM key
+held by Android Keystore. Pairing state, saved snapshots and widget
+configuration are excluded from Android cloud backup and device transfer.
+The app shows the destination before pairing, warns if the address is outside
+its private ranges, and scopes requests to the paired origin with redirects
+and proxies disabled.
+
 Authenticated phones can read the existing snapshots for Monitors shared
 with Mobile. They cannot change settings or trigger a Refresh. Access logs
 contain an allowlisted method, a route label, HTTP status and duration. They
@@ -62,4 +69,5 @@ route still enforces its method and authentication policy.
 
 See the [Mobile setup guide](api/remote-monitoring.md) for firewall rules,
 VPN setup, pairing and revocation, and the [Remote API reference](api/README.md)
-for response details.
+for response details. The [implementation review](api/mobile-review.md)
+records the security checks and outstanding release evidence.

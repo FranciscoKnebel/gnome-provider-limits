@@ -70,6 +70,11 @@ cd android
 
 See [the Android README](android/README.md) for installation and versioning.
 
+Keep Monitor configuration and Provider Refresh in the extension. The
+[Remote API contract](api/README.md) permits snapshot reads and the QR pairing
+exchange. Android tests use local fixtures or test servers. Keep Pairing Codes
+and Mobile Device Tokens out of logs, backups, APK fixtures, and release notes.
+
 ### Landing page (GitHub Pages)
 
 The site lives in `pages/` and is deployed by the `gh-pages` job in

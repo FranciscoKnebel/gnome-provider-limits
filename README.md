@@ -123,8 +123,9 @@ is off by default and listens only on this computer until you select **Local
 network**. Pair by scanning the temporary QR code, choose which Monitors to
 share, and revoke devices in the same tab. Use a trusted LAN or a VPN such as
 WireGuard or Tailscale, since the extension uses HTTP. See the
-[Mobile setup guide](api/remote-monitoring.md) and
-[security notes](SECURITY.md#mobile-remote-api).
+[Mobile setup guide](api/remote-monitoring.md),
+[Android installation instructions](android/README.md#release-and-install),
+and [security notes](SECURITY.md#mobile-remote-api).
 
 ### Provider dependencies
 
