@@ -315,7 +315,7 @@ no-op).
 
 ## Project structure
 
-```
+```text
 src/
 ├── extension.ts         # Entry point: PanelMenu.Button and the refresh loop
 ├── prefs.ts             # Preferences window (libadwaita)
