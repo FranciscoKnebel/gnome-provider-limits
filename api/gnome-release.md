@@ -73,3 +73,5 @@ profile to exercise the old package on Shell 51.1.
 The GJS suite covers QR rendering and decoding. Physical phone pairing and
 LAN and VPN validation are tracked in
 [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127).
+See the [implementation review](mobile-review.md) for the scope of the
+verified behavior and release evidence still pending.
