@@ -147,19 +147,47 @@ for (const [stderr, exitCode, message] of [
   });
 }
 
-test("Google reuses a last-known-good reading for timeouts and invalid JSON", async () => {
+test("Google reuses a last-known-good reading for timeouts, transient CLI exits and invalid JSON", async () => {
   let mode = "valid";
   const { reader } = setup({
     run: () => {
       if (mode === "timeout") throw new Timeout();
+      if (mode === "transient") throw new CliError("Quota service is temporarily unreachable.");
       return { stdout: mode === "valid" ? usageJson : "unparseable private output" };
     },
   });
   const first = await reader.read();
-  for (mode of ["timeout", "invalid"]) {
+  for (mode of ["timeout", "transient", "invalid"]) {
     const result = await reader.read({ force: true });
     assert.equal(result.fromCache, true);
     assert.equal(result.fields, first.fields);
     assert.match(result.lastError, /subscription quota unavailable/i);
   }
+});
+
+test("Google reevaluates the last-known-good age during the CLI cooldown", async (t) => {
+  const startedAt = Date.UTC(2030, 3, 2);
+  let now = startedAt;
+  let timedOut = false;
+  t.mock.method(Date, "now", () => now);
+  const { reader, calls, setTime } = setup({
+    run: () => {
+      if (timedOut) throw new Timeout();
+      return { stdout: usageJson };
+    },
+  });
+
+  await reader.read();
+  timedOut = true;
+  now = startedAt + 29 * 60_000;
+  setTime((now - startedAt) * 1_000);
+  assert.equal((await reader.read()).fromCache, true);
+
+  now = startedAt + 33 * 60_000;
+  setTime((now - startedAt) * 1_000);
+  const expired = await reader.read();
+  assert.equal(expired.status, "error");
+  assert.equal(expired.fields.length, 0);
+  assert.equal(expired.fromCache, false);
+  assert.equal(calls.length, 2);
 });

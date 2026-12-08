@@ -42,15 +42,14 @@ describe("parseGoogleUsage", () => {
     expect(usage.weekly.usedPercent).toBeCloseTo(56.72, 2);
   });
 
-  it("prefers aggregate quotas and uses the most consumed split bucket when needed", () => {
+  it("maps the four aggregate IDs and ignores unrelated model quotas", () => {
     const usage = parseGoogleUsage(
       output(
         bucket("gemini-argon-5h", 0),
         bucket("gemini-5h", 0.5),
-        bucket("gemini-flash-weekly", 0.9),
-        bucket("gemini-argon-weekly", 0.25),
-        bucket("gpt-max-5h", 0.5),
-        bucket("claude-opus-5h", 0.75),
+        bucket("gemini-weekly", 0.25),
+        bucket("gpt-unrelated-5h", 0),
+        bucket("3p-5h", 0.75),
         bucket("3p-weekly", 1),
       ),
     );
@@ -60,9 +59,10 @@ describe("parseGoogleUsage", () => {
       reset: { state: "present", at: Date.parse(RESET) },
     });
     expect(usage?.weekly).toEqual(jasmine.objectContaining({ usedPercent: 75 }));
-    expect(usage?.thirdPartySession).toEqual(jasmine.objectContaining({ usedPercent: 50 }));
+    expect(usage?.thirdPartySession).toEqual(jasmine.objectContaining({ usedPercent: 25 }));
     expect(usage?.thirdPartyWeekly).toEqual(jasmine.objectContaining({ usedPercent: 0 }));
     expect(usage?.limitReached).toBeFalse();
+    expect(parseGoogleUsage(output(bucket("gpt-unrelated-5h", 0)))).toBeNull();
   });
 
   it("keeps the earliest valid reset for duplicate quotas with equal usage", () => {

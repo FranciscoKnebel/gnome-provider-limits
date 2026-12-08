@@ -4,7 +4,7 @@ import GLib from "gi://GLib";
 import { gettext as _ } from "../helpers/gettext.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { expandHomePath } from "../helpers/paths.js";
-import { runSubprocess, SubprocessError, SubprocessTimeoutError } from "../helpers/subprocess.js";
+import { runSubprocess, SubprocessError } from "../helpers/subprocess.js";
 import {
   FieldStatus,
   type FieldResult,
@@ -47,33 +47,35 @@ const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> =
   },
 };
 
-function cliErrorMessage(error: unknown): string {
-  if (error instanceof SubprocessError) {
-    if (error.exitCode === 127) {
-      return _("Google: Antigravity CLI not found. Install version 1.5.22 or newer.");
-    }
-    if (
-      /(?:unexpected argument|unknown command|unrecognized command).*\busage\b/i.test(error.stderr)
-    ) {
-      return _("Google: update Antigravity CLI to version 1.5.22 or newer.");
-    }
-    if (/please sign in|api key/i.test(error.stderr)) {
-      return _("Google: sign in with a Google account in Antigravity CLI.");
-    }
+function cliBlockingMessage(error: unknown): string | null {
+  if (!(error instanceof SubprocessError)) return null;
+  if (error.exitCode === 127) {
+    return _("Google: Antigravity CLI not found. Install version 1.5.22 or newer.");
   }
-  return _("Google: subscription quota unavailable. Try again later.");
+  if (
+    /(?:unexpected argument|unknown command|unrecognized command).*\busage\b/i.test(error.stderr)
+  ) {
+    return _("Google: update Antigravity CLI to version 1.5.22 or newer.");
+  }
+  if (/please sign in|api key/i.test(error.stderr)) {
+    return _("Google: sign in with a Google account in Antigravity CLI.");
+  }
+  if (/\b(?:permission[ _]denied|unauthenticated|unauthorized|forbidden)\b/i.test(error.stderr)) {
+    return _("Google: subscription quota unavailable. Try again later.");
+  }
+  return null;
 }
 
 export class GoogleReader extends ScopedReader<"google"> {
   private _pending: Promise<ReaderResult> | null = null;
-  private _recent: { result: ReaderResult; refreshAt: number } | null = null;
+  private _recentProbe: { result: ReaderResult | null; refreshAt: number } | null = null;
 
   constructor(monitor: MonitorConfig<"google">) {
     super(monitor, "Google");
   }
 
   override destroy(): void {
-    this._recent = null;
+    this._recentProbe = null;
     this._lastGood = null;
     this._pending = null;
     super.destroy();
@@ -81,15 +83,19 @@ export class GoogleReader extends ScopedReader<"google"> {
 
   async read(options?: ReadOptions): Promise<ReaderResult> {
     if (this._pending) return this._pending;
-    if (!options?.force && this._recent && GLib.get_monotonic_time() < this._recent.refreshAt) {
-      return this._recent.result;
+    const recent = this._recentProbe;
+    if (!options?.force && recent && GLib.get_monotonic_time() < recent.refreshAt) {
+      return this._resolveProbeResult(recent.result);
     }
 
     const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
-      const result = await this._readUsage(cancellable);
+      const result = await this._probeUsage(cancellable);
       this._assertActive(cancellable);
-      this._recent = { result, refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US };
-      return result;
+      this._recentProbe = {
+        result,
+        refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
+      };
+      return this._resolveProbeResult(result);
     });
     this._pending = pending;
     try {
@@ -99,7 +105,17 @@ export class GoogleReader extends ScopedReader<"google"> {
     }
   }
 
-  private async _readUsage(cancellable: Gio.Cancellable): Promise<ReaderResult> {
+  private _resolveProbeResult(result: ReaderResult | null): ReaderResult {
+    return (
+      result ??
+      this._lastGoodOrError(
+        _("Google: subscription quota unavailable. Try again later."),
+        CLI_PATHS_TRIED,
+      )
+    );
+  }
+
+  private async _probeUsage(cancellable: Gio.Cancellable): Promise<ReaderResult | null> {
     const home = GLib.get_home_dir();
     const customPath = expandHomePath(this.monitor.cliPath.trim(), home);
     const executable = customPath
@@ -123,22 +139,15 @@ export class GoogleReader extends ScopedReader<"google"> {
       }));
     } catch (error) {
       this._assertActive(cancellable);
-      const message = cliErrorMessage(error);
-      if (error instanceof SubprocessTimeoutError) {
-        return this._lastGoodOrError(message, CLI_PATHS_TRIED);
-      }
+      const message = cliBlockingMessage(error);
+      if (!message) return null;
       this._lastGood = null;
       return this._errorResult(message, CLI_PATHS_TRIED);
     }
     this._assertActive(cancellable);
 
     const usage = parseGoogleUsage(stdout);
-    if (!usage) {
-      return this._lastGoodOrError(
-        _("Google: subscription quota unavailable. Try again later."),
-        CLI_PATHS_TRIED,
-      );
-    }
+    if (!usage) return null;
     return this._rememberResult(
       this._classifyResult(this._fieldsFromUsage(usage), CLI_PATHS_TRIED),
     );

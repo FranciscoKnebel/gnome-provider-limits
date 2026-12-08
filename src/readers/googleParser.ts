@@ -25,19 +25,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const AGGREGATE_BUCKETS: ReadonlyMap<string, GoogleWindowId> = new Map([
+const WINDOW_BY_BUCKET: ReadonlyMap<string, GoogleWindowId> = new Map([
   ["gemini-5h", "session"],
   ["gemini-weekly", "weekly"],
   ["3p-5h", "thirdPartySession"],
   ["3p-weekly", "thirdPartyWeekly"],
 ]);
-
-function splitBucketWindow(id: string): GoogleWindowId | undefined {
-  const match = /^(gemini|3p|claude|gpt)-.+-(5h|weekly)$/.exec(id);
-  if (!match) return undefined;
-  const family = match[1] === "gemini" ? "gemini" : "3p";
-  return AGGREGATE_BUCKETS.get(`${family}-${match[2]}`);
-}
 
 function parseReset(value: unknown, remaining: number): GoogleWindowReset {
   const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
@@ -65,8 +58,8 @@ function parseBucket(bucket: Record<string, unknown>): ReportedWindow | null {
   };
 }
 
-function preferWindow(current: ReportedWindow | undefined, next: ReportedWindow): ReportedWindow {
-  if (!current || current.state === "disabled") return next;
+function preferWindow(current: GoogleWindow, next: ReportedWindow): ReportedWindow {
+  if (current.state !== "present") return next;
   if (next.state === "disabled") return current;
   if (current.usedPercent !== next.usedPercent) {
     return current.usedPercent > next.usedPercent ? current : next;
@@ -89,23 +82,6 @@ export function parseGoogleUsage(stdout: string): GoogleUsage | null {
   const { name, data } = raw.command;
   if (name !== "usage" || !isRecord(data) || !Array.isArray(data.groups)) return null;
 
-  const aggregates = new Map<GoogleWindowId, ReportedWindow>();
-  const splits = new Map<GoogleWindowId, ReportedWindow>();
-  for (const group of data.groups) {
-    if (!isRecord(group) || !Array.isArray(group.buckets)) continue;
-    for (const bucket of group.buckets) {
-      if (!isRecord(bucket) || typeof bucket.id !== "string") continue;
-      const aggregate = AGGREGATE_BUCKETS.get(bucket.id);
-      const window = aggregate ?? splitBucketWindow(bucket.id);
-      if (!window) continue;
-      const parsed = parseBucket(bucket);
-      if (!parsed) continue;
-      const target = aggregate ? aggregates : splits;
-      target.set(window, preferWindow(target.get(window), parsed));
-    }
-  }
-  if (aggregates.size === 0 && splits.size === 0) return null;
-
   const unavailable = { state: "unavailable" } as const;
   const windows: Record<GoogleWindowId, GoogleWindow> = {
     session: unavailable,
@@ -113,10 +89,20 @@ export function parseGoogleUsage(stdout: string): GoogleUsage | null {
     thirdPartySession: unavailable,
     thirdPartyWeekly: unavailable,
   };
+  for (const group of data.groups) {
+    if (!isRecord(group) || !Array.isArray(group.buckets)) continue;
+    for (const bucket of group.buckets) {
+      if (!isRecord(bucket) || typeof bucket.id !== "string") continue;
+      const id = WINDOW_BY_BUCKET.get(bucket.id);
+      if (!id) continue;
+      const parsed = parseBucket(bucket);
+      if (parsed) windows[id] = preferWindow(windows[id], parsed);
+    }
+  }
+  if (GOOGLE_WINDOW_IDS.every((id) => windows[id].state === "unavailable")) return null;
+
   let limitReached: boolean | null = null;
-  for (const id of GOOGLE_WINDOW_IDS) {
-    const window = aggregates.get(id) ?? splits.get(id) ?? unavailable;
-    windows[id] = window;
+  for (const window of Object.values(windows)) {
     if (window.state === "present") {
       limitReached = limitReached === true || window.usedPercent === 100;
     }

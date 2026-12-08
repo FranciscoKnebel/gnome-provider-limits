@@ -112,7 +112,7 @@ From there you can:
 - Toggle each provider on or off.
 - Reorder the providers as they appear in the top bar.
 - Choose which fields show up in the status bar and the dropdown panel.
-- Set the path to the Claude CLI or to an existing authentication file for Grok, Cursor, or Google.
+- Set the executable path for Claude or Google, or the authentication file for Grok or Cursor.
 - Customize the display names and short labels.
 - Set the interface language (defaults to your system locale).
 
