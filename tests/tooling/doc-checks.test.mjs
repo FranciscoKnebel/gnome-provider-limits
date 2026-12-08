@@ -6,7 +6,10 @@ import { inspectMarkdown, parseLink } from "../../scripts/link-checks.mjs";
 import { classifyRemote } from "../../scripts/remote-link-checks.mjs";
 
 test("the command checker rejects an unknown script", () => {
-  assert.deepEqual(unknownCommands("npm test\nnpm run typo", { test: "jasmine" }), ["typo"]);
+  assert.deepEqual(
+    unknownCommands("npm test\nnpm run typo\nnpm run toString", { test: "jasmine" }),
+    ["toString", "typo"],
+  );
 });
 
 test("a linked image contributes both URLs and reference links retain their destinations", () => {

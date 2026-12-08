@@ -8,5 +8,5 @@ export function documentedCommands(markdown) {
 }
 
 export function unknownCommands(markdown, scripts) {
-  return documentedCommands(markdown).filter((name) => !(name in scripts));
+  return documentedCommands(markdown).filter((name) => !Object.hasOwn(scripts, name));
 }
