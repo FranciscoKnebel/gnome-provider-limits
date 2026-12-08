@@ -27,7 +27,7 @@
     "test": "npm run test:jasmine",
     "test:jasmine": "npm run build:tests && c8 jasmine --config=jasmine.json",
     "test:gjs": "node scripts/test-gjs.mjs",
-    "test:tooling": "node --test tests/tooling.test.mjs",
+    "test:tooling": "node --test tests/tooling.test.mjs tests/tooling/*.test.mjs",
     "schema:compile": "glib-compile-schemas src/schemas",
     "compile:mo": "node scripts/prepare-languages.mjs",
     "copy:assets": "node scripts/copy-assets.mjs && npm run compile:mo",

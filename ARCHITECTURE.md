@@ -7,27 +7,14 @@ not become an unexplained list of exceptions.
 
 ## Module boundaries
 
-The source tree has three layers. The table states what is allowed from each
-one.
+Dependency-cruiser rejects two dependency directions:
 
-| Layer          | May import                                         | Must not import   |
-| -------------- | -------------------------------------------------- | ----------------- |
-| `src/readers/` | `src/readers/`, `src/helpers/`, `src/constants.ts` | `src/ui/`         |
-| `src/helpers/` | `src/helpers/`, `src/constants.ts`                 | `src/ui/`         |
-| `src/ui/`      | `src/ui/`, types from `src/readers/`               | nothing forbidden |
+- Readers importing UI modules (`readers-no-ui`).
+- Helpers importing UI modules (`helpers-no-ui`).
 
-The three encoded rules are:
-
-1. A reader importing `src/ui/` is a violation (`readers-no-ui`).
-2. A helper importing `src/ui/` is a violation (`helpers-no-ui`).
-3. The UI may import types from `src/readers/`, so no rule forbids that
-   direction. Value imports in that direction exist today and are tracked for a
-   later ratchet.
-
-`dependency-cruiser` enforces rules 1 and 2. The `layerViolations()` helper
-exported from `.dependency-cruiser.mjs` is used by `tests/tooling.test.mjs` to
-prove that both violations are detected and that the allowed UI direction is
-not rejected.
+UI modules can import Reader types and currently use some Reader values.
+The gate has a fixture test that runs dependency-cruiser against both prohibited
+imports and an allowed UI import.
 
 ## Dead code
 
