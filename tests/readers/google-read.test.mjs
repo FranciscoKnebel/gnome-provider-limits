@@ -79,6 +79,7 @@ test("Google checks PATH and the local install directory without using legacy cr
   assert.equal(calls[0].options.timeoutSeconds, 30);
   assert.equal(result.fields.find(({ name }) => name === "usage_source")?.value, "agy usage");
   assert.equal(result.fields.find(({ name }) => name === "used_percent_session")?.value, 100);
+  assert.equal(result.lastError, "Google: some quota fields are unavailable.");
 });
 
 test("Google honors the configured executable and does not fall back when it is unavailable", async () => {
@@ -176,6 +177,43 @@ test("distinct executables keep separate probes and last leases release their so
   await createReader({ id: "google-reenabled" }).read();
   assert.equal(calls.length, 3);
   assert.equal(calls[2].args[0], "agy");
+});
+
+test("a replacement waits for CLI cancellation even if another waiting Monitor was removed", async () => {
+  let finishFirst;
+  let started = 0;
+  const { reader, createReader, calls } = setup({
+    run: () => {
+      started++;
+      if (started === 1) {
+        return new Promise((resolve) => {
+          finishFirst = resolve;
+        });
+      }
+      return { stdout: usageJson };
+    },
+  });
+  const first = reader.read();
+  reader.destroy();
+  assert.equal(calls[0].options.cancellable.is_cancelled(), true);
+
+  const waitingReader = createReader({ id: "google-waiting" });
+  const waiting = waitingReader.read();
+  waitingReader.destroy();
+  const previous = Promise.allSettled([first, waiting]);
+
+  const replacement = createReader({ id: "google-replacement" });
+  const active = replacement.read({ force: true });
+  assert.equal(calls.length, 1);
+
+  finishFirst({ stdout: usageJson });
+  assert.equal((await active).status, "partial");
+  assert.equal(calls.length, 2);
+  assert.deepEqual(
+    (await previous).map(({ status }) => status),
+    ["rejected", "rejected"],
+  );
+  replacement.destroy();
 });
 
 for (const [stderr, exitCode, message] of [

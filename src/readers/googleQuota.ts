@@ -77,8 +77,20 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
     monitor: MonitorConfig<"google">,
     private readonly executable: string,
     private readonly home: string,
+    private predecessor: Promise<void> | null = null,
   ) {
     super(monitor, "Google");
+  }
+
+  close(): Promise<void> | null {
+    const pending = this._pending;
+    this.destroy();
+    return pending
+      ? pending.then(
+          () => undefined,
+          () => undefined,
+        )
+      : this.predecessor;
   }
 
   override destroy(): void {
@@ -123,6 +135,12 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
   }
 
   private async _probeUsage(cancellable: Gio.Cancellable): Promise<ReaderResult | null> {
+    if (this.predecessor) {
+      await this.predecessor;
+      this.predecessor = null;
+      this._assertActive(cancellable);
+    }
+
     let stdout: string;
     try {
       ({ stdout } = await runSubprocess([this.executable, ...CLI_USAGE_ARGS], {
@@ -143,7 +161,12 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
     const usage = parseGoogleUsage(stdout);
     if (!usage) return null;
     return this._rememberResult(
-      this._classifyResult(this._fieldsFromUsage(usage), CLI_PATHS_TRIED),
+      this._classifyResult(
+        this._fieldsFromUsage(usage),
+        CLI_PATHS_TRIED,
+        "Google",
+        _("Google: some quota fields are unavailable."),
+      ),
     );
   }
 

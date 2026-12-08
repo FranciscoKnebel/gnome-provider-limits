@@ -491,6 +491,10 @@ msgid "Reset at (Claude & GPT weekly)"
 msgstr "Renova em (Claude e GPT semanal)"
 
 #: src/readers/googleQuota.ts
+msgid "Google: some quota fields are unavailable."
+msgstr "Google: alguns campos de cota estão indisponíveis."
+
+#: src/readers/googleQuota.ts
 msgid "Google: subscription quota unavailable. Try again later."
 msgstr "Google: cota da assinatura indisponível. Tente novamente mais tarde."
 

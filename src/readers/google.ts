@@ -8,6 +8,7 @@ import { CLI_PATHS_TRIED, cliNotFoundMessage, GoogleQuotaSource } from "./google
 interface SharedQuotaSource {
   readonly source: GoogleQuotaSource;
   readerCount: number;
+  draining: Promise<void> | null;
 }
 
 interface QuotaSourceLease {
@@ -22,10 +23,15 @@ export class GoogleQuotaSources {
 
   acquire(monitor: MonitorConfig<"google">, executable: string, home: string): QuotaSourceLease {
     const key = JSON.stringify([executable, home]);
-    const entry = this._sources.get(key) ?? {
-      source: new GoogleQuotaSource(monitor, executable, home),
-      readerCount: 0,
-    };
+    const previous = this._sources.get(key);
+    const entry =
+      previous && previous.readerCount > 0
+        ? previous
+        : {
+            source: new GoogleQuotaSource(monitor, executable, home, previous?.draining),
+            readerCount: 0,
+            draining: null,
+          };
     entry.readerCount++;
     this._sources.set(key, entry);
     return {
@@ -35,8 +41,14 @@ export class GoogleQuotaSources {
       release: () => {
         entry.readerCount--;
         if (entry.readerCount > 0) return;
-        this._sources.delete(key);
-        entry.source.destroy();
+        entry.draining = entry.source.close();
+        if (!entry.draining) {
+          this._sources.delete(key);
+          return;
+        }
+        void entry.draining.then(() => {
+          if (this._sources.get(key) === entry) this._sources.delete(key);
+        });
       },
     };
   }
