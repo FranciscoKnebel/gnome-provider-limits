@@ -53,21 +53,23 @@ export function cliNotFoundMessage(): string {
   return _("Google: Antigravity CLI not found. Install version 1.5.22 or newer.");
 }
 
-function cliBlockingMessage(error: unknown): string | null {
-  if (!(error instanceof SubprocessError)) return null;
-  if (error.exitCode === 127) return cliNotFoundMessage();
-  if (
-    /(?:unexpected argument|unknown command|unrecognized command).*\busage\b/i.test(error.stderr)
-  ) {
-    return _("Google: update Antigravity CLI to version 1.5.22 or newer.");
+function quotaUnavailableMessage(): string {
+  return _("Google: subscription quota unavailable. Try again later.");
+}
+
+function cliErrorMessage(error: unknown): string {
+  if (error instanceof SubprocessError) {
+    if (error.exitCode === 127) return cliNotFoundMessage();
+    if (
+      /(?:unexpected argument|unknown command|unrecognized command).*\busage\b/i.test(error.stderr)
+    ) {
+      return _("Google: update Antigravity CLI to version 1.5.22 or newer.");
+    }
+    if (/please sign in|api key/i.test(error.stderr)) {
+      return _("Google: sign in with a Google account in Antigravity CLI.");
+    }
   }
-  if (/please sign in|api key/i.test(error.stderr)) {
-    return _("Google: sign in with a Google account in Antigravity CLI.");
-  }
-  if (/\b(?:permission[ _]denied|unauthenticated|unauthorized|forbidden)\b/i.test(error.stderr)) {
-    return _("Google: subscription quota unavailable. Try again later.");
-  }
-  return null;
+  return quotaUnavailableMessage();
 }
 
 export class GoogleQuotaQueue {
@@ -110,8 +112,9 @@ export class GoogleQuotaQueue {
 }
 
 export class GoogleQuotaSource extends ScopedReader<"google"> {
-  private _pending: { result: Promise<ReaderResult>; paths: Set<string> } | null = null;
-  private _recentProbe: { result: ReaderResult | null; refreshAt: number } | null = null;
+  private _pending: { result: Promise<ReaderResult>; paths: Set<string>; forced: boolean } | null =
+    null;
+  private _recentProbe: { result: ReaderResult; refreshAt: number } | null = null;
 
   constructor(
     monitor: MonitorConfig<"google">,
@@ -123,7 +126,6 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
 
   override destroy(): void {
     this._recentProbe = null;
-    this._lastGood = null;
     this._pending = null;
     super.destroy();
   }
@@ -131,14 +133,16 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
   async read(options?: ReadOptions & { executable?: GoogleExecutable }): Promise<ReaderResult> {
     const executable = options?.executable;
     if (!executable) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
-    if (this._pending) {
+    const forced = options.force ?? false;
+    if (this._pending && (!forced || this._pending.forced)) {
       this._pending.paths.add(executable.path);
       return this._pending.result;
     }
     const recent = this._recentProbe;
-    if (!options?.force && recent && GLib.get_monotonic_time() < recent.refreshAt) {
-      return this._resolveProbeResult(recent.result);
+    if (!forced && recent && GLib.get_monotonic_time() < recent.refreshAt) {
+      return recent.result;
     }
+    this._recentProbe = null;
 
     const paths = new Set([executable.path]);
     const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
@@ -159,34 +163,24 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
           result,
           refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
         };
-        return this._resolveProbeResult(result);
+        return result;
       });
       this._assertActive(cancellable);
-      return this._resolveProbeResult(queued);
+      return queued ?? this._errorResult(quotaUnavailableMessage(), CLI_PATHS_TRIED);
     });
-    this._pending = { result: pending, paths };
+    this._pending = { result: pending, paths, forced };
     try {
       return await pending;
     } finally {
-      this._pending = null;
+      if (this._pending?.result === pending) this._pending = null;
     }
-  }
-
-  private _resolveProbeResult(result: ReaderResult | null): ReaderResult {
-    return (
-      result ??
-      this._lastGoodOrError(
-        _("Google: subscription quota unavailable. Try again later."),
-        CLI_PATHS_TRIED,
-      )
-    );
   }
 
   private async _probeUsage(
     path: string,
     cancellable: Gio.Cancellable,
     timeoutSeconds: number,
-  ): Promise<ReaderResult | null> {
+  ): Promise<ReaderResult> {
     let stdout: string;
     try {
       ({ stdout } = await runSubprocess([path, ...CLI_USAGE_ARGS], {
@@ -197,22 +191,17 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
       }));
     } catch (error) {
       this._assertActive(cancellable);
-      const message = cliBlockingMessage(error);
-      if (!message) return null;
-      this._lastGood = null;
-      return this._errorResult(message, CLI_PATHS_TRIED);
+      return this._errorResult(cliErrorMessage(error), CLI_PATHS_TRIED);
     }
     this._assertActive(cancellable);
 
     const usage = parseGoogleUsage(stdout);
-    if (!usage) return null;
-    return this._rememberResult(
-      this._classifyResult(
-        this._fieldsFromUsage(usage),
-        CLI_PATHS_TRIED,
-        "Google",
-        _("Google: some quota fields are unavailable."),
-      ),
+    if (!usage) return this._errorResult(quotaUnavailableMessage(), CLI_PATHS_TRIED);
+    return this._classifyResult(
+      this._fieldsFromUsage(usage),
+      CLI_PATHS_TRIED,
+      "Google",
+      _("Google: some quota fields are unavailable."),
     );
   }
 

@@ -35,7 +35,7 @@ const WINDOW_BY_BUCKET: ReadonlyMap<string, GoogleWindowId> = new Map([
 function parseReset(value: unknown, remaining: number): GoogleWindowReset {
   const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
   if (at > 0) return { state: "present", at };
-  if (remaining === 1 && at === 0) return { state: "idle" };
+  if (remaining === 1 && (value === undefined || at === 0)) return { state: "idle" };
   return { state: "missing" };
 }
 

@@ -65,6 +65,23 @@ describe("parseGoogleUsage", () => {
     expect(parseGoogleUsage(output(bucket("gpt-unrelated-5h", 0)))).toBeNull();
   });
 
+  it("treats an omitted reset as idle only for a fully available quota", () => {
+    const usage = parseGoogleUsage(
+      output(
+        { id: "gemini-weekly", remaining_fraction: 0.6 },
+        { id: "3p-5h", remaining_fraction: 1 },
+        { id: "3p-weekly", remaining_fraction: 1, reset_time: "invalid" },
+      ),
+    );
+    expect(usage?.weekly).toEqual(jasmine.objectContaining({ reset: { state: "missing" } }));
+    expect(usage?.thirdPartySession).toEqual(
+      jasmine.objectContaining({ reset: { state: "idle" } }),
+    );
+    expect(usage?.thirdPartyWeekly).toEqual(
+      jasmine.objectContaining({ reset: { state: "missing" } }),
+    );
+  });
+
   it("keeps the earliest valid reset for duplicate quotas with equal usage", () => {
     const usage = parseGoogleUsage(
       output(

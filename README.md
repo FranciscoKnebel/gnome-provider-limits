@@ -247,7 +247,10 @@ using the CLI's active sign-in. It shows the reported 5-hour and weekly windows 
 Gemini and for Claude & GPT. The CLI's quota output does not include Plan type.
 Google Monitors sharing the same CLI executable and session share one quota
 reading. Background refreshes run at most once every five minutes per source.
-A manual refresh requests a new reading.
+After switching accounts or signing out in Antigravity CLI, use the manual
+refresh to pick up the change immediately. The display can show the previous
+sign-in's quota until the next refresh. A failed Google quota read clears those
+values because the CLI quota output does not identify the account.
 
 Existing Google Monitors keep their names, visibility, and field selections.
 Previously configured authentication files are ignored. Google Monitors using

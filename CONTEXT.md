@@ -217,9 +217,12 @@ reported by `agy usage --json` (CLI 1.5.22 or newer). Exposes the reported Gemin
 5-hour session and weekly windows (`used_percent_session`, `used_percent_weekly`)
 and Claude & GPT 5-hour and weekly windows (`used_percent_3p_session`,
 `used_percent_3p_weekly`), along with their reset times. A fully available window
-with the Unix epoch as its reset is idle and its reset is not applicable.
+with an omitted reset or the Unix epoch as its reset is idle and its reset is
+not applicable.
 Explicitly disabled windows are not applicable. Unreported or malformed windows
 are unavailable. The CLI owns authentication and does not report the plan name.
+The quota output has no account identifier, so a failed Google quota read
+discards values from the preceding Refresh.
 _Avoid_: Google Cloud billing, Vertex AI pay-as-you-go spend, service-account keys.
 
 **Telemetry Field**:

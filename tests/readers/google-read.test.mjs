@@ -147,7 +147,7 @@ test("concurrent refreshes share a CLI process and destruction cancels it", asyn
       }),
   });
   const first = reader.read();
-  const second = reader.read({ force: true });
+  const second = reader.read();
   assert.equal(calls.length, 1);
 
   const settled = Promise.allSettled([first, second]);
@@ -161,6 +161,37 @@ test("concurrent refreshes share a CLI process and destruction cancels it", asyn
   }
   await assert.rejects(reader.read(), /destroyed/);
   assert.equal(calls.length, 1);
+});
+
+test("manual Refresh replaces a background quota probe that may represent the previous sign-in", async () => {
+  let finishBackground;
+  let started = 0;
+  const { reader, calls } = setup({
+    run: () => {
+      started++;
+      if (started === 1) {
+        return new Promise((resolve) => {
+          finishBackground = resolve;
+        });
+      }
+      return {
+        stdout: usageJson.replace('"remaining_fraction": 0,', '"remaining_fraction": 0.5,'),
+      };
+    },
+  });
+  const background = reader.read();
+  const manual = reader.read({ force: true });
+  assert.equal(calls[0].options.cancellable.is_cancelled(), true);
+  assert.equal(calls.length, 1);
+
+  finishBackground({ stdout: usageJson });
+  assert.equal((await background).fields.length, 0);
+  assert.equal(
+    (await manual).fields.find(({ name }) => name === "used_percent_session")?.value,
+    50,
+  );
+  assert.equal(calls.length, 2);
+  reader.destroy();
 });
 
 test("two Monitors share a quota probe and cooldown for executable aliases", async () => {
@@ -476,7 +507,7 @@ for (const [stderr, exitCode, message] of [
   });
 }
 
-test("Google reuses a last-known-good reading for timeouts, transient CLI exits and invalid JSON", async () => {
+test("Google clears prior account values after timeouts, transient exits and invalid JSON", async () => {
   let mode = "valid";
   const { reader } = setup({
     run: () => {
@@ -485,38 +516,15 @@ test("Google reuses a last-known-good reading for timeouts, transient CLI exits 
       return { stdout: mode === "valid" ? usageJson : "unparseable private output" };
     },
   });
-  const first = await reader.read();
-  for (mode of ["timeout", "transient", "invalid"]) {
+  for (const failure of ["timeout", "transient", "invalid"]) {
+    mode = "valid";
+    assert.ok((await reader.read({ force: true })).fields.length > 0);
+    mode = failure;
     const result = await reader.read({ force: true });
-    assert.equal(result.fromCache, true);
-    assert.equal(result.fields, first.fields);
+    assert.equal(result.fromCache, false);
+    assert.equal(result.fields.length, 0);
+    assert.equal(result.status, "error");
+    assert.equal(await reader.read(), result);
     assert.match(result.lastError, /subscription quota unavailable/i);
   }
-});
-
-test("Google reevaluates the last-known-good age during the CLI cooldown", async (t) => {
-  const startedAt = Date.UTC(2030, 3, 2);
-  let now = startedAt;
-  let timedOut = false;
-  t.mock.method(Date, "now", () => now);
-  const { reader, calls, setTime } = setup({
-    run: () => {
-      if (timedOut) throw new Timeout();
-      return { stdout: usageJson };
-    },
-  });
-
-  await reader.read();
-  timedOut = true;
-  now = startedAt + 29 * 60_000;
-  setTime((now - startedAt) * 1_000);
-  assert.equal((await reader.read()).fromCache, true);
-
-  now = startedAt + 33 * 60_000;
-  setTime((now - startedAt) * 1_000);
-  const expired = await reader.read();
-  assert.equal(expired.status, "error");
-  assert.equal(expired.fields.length, 0);
-  assert.equal(expired.fromCache, false);
-  assert.equal(calls.length, 2);
 });

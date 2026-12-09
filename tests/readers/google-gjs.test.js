@@ -53,7 +53,7 @@ cat ${GLib.shell_quote(fixture)}
     Gio.File.new_for_path(alias).make_symbolic_link(executable, null);
     Gio.File.new_for_path(symlinkDir).make_symbolic_link(childDir, null);
     const [result, directResult, aliasResult] = await Promise.all([
-      parentReader.read(),
+      parentReader.read({ force: true }),
       reader.read({ force: true }),
       aliasReader.read({ force: true }),
     ]);
