@@ -75,7 +75,12 @@ class GoogleQuotaQueue {
 }
 
 export type GoogleQuotaReading =
-  | { readonly kind: "usage"; readonly usage: GoogleUsage; readonly readAt: number }
+  | {
+      readonly kind: "usage";
+      readonly usage: GoogleUsage;
+      readonly readAt: number;
+      readonly startedAt: number;
+    }
   | { readonly kind: "error"; readonly reason: GoogleQuotaFailure; readonly readAt: number };
 
 export function failedQuotaReading(reason: GoogleQuotaFailure): GoogleQuotaReading {
@@ -167,6 +172,7 @@ class GoogleQuotaSource {
     cancellable: Gio.Cancellable,
     timeoutSeconds: number,
   ): Promise<GoogleQuotaReading> {
+    const startedAt = GLib.get_monotonic_time();
     try {
       const { stdout } = await runSubprocess([path, ...CLI_USAGE_ARGS], {
         cwd: GLib.get_home_dir(),
@@ -176,7 +182,7 @@ class GoogleQuotaSource {
       });
       const usage = parseGoogleUsage(stdout);
       return usage
-        ? { kind: "usage", usage, readAt: Date.now() }
+        ? { kind: "usage", usage, readAt: Date.now(), startedAt }
         : failedQuotaReading("unavailable");
     } catch (error) {
       return failedQuotaReading(classifyCliFailure(error));

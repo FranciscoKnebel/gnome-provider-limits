@@ -354,6 +354,41 @@ test("unavailable executable metadata prevents reusing a quota snapshot", async 
   reader.destroy();
 });
 
+test("a recovered Monitor waits for a quota probe started after its lookup failure", async () => {
+  let found = defaultExecutable;
+  let stdout = usageJson;
+  const { reader, createReader, calls, setTime } = setup({
+    find: (program) => {
+      if (program === "agy") return found;
+      return program === defaultExecutable ? program : null;
+    },
+    run: () => ({ stdout }),
+  });
+  const other = createReader({ id: "google-direct", cliPath: defaultExecutable });
+  const previous = await reader.read();
+  assert.deepEqual(await other.read(), previous);
+
+  setTime(1_000_000);
+  found = null;
+  assert.equal((await reader.read()).status, "error");
+  found = defaultExecutable;
+  stdout = usageJson.replace('"remaining_fraction": 0,', '"remaining_fraction": 0.5,');
+  setTime(2_000_000);
+  const recovered = await reader.read();
+  assert.equal(recovered.status, "error");
+  assert.equal(recovered.fields.length, 0);
+  assert.deepEqual(await other.read(), previous);
+  assert.equal(calls.length, 1);
+
+  setTime(5 * 60 * 1_000_000);
+  const current = await reader.read();
+  assert.equal(current.fields.find(({ name }) => name === "used_percent_session")?.value, 50);
+  assert.deepEqual(await other.read(), current);
+  assert.equal(calls.length, 2);
+  reader.destroy();
+  other.destroy();
+});
+
 test("an executable changed during launch cannot publish quota under its old identity", async () => {
   let generation = "first";
   let finishFirst;

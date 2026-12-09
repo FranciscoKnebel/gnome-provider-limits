@@ -250,7 +250,8 @@ the same executable path and session share one quota reading. Background refresh
 After switching accounts or signing out in Antigravity CLI, use the manual
 refresh to pick up the change immediately. The display can show the previous
 sign-in's quota until the next refresh. A failed Google quota read clears those
-values because the CLI quota output does not identify the account.
+values until a fresh CLI quota probe succeeds. The CLI quota output does not
+identify the account.
 
 Existing Google Monitors keep their names, visibility, and field selections.
 Previously configured authentication files are ignored. Google Monitors using
