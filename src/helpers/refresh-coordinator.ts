@@ -47,8 +47,10 @@ export class RefreshCoordinator {
         .filter(
           (entry): entry is { id: MonitorId; reader: Pick<BaseReader, "read"> } => !!entry.reader,
         );
+      const force = options?.force ?? false;
+      const refreshCycle = {};
       const settled = await Promise.allSettled(
-        entries.map((entry) => entry.reader.read({ force: options?.force ?? false })),
+        entries.map((entry) => entry.reader.read({ force, refreshCycle })),
       );
       if (generation !== this.generation || this.destroyed) return;
       let changed = false;

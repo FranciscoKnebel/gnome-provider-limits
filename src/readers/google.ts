@@ -106,7 +106,7 @@ export class GoogleReader extends BaseReader<"google"> {
       this._lease = lease;
     }
 
-    const reading = await lease.probe(options?.force ?? false, deadline);
+    const reading = await lease.probe(options?.force ?? false, deadline, options?.refreshCycle);
     if (this._destroyed) throw new Error("Google Reader destroyed");
     if (this._lease !== lease) throw new Error("Google Reader source changed");
     return this._resultFromReading(reading, generation);

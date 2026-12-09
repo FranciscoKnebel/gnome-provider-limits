@@ -119,18 +119,14 @@ async function waitForQuotaReading(
 }
 
 class GoogleQuotaSource {
+  private readonly _cycleReadings = new WeakMap<object, Promise<GoogleQuotaReading>>();
   private _pending: {
     result: Promise<GoogleQuotaReading>;
     cancellable: Gio.Cancellable;
     forced: boolean;
     deadline: number;
   } | null = null;
-  private _recent: {
-    reading: GoogleQuotaReading;
-    completedAt: number;
-    forced: boolean;
-    deadline: number;
-  } | null = null;
+  private _recent: GoogleQuotaReading | null = null;
   private _refreshAt = 0;
 
   constructor(
@@ -147,24 +143,27 @@ class GoogleQuotaSource {
     return Math.max(0, Math.ceil((this._refreshAt - GLib.get_monotonic_time()) / 1000));
   }
 
-  async probe(forced: boolean, deadline: number): Promise<GoogleQuotaReading> {
+  probe(forced: boolean, deadline: number, refreshCycle?: object): Promise<GoogleQuotaReading> {
+    const selected = refreshCycle ? this._cycleReadings.get(refreshCycle) : undefined;
+    if (selected) return selected;
+    const result = this._chooseReading(forced, deadline);
+    if (refreshCycle) this._cycleReadings.set(refreshCycle, result);
+    return result;
+  }
+
+  private async _chooseReading(forced: boolean, deadline: number): Promise<GoogleQuotaReading> {
     const pending = this._pending;
     if (pending && (!forced || (pending.forced && remainingMilliseconds(pending.deadline)))) {
       return pending.result;
     }
-    const recent = this._recent;
-    const requestedAt = deadline - GOOGLE_CLI_TIMEOUT_US;
-    if (this.cooldownMilliseconds() > 0) {
-      if (!forced) return recent?.reading ?? failedQuotaReading("unavailable");
-      if (recent?.forced && recent.completedAt > requestedAt && recent.deadline > requestedAt) {
-        return recent.reading;
-      }
+    if (!forced && this.cooldownMilliseconds() > 0) {
+      return this._recent ?? failedQuotaReading("unavailable");
     }
 
     this._recent = null;
     this.cancelPending();
     const cancellable = new Gio.Cancellable();
-    const result = this._readQueued(forced, deadline, cancellable);
+    const result = this._readQueued(deadline, cancellable);
     this._pending = { result, cancellable, forced, deadline };
     const clearPending = () => {
       if (this._pending?.result === result) this._pending = null;
@@ -174,7 +173,6 @@ class GoogleQuotaSource {
   }
 
   private async _readQueued(
-    forced: boolean,
     deadline: number,
     cancellable: Gio.Cancellable,
   ): Promise<GoogleQuotaReading> {
@@ -201,8 +199,7 @@ class GoogleQuotaSource {
         reading = failedQuotaReading("unavailable");
       }
       if (cancellable.is_cancelled()) return null;
-      const completedAt = GLib.get_monotonic_time();
-      this._recent = { reading, completedAt, forced, deadline };
+      this._recent = reading;
       return reading;
     });
     return queuedReading ?? failedQuotaReading("unavailable");
@@ -239,7 +236,7 @@ interface SharedQuotaSource {
 
 export interface QuotaSourceLease {
   readonly identity: string;
-  probe(forced: boolean, deadline: number): Promise<GoogleQuotaReading>;
+  probe(forced: boolean, deadline: number, refreshCycle?: object): Promise<GoogleQuotaReading>;
   release(): void;
 }
 
@@ -310,8 +307,8 @@ export class GoogleQuotaSources {
     this._sources.set(identity, entry);
     return {
       identity,
-      probe: (forced, deadline) =>
-        waitForQuotaReading(() => entry.source.probe(forced, deadline), deadline),
+      probe: (forced, deadline, refreshCycle) =>
+        waitForQuotaReading(() => entry.source.probe(forced, deadline, refreshCycle), deadline),
       release: () => {
         entry.readerCount--;
         if (entry.readerCount > 0 || this._sources.get(identity) !== entry) return;

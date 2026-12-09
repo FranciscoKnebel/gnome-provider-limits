@@ -231,7 +231,7 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
   secondReader.destroy();
 });
 
-test("a slow alias lookup can share a concurrent Force Refresh that already completed", async () => {
+test("a slow alias shares a quota probe that already completed within the same Force Refresh", async () => {
   const alias = "/opt/link/agy";
   let resumeLookup;
   const { reader, createReader, calls, setTime } = setup({
@@ -244,14 +244,49 @@ test("a slow alias lookup can share a concurrent Force Refresh that already comp
         : undefined,
   });
   const other = createReader({ id: "slow-alias", cliPath: alias });
-  const delayed = other.read({ force: true });
-  const fast = reader.read({ force: true });
+  const options = { force: true, refreshCycle: {} };
+  const delayed = other.read(options);
+  const fast = reader.read(options);
   setTime(1000);
   const result = await fast;
   resumeLookup();
   assert.deepEqual(await delayed, result);
   assert.equal(calls.length, 1);
   await reader.read({ force: true });
+  assert.equal(calls.length, 2);
+  reader.destroy();
+  other.destroy();
+});
+
+test("one Refresh shares a quota reading when a slow alias resolves after cooldown", async () => {
+  const alias = "/opt/link/agy";
+  let resumeLookup;
+  let stdout = usageJson;
+  const { reader, createReader, calls, setTime } = setup({
+    link: (path) => (path === alias ? defaultExecutable : null),
+    beforeResolve: (path) =>
+      path === alias
+        ? new Promise((resolve) => {
+            resumeLookup = resolve;
+          })
+        : undefined,
+    run: () => ({ stdout }),
+  });
+  const previous = await reader.read();
+  const other = createReader({ id: "slow-alias", cliPath: alias });
+  const options = { refreshCycle: {} };
+  setTime(299_990_000);
+  const delayed = other.read(options);
+  assert.deepEqual(await reader.read(options), previous);
+
+  setTime(300_010_000);
+  stdout = usageJson.replace('"remaining_fraction": 0,', '"remaining_fraction": 0.5,');
+  resumeLookup();
+  assert.deepEqual(await delayed, previous);
+  assert.equal(calls.length, 1);
+
+  const fresh = await reader.read({ refreshCycle: {} });
+  assert.equal(fresh.fields.find(({ name }) => name === "used_percent_session")?.value, 50);
   assert.equal(calls.length, 2);
   reader.destroy();
   other.destroy();

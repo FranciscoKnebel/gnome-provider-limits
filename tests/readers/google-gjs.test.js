@@ -55,10 +55,11 @@ cat ${GLib.shell_quote(fixture)}
     }
     Gio.File.new_for_path(alias).make_symbolic_link(executable, null);
     Gio.File.new_for_path(symlinkDir).make_symbolic_link(childDir, null);
+    const options = { force: true, refreshCycle: {} };
     const [result, directResult, aliasResult] = await Promise.all([
-      parentReader.read({ force: true }),
-      reader.read({ force: true }),
-      aliasReader.read({ force: true }),
+      parentReader.read(options),
+      reader.read(options),
+      aliasReader.read(options),
     ]);
     assertDeepEqual(directResult, result);
     assertDeepEqual(aliasResult, result);
