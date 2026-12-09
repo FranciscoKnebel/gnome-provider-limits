@@ -14,8 +14,11 @@ export async function run() {
   );
   const [fixture] = GLib.filename_from_uri(fixtureUri);
   const dir = GLib.Dir.make_tmp("provider-limits-agy-XXXXXX");
-  const executable = `${dir}/test agy`;
+  const installDir = `${dir}/install`;
+  const childDir = `${installDir}/child`;
+  const executable = `${installDir}/test agy`;
   const alias = `${dir}/alias`;
+  const symlinkDir = `${dir}/linked`;
   const outcome = {
     name: "GoogleReader shares agy quota reads across executable aliases",
     passed: false,
@@ -29,7 +32,12 @@ export async function run() {
     monitorFor("google", { id: "alias", cliPath: alias }),
     sources,
   );
+  const parentReader = new GoogleReader(
+    monitorFor("google", { id: "parent", cliPath: `${symlinkDir}/../test agy` }),
+    sources,
+  );
   try {
+    Gio.File.new_for_path(childDir).make_directory_with_parents(null);
     GLib.file_set_contents(
       executable,
       `#!/bin/sh
@@ -43,10 +51,13 @@ cat ${GLib.shell_quote(fixture)}
       throw new Error("Could not make test executable");
     }
     Gio.File.new_for_path(alias).make_symbolic_link(executable, null);
-    const [result, aliasResult] = await Promise.all([
-      reader.read(),
+    Gio.File.new_for_path(symlinkDir).make_symbolic_link(childDir, null);
+    const [result, directResult, aliasResult] = await Promise.all([
+      parentReader.read(),
+      reader.read({ force: true }),
       aliasReader.read({ force: true }),
     ]);
+    assertEqual(directResult, result);
     assertEqual(aliasResult, result);
     const field = (name) => result.fields.find((item) => item.name === name);
     assertEqual(result.status, "partial");
@@ -70,10 +81,14 @@ cat ${GLib.shell_quote(fixture)}
   } catch (error) {
     outcome.error = String(error);
   } finally {
+    parentReader.destroy();
     aliasReader.destroy();
     reader.destroy();
+    GLib.unlink(symlinkDir);
     GLib.unlink(alias);
     GLib.unlink(executable);
+    GLib.rmdir(childDir);
+    GLib.rmdir(installDir);
     GLib.rmdir(dir);
   }
   return [outcome];

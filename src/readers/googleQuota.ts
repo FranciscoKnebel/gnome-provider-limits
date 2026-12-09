@@ -1,4 +1,4 @@
-import Gio from "gi://Gio";
+import type Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { gettext as _ } from "../helpers/gettext.js";
@@ -11,6 +11,7 @@ import {
   type ReaderResult,
   type WindowFieldNames,
 } from "./base.js";
+import { type GoogleExecutable, resolveGoogleExecutable } from "./googleExecutable.js";
 import {
   GOOGLE_WINDOW_IDS,
   parseGoogleUsage,
@@ -24,26 +25,6 @@ const CLI_TIMEOUT_SECONDS = 30;
 export const CLI_PATHS_TRIED = ["antigravity-cli"];
 // The log override is a startup flag and must precede the subcommand.
 const CLI_USAGE_ARGS = ["--log-file", "/dev/null", "usage", "--json"];
-
-export interface GoogleExecutable {
-  readonly path: string;
-  readonly identity: string;
-}
-
-export function resolveGoogleExecutable(path: string): GoogleExecutable {
-  try {
-    const info = Gio.File.new_for_path(path).query_info(
-      "id::file,etag::value",
-      Gio.FileQueryInfoFlags.NONE,
-      null,
-    );
-    const identity = info.get_attribute_string("id::file");
-    if (identity) return { path, identity: JSON.stringify([identity, info.get_etag()]) };
-  } catch {
-    // The executable can disappear after path lookup.
-  }
-  return { path, identity: GLib.canonicalize_filename(path, null) };
-}
 
 const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> = {
   session: {

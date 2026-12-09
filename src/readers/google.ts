@@ -3,12 +3,12 @@ import GLib from "gi://GLib";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { expandHomePath } from "../helpers/paths.js";
 import { BaseReader, type ReadOptions, type ReaderResult } from "./base.js";
+import { resolveGoogleExecutable } from "./googleExecutable.js";
 import {
   CLI_PATHS_TRIED,
   cliNotFoundMessage,
   GoogleQuotaQueue,
   GoogleQuotaSource,
-  resolveGoogleExecutable,
 } from "./googleQuota.js";
 
 interface SharedQuotaSource {
