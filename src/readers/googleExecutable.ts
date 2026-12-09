@@ -77,7 +77,12 @@ async function inspectExecutable(
       if (target.startsWith("/")) resolved.length = 0;
       pending.push(...target.split("/").toReversed());
     } else if (pending.length) {
-      if (fileType !== Gio.FileType.DIRECTORY) return null;
+      if (
+        fileType !== Gio.FileType.DIRECTORY ||
+        !info.get_attribute_boolean("access::can-execute")
+      ) {
+        return null;
+      }
       resolved.push(part);
     } else {
       return executableFromInfo(candidate, info);

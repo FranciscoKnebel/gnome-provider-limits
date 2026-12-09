@@ -104,6 +104,7 @@ test("executable lookup resolves aliases before parent components", async () => 
     files: {
       "/bin/agy": {},
       "/bin/sub": { type: FileType.DIRECTORY },
+      "/inaccessible": { type: FileType.DIRECTORY, executable: false },
       "/relative": { type: FileType.SYMBOLIC_LINK, target: "bin/sub" },
       "/absolute": { type: FileType.SYMBOLIC_LINK, target: "/bin/agy" },
       "/loop": { type: FileType.SYMBOLIC_LINK, target: "/loop" },
@@ -113,6 +114,7 @@ test("executable lookup resolves aliases before parent components", async () => 
   assert.deepEqual(await resolve("/relative/../agy"), direct);
   assert.deepEqual(await resolve("/absolute"), direct);
   assert.equal(await resolve("/bin/./agy/../agy"), null);
+  assert.equal(await resolve("/inaccessible/../bin/agy"), null);
   assert.equal(await resolve("/loop"), null);
 });
 
