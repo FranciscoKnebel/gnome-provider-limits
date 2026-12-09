@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { assert, load, timers } from "../helpers/node-harness.mjs";
 
@@ -29,6 +30,7 @@ function setup({
   link = () => null,
   identify = (program) => program,
   version = () => null,
+  beforeResolve,
   run = () => ({ stdout: usageJson }),
   config,
 } = {}) {
@@ -37,34 +39,28 @@ function setup({
   const clockTimers = timers();
   let time = 0;
   const { GoogleQuotaSources, GoogleReader } = load("src/readers/google.ts", {
-    Gio: {
-      File: {
-        prototype: {},
-        new_for_path: (program) => ({
-          query_info: () => ({
-            get_attribute_string: () => identify(program),
-            get_etag: () => version(program),
-          }),
-        }),
-      },
-      FileQueryInfoFlags: { NONE: 0 },
-    },
     GLib: {
       ...clockTimers,
       get_home_dir: () => home,
       get_monotonic_time: () => time,
-      FileTest: { IS_SYMLINK: 1 },
-      file_test: (path) => link(path) !== null,
-      file_read_link: link,
-      get_current_dir: () => home,
-      find_program_in_path(program) {
-        searches.push(program);
-        return find(program);
-      },
     },
     HttpClient: unexpectedHttpClient,
     SubprocessError: CliError,
     SubprocessTimeoutError: Timeout,
+    async resolveGoogleExecutable(program, fallback) {
+      await beforeResolve?.(program);
+      searches.push(program);
+      let found = find(program);
+      if (!found && fallback) {
+        searches.push(fallback);
+        found = find(fallback);
+      }
+      if (!found) return null;
+      const path = link(found) ?? found;
+      const file = identify(path);
+      if (!file) throw new Error("Executable metadata unavailable");
+      return { path, identity: JSON.stringify([path, file, version(path)]) };
+    },
     async runSubprocess(args, options) {
       calls.push({ args, options });
       return run(options, args);
@@ -100,7 +96,7 @@ test("Google checks PATH and the local install directory without using legacy cr
   });
   const result = await reader.read();
 
-  assert.deepEqual(searches, ["agy", localAgy, localAgy]);
+  assert.deepEqual(searches, ["agy", localAgy, localAgy, localAgy]);
   assert.deepEqual(calls[0].args, [localAgy, "--log-file", "/dev/null", "usage", "--json"]);
   assert.equal(calls[0].options.cwd, home);
   assert.equal(calls[0].options.env.AGY_CLI_DISABLE_AUTO_UPDATE, "true");
@@ -114,7 +110,7 @@ test("Google honors the configured executable and does not fall back when it is 
   const expectedPath = `${home}/test bin/agy`;
   const explicit = setup({ config: { cliPath: " ~/test bin/agy " } });
   await explicit.reader.read();
-  assert.deepEqual(explicit.searches, [expectedPath, expectedPath]);
+  assert.deepEqual(explicit.searches, [expectedPath, expectedPath, expectedPath]);
   assert.deepEqual(explicit.calls[0].args, [
     expectedPath,
     "--log-file",
@@ -153,6 +149,7 @@ test("concurrent refreshes share a CLI process and destruction cancels it", asyn
   });
   const first = reader.read();
   const second = reader.read();
+  await setImmediate();
   assert.equal(calls.length, 1);
 
   const settled = Promise.allSettled([first, second]);
@@ -185,7 +182,9 @@ test("manual Refresh replaces a background quota probe that may represent the pr
     },
   });
   const background = reader.read();
+  await setImmediate();
   const manual = reader.read({ force: true });
+  await setImmediate();
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
   assert.equal(calls.length, 1);
 
@@ -214,6 +213,7 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
   const secondReader = createReader({ id: "google-other", cliPath: alias });
   const first = reader.read({ force: true });
   const second = secondReader.read({ force: true });
+  await setImmediate();
   assert.equal(calls.length, 1);
   const both = Promise.allSettled([first, second]);
 
@@ -226,6 +226,32 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
   assert.deepEqual(await secondReader.read(), current.value);
   assert.equal(calls.length, 1);
   secondReader.destroy();
+});
+
+test("a slow alias lookup can share a concurrent Force Refresh that already completed", async () => {
+  const alias = "/opt/link/agy";
+  let resumeLookup;
+  const { reader, createReader, calls, setTime } = setup({
+    link: (path) => (path === alias ? defaultExecutable : null),
+    beforeResolve: (path) =>
+      path === alias
+        ? new Promise((resolve) => {
+            resumeLookup = resolve;
+          })
+        : undefined,
+  });
+  const other = createReader({ id: "slow-alias", cliPath: alias });
+  const delayed = other.read({ force: true });
+  const fast = reader.read({ force: true });
+  setTime(1000);
+  const result = await fast;
+  resumeLookup();
+  assert.deepEqual(await delayed, result);
+  assert.equal(calls.length, 1);
+  await reader.read({ force: true });
+  assert.equal(calls.length, 2);
+  reader.destroy();
+  other.destroy();
 });
 
 test("a surviving Monitor refreshes through its own path after an alias is removed", async () => {
@@ -286,11 +312,12 @@ test("replacing a running executable waits for cancellation before dispatching t
     },
   });
   const before = Promise.allSettled([reader.read()]);
+  await setImmediate();
   fileIdentity = "replacement";
   const replacement = reader.read({ force: true });
   const added = createReader({ id: "google-added" });
   const reading = added.read();
-  await Promise.resolve();
+  await setImmediate();
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
   assert.equal(calls.length, 1);
 
@@ -312,6 +339,19 @@ test("rewriting agy without changing its inode invalidates an existing quota sna
   reader.destroy();
 });
 
+test("unavailable executable metadata prevents reusing a quota snapshot", async () => {
+  let identity = "first";
+  const { reader, calls } = setup({ identify: () => identity });
+  assert.ok((await reader.read()).fields.length > 0);
+  identity = null;
+  const result = await reader.read();
+  assert.equal(result.status, "error");
+  assert.equal(result.fields.length, 0);
+  assert.match(result.lastError, /subscription quota unavailable/i);
+  assert.equal(calls.length, 1);
+  reader.destroy();
+});
+
 test("an executable changed during launch cannot publish quota under its old identity", async () => {
   let generation = "first";
   let finishFirst;
@@ -327,6 +367,7 @@ test("an executable changed during launch cannot publish quota under its old ide
   const first = reader.read();
   const other = createReader({ id: "google-original", cliPath: defaultExecutable });
   const joined = other.read();
+  await setImmediate();
   generation = "replacement";
   finishFirst({ stdout: usageJson });
   assert.equal((await first).status, "error");
@@ -384,11 +425,13 @@ test("queued probes expire before starting and subprocess timeouts use the remai
   const first = reader.read();
   const waiting = createReader({ id: "google-waiting", cliPath: "/waiting/agy" });
   const expired = waiting.read();
+  await setImmediate();
   const [waitTimer] = clockTimers.sources.keys();
 
   setTime(10_000_000);
   const later = createReader({ id: "google-later", cliPath: "/later/agy" });
   const next = later.read();
+  await setImmediate();
   setTime(30_000_000);
   clockTimers.fire(waitTimer);
   assert.equal((await expired).status, "error");
@@ -439,18 +482,24 @@ test("changing the resolved alias preserves the source cooldown and refreshes us
   reader.destroy();
 });
 
-test("distinct executables keep separate probes and last leases release their source", async () => {
-  const { reader, createReader, calls } = setup();
+test("distinct executables keep separate probes and idle sources expire after cooldown", async () => {
+  const { reader, createReader, calls, clockTimers, setTime } = setup();
   const other = createReader({ id: "google-other", cliPath: "/other/agy" });
   await Promise.all([reader.read(), other.read()]);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].args[0], defaultExecutable);
   assert.equal(calls[1].args[0], "/other/agy");
   reader.destroy();
-  await Promise.resolve();
-  await createReader({ id: "google-reenabled" }).read();
+  const [expiry] = clockTimers.sources.keys();
+  setTime(5 * 60 * 1_000_000);
+  clockTimers.fire(expiry);
+  const reopened = createReader({ id: "google-reenabled" });
+  await reopened.read();
   assert.equal(calls.length, 3);
   assert.equal(calls[2].args[0], defaultExecutable);
+  assert.equal(clockTimers.sources.size, 0);
+  other.destroy();
+  reopened.destroy();
 });
 
 test("a replacement waits for CLI cancellation even if another waiting Monitor was removed", async () => {
@@ -468,18 +517,19 @@ test("a replacement waits for CLI cancellation even if another waiting Monitor w
     },
   });
   const first = reader.read();
+  await setImmediate();
   reader.destroy();
-  await Promise.resolve();
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
 
   const waitingReader = createReader({ id: "google-waiting" });
   const waiting = waitingReader.read();
-  waitingReader.destroy();
   const previous = Promise.allSettled([first, waiting]);
-  await Promise.resolve();
+  await setImmediate();
+  waitingReader.destroy();
 
   const replacement = createReader({ id: "google-replacement" });
   const active = replacement.read({ force: true });
+  await setImmediate();
   assert.equal(calls.length, 1);
 
   finishFirst({ stdout: usageJson });
@@ -518,11 +568,12 @@ for (const targetRemains of [true, false]) {
       },
     });
     const retiring = Promise.allSettled([reader.read()]);
+    await setImmediate();
     reader.destroy();
-    await Promise.resolve();
 
     const first = createReader({ id: "google-alias", cliPath: alias });
     const waiting = first.read();
+    await setImmediate();
     assert.equal(calls.length, 1);
     aliasAvailable = false;
     targetAvailable = targetRemains;

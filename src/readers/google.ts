@@ -1,3 +1,4 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { gettext as _ } from "../helpers/gettext.js";
@@ -11,12 +12,14 @@ import {
   type ReaderResult,
   type WindowFieldNames,
 } from "./base.js";
-import { resolveGoogleExecutable } from "./googleExecutable.js";
+import { type GoogleExecutable, resolveGoogleExecutable } from "./googleExecutable.js";
 import { GOOGLE_WINDOW_IDS, type GoogleUsage, type GoogleWindowId } from "./googleParser.js";
 import {
   cliNotFoundMessage,
+  GOOGLE_CLI_TIMEOUT_US,
   type GoogleQuotaReading,
   GoogleQuotaSources,
+  quotaUnavailableMessage,
   type QuotaSourceLease,
 } from "./googleQuota.js";
 
@@ -49,6 +52,8 @@ export { GoogleQuotaSources };
 
 export class GoogleReader extends BaseReader<"google"> {
   private _lease: QuotaSourceLease | null = null;
+  private _lookup: Promise<GoogleExecutable | null> | null = null;
+  private readonly _lookupCancellable = new Gio.Cancellable();
   private _destroyed = false;
 
   constructor(
@@ -60,6 +65,7 @@ export class GoogleReader extends BaseReader<"google"> {
 
   override destroy(): void {
     this._destroyed = true;
+    this._lookupCancellable.cancel();
     this._lease?.release();
     this._lease = null;
   }
@@ -67,29 +73,42 @@ export class GoogleReader extends BaseReader<"google"> {
   async read(options?: ReadOptions): Promise<ReaderResult> {
     if (this._destroyed) throw new Error("Google Reader destroyed");
 
-    const home = GLib.get_home_dir();
-    const customPath = expandHomePath(this.monitor.cliPath.trim(), home);
-    const path = customPath
-      ? GLib.find_program_in_path(customPath)
-      : (GLib.find_program_in_path("agy") ?? GLib.find_program_in_path(`${home}/.local/bin/agy`));
+    const deadline = GLib.get_monotonic_time() + GOOGLE_CLI_TIMEOUT_US;
+    const lookup = this._lookup ?? this._findExecutable(deadline);
+    this._lookup = lookup;
+    const executable = await lookup.catch(() => undefined);
+    if (this._lookup === lookup) this._lookup = null;
+    if (this._destroyed) throw new Error("Google Reader destroyed");
 
-    if (!path) {
+    if (!executable) {
       this._lease?.release();
       this._lease = null;
-      return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
+      const message = executable === null ? cliNotFoundMessage() : quotaUnavailableMessage();
+      return this._errorResult(message, CLI_PATHS_TRIED);
     }
 
-    const executable = resolveGoogleExecutable(path);
     let lease = this._lease;
-    if (lease?.identity !== executable.identity || lease.home !== home) {
+    if (lease?.identity !== executable.identity) {
       lease?.release();
-      lease = this.sources.acquire(executable, home);
+      lease = this.sources.acquire(executable);
       this._lease = lease;
     }
 
-    const reading = await lease.probe(options?.force ?? false);
+    const reading = await lease.probe(options?.force ?? false, deadline);
+    if (this._destroyed) throw new Error("Google Reader destroyed");
     if (this._lease !== lease) throw new Error("Google Reader source changed");
     return this._resultFromReading(reading);
+  }
+
+  private _findExecutable(deadline: number): Promise<GoogleExecutable | null> {
+    const home = GLib.get_home_dir();
+    const customPath = expandHomePath(this.monitor.cliPath.trim(), home);
+    return resolveGoogleExecutable(
+      customPath || "agy",
+      customPath ? "" : `${home}/.local/bin/agy`,
+      deadline,
+      this._lookupCancellable,
+    );
   }
 
   private _resultFromReading(reading: GoogleQuotaReading): ReaderResult {

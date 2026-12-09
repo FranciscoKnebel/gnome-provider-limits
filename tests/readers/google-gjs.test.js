@@ -7,6 +7,7 @@ import { monitorFor } from "../mocks/monitor-config.js";
 export async function run() {
   const { GoogleQuotaSources, GoogleReader } = await import("../../dist/readers/google.js");
   const { GOOGLE_FIELDS } = await import("../../dist/readers/fields.js");
+  const { runSubprocess } = await import("../../dist/helpers/subprocess.js");
   const fixtureUri = GLib.Uri.resolve_relative(
     import.meta.url,
     "../fixtures/google-agy-usage.json",
@@ -81,6 +82,26 @@ cat ${GLib.shell_quote(fixture)}
     assertEqual(field("plan_type").status, "not_applicable");
     assertEqual(field("usage_source").value, "agy usage");
     assertEqual(field("limit_reached").value, true);
+    await runSubprocess([
+      "python3",
+      "-c",
+      `import os, sys
+path = sys.argv[1]
+before = os.stat(path)
+with open(path, "r+b") as executable:
+    contents = executable.read().replace(b"printf x", b"printf y")
+    executable.seek(0)
+    executable.write(contents)
+os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+after = os.stat(path)
+assert before.st_ino == after.st_ino
+assert before.st_mtime_ns == after.st_mtime_ns
+`,
+      executable,
+    ]);
+    assertEqual((await reader.read()).status, "partial");
+    const [, refreshedCalls] = GLib.file_get_contents(count);
+    assertEqual(new TextDecoder().decode(refreshedCalls), "xy");
     outcome.passed = true;
   } catch (error) {
     outcome.error = String(error);
@@ -88,6 +109,7 @@ cat ${GLib.shell_quote(fixture)}
     parentReader.destroy();
     aliasReader.destroy();
     reader.destroy();
+    sources.clear();
     GLib.unlink(symlinkDir);
     GLib.unlink(alias);
     GLib.unlink(executable);

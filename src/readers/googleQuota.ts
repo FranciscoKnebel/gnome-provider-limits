@@ -3,11 +3,15 @@ import GLib from "gi://GLib";
 
 import { gettext as _ } from "../helpers/gettext.js";
 import { runSubprocess, SubprocessError } from "../helpers/subprocess.js";
-import { type GoogleExecutable, resolveGoogleExecutable } from "./googleExecutable.js";
+import {
+  type GoogleExecutable,
+  remainingMilliseconds,
+  resolveGoogleExecutable,
+} from "./googleExecutable.js";
 import { parseGoogleUsage, type GoogleUsage } from "./googleParser.js";
 
 const CLI_REFRESH_INTERVAL_US = 5 * 60 * 1_000_000;
-const CLI_TIMEOUT_SECONDS = 30;
+export const GOOGLE_CLI_TIMEOUT_US = 30 * 1_000_000;
 // The log override is a startup flag and must precede the subcommand.
 const CLI_USAGE_ARGS = ["--log-file", "/dev/null", "usage", "--json"];
 
@@ -15,7 +19,7 @@ export function cliNotFoundMessage(): string {
   return _("Google: Antigravity CLI not found. Install version 1.5.22 or newer.");
 }
 
-function quotaUnavailableMessage(): string {
+export function quotaUnavailableMessage(): string {
   return _("Google: subscription quota unavailable. Try again later.");
 }
 
@@ -35,11 +39,12 @@ function cliErrorMessage(error: unknown): string {
 }
 
 class GoogleQuotaQueue {
-  private readonly _tails = new Map<string, Promise<void>>();
+  private _tail: Promise<void> | null = null;
 
-  async run<T>(home: string, probe: (deadline: number) => Promise<T>): Promise<T | null> {
-    const deadline = GLib.get_monotonic_time() + CLI_TIMEOUT_SECONDS * 1_000_000;
-    const previous = this._tails.get(home);
+  async run<T>(deadline: number, probe: () => Promise<T>): Promise<T | null> {
+    const remainingMs = remainingMilliseconds(deadline);
+    if (!remainingMs) return null;
+    const previous = this._tail;
     let timer: number | null = null;
     let expired = false;
     const start = async () => {
@@ -47,22 +52,21 @@ class GoogleQuotaQueue {
         GLib.Source.remove(timer);
         timer = null;
       }
-      if (expired || GLib.get_monotonic_time() >= deadline) return null;
-      return probe(deadline);
+      return expired || !remainingMilliseconds(deadline) ? null : probe();
     };
     const result = previous ? previous.then(start) : start();
     const settled = result.then(
       () => undefined,
       () => undefined,
     );
-    this._tails.set(home, settled);
+    this._tail = settled;
     void settled.then(() => {
-      if (this._tails.get(home) === settled) this._tails.delete(home);
+      if (this._tail === settled) this._tail = null;
     });
 
     if (!previous) return result;
     const waitExpiry = new Promise<null>((resolve) => {
-      timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLI_TIMEOUT_SECONDS * 1000, () => {
+      timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, remainingMs, () => {
         timer = null;
         expired = true;
         resolve(null);
@@ -87,32 +91,41 @@ class GoogleQuotaSource {
     cancellable: Gio.Cancellable;
     forced: boolean;
   } | null = null;
-  private _recent: { reading: GoogleQuotaReading; refreshAt: number } | null = null;
-  private _destroyed = false;
+  private _recent: { reading: GoogleQuotaReading; completedAt: number; forced: boolean } | null =
+    null;
 
   constructor(
     private readonly executable: GoogleExecutable,
-    private readonly home: string,
     private readonly queue: GoogleQuotaQueue,
   ) {}
 
-  destroy(): void {
-    this._destroyed = true;
-    this._recent = null;
+  cancelPending(): void {
     this._pending?.cancellable.cancel();
     this._pending = null;
   }
 
-  async probe(forced: boolean): Promise<GoogleQuotaReading> {
-    if (this._destroyed) throw new Error("Google quota source destroyed");
+  cooldownMilliseconds(): number {
+    if (!this._recent) return 0;
+    const refreshAt = this._recent.completedAt + CLI_REFRESH_INTERVAL_US;
+    return Math.max(0, Math.ceil((refreshAt - GLib.get_monotonic_time()) / 1000));
+  }
+
+  async probe(forced: boolean, deadline: number): Promise<GoogleQuotaReading> {
     if (this._pending && (!forced || this._pending.forced)) return this._pending.result;
     const recent = this._recent;
-    if (!forced && recent && GLib.get_monotonic_time() < recent.refreshAt) return recent.reading;
+    const requestedAt = deadline - GOOGLE_CLI_TIMEOUT_US;
+    if (
+      recent &&
+      this.cooldownMilliseconds() > 0 &&
+      (!forced || (recent.forced && recent.completedAt > requestedAt))
+    ) {
+      return recent.reading;
+    }
 
     this._recent = null;
-    this._pending?.cancellable.cancel();
+    this.cancelPending();
     const cancellable = new Gio.Cancellable();
-    const result = this._readQueued(cancellable);
+    const result = this._readQueued(forced, deadline, cancellable);
     this._pending = { result, cancellable, forced };
     try {
       return await result;
@@ -121,30 +134,34 @@ class GoogleQuotaSource {
     }
   }
 
-  private async _readQueued(cancellable: Gio.Cancellable): Promise<GoogleQuotaReading> {
-    const executable = this.executable;
-    const queuedReading = await this.queue.run(this.home, async (deadline) => {
-      if (cancellable.is_cancelled()) return null;
-      const path = executable.path;
-      const found = GLib.find_program_in_path(path);
-      if (found === null || resolveGoogleExecutable(found).identity !== executable.identity) {
-        return failedReading(cliNotFoundMessage());
+  private async _readQueued(
+    forced: boolean,
+    deadline: number,
+    cancellable: Gio.Cancellable,
+  ): Promise<GoogleQuotaReading> {
+    const { path, identity } = this.executable;
+    const matchesExecutable = async () => {
+      if (cancellable.is_cancelled()) return false;
+      try {
+        const executable = await resolveGoogleExecutable(path, "", deadline, cancellable);
+        return executable?.identity === identity;
+      } catch {
+        return false;
       }
-      const timeoutMs = Math.floor((deadline - GLib.get_monotonic_time()) / 1000);
-      if (timeoutMs <= 0) return null;
+    };
+    const queuedReading = await this.queue.run(deadline, async () => {
+      if (!(await matchesExecutable())) return null;
+      const timeoutMs = remainingMilliseconds(deadline);
+      if (!timeoutMs) return null;
       const reading = await this._runUsage(path, cancellable, timeoutMs / 1000);
-      if (
-        cancellable.is_cancelled() ||
-        resolveGoogleExecutable(path).identity !== executable.identity
-      )
-        return null;
+      if (!(await matchesExecutable()) || cancellable.is_cancelled()) return null;
       this._recent = {
         reading,
-        refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
+        completedAt: GLib.get_monotonic_time(),
+        forced,
       };
       return reading;
     });
-    if (this._destroyed) throw new Error("Google quota source destroyed");
     return queuedReading ?? failedReading(quotaUnavailableMessage());
   }
 
@@ -155,7 +172,7 @@ class GoogleQuotaSource {
   ): Promise<GoogleQuotaReading> {
     try {
       const { stdout } = await runSubprocess([path, ...CLI_USAGE_ARGS], {
-        cwd: this.home,
+        cwd: GLib.get_home_dir(),
         env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true", LC_ALL: "C" },
         timeoutSeconds,
         cancellable,
@@ -173,12 +190,12 @@ class GoogleQuotaSource {
 interface SharedQuotaSource {
   readonly source: GoogleQuotaSource;
   readerCount: number;
+  expiryId: number | null;
 }
 
 export interface QuotaSourceLease {
   readonly identity: string;
-  readonly home: string;
-  probe(forced: boolean): Promise<GoogleQuotaReading>;
+  probe(forced: boolean, deadline: number): Promise<GoogleQuotaReading>;
   release(): void;
 }
 
@@ -186,34 +203,45 @@ export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
   private readonly _queue = new GoogleQuotaQueue();
 
-  acquire(executable: GoogleExecutable, home: string): QuotaSourceLease {
+  acquire(executable: GoogleExecutable): QuotaSourceLease {
     const { identity } = executable;
-    const key = JSON.stringify([identity, home]);
-    const entry = this._sources.get(key) ?? {
-      source: new GoogleQuotaSource(executable, home, this._queue),
+    const entry = this._sources.get(identity) ?? {
+      source: new GoogleQuotaSource(executable, this._queue),
       readerCount: 0,
+      expiryId: null,
     };
+    if (entry.expiryId !== null) {
+      GLib.Source.remove(entry.expiryId);
+      entry.expiryId = null;
+    }
     entry.readerCount++;
-    this._sources.set(key, entry);
+    this._sources.set(identity, entry);
     return {
       identity,
-      home,
-      probe: (forced) => entry.source.probe(forced),
+      probe: (forced, deadline) => entry.source.probe(forced, deadline),
       release: () => {
         entry.readerCount--;
-        if (entry.readerCount > 0) return;
-        // An indicator remount can attach the replacement in the same turn.
-        void Promise.resolve().then(() => {
-          if (entry.readerCount > 0 || this._sources.get(key) !== entry) return;
-          this._sources.delete(key);
-          entry.source.destroy();
+        if (entry.readerCount > 0 || this._sources.get(identity) !== entry) return;
+        entry.source.cancelPending();
+        const cooldownMs = entry.source.cooldownMilliseconds();
+        if (!cooldownMs) {
+          this._sources.delete(identity);
+          return;
+        }
+        // A replacement indicator needs time to resolve its executable.
+        entry.expiryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, cooldownMs, () => {
+          this._sources.delete(identity);
+          return GLib.SOURCE_REMOVE;
         });
       },
     };
   }
 
   clear(): void {
-    for (const { source } of this._sources.values()) source.destroy();
+    for (const { source, expiryId } of this._sources.values()) {
+      if (expiryId !== null) GLib.Source.remove(expiryId);
+      source.cancelPending();
+    }
     this._sources.clear();
   }
 }
