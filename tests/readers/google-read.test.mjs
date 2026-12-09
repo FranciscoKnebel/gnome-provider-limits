@@ -31,6 +31,7 @@ function setup({
   identify = (program) => program,
   version = () => null,
   beforeResolve,
+  gettext,
   run = () => ({ stdout: usageJson }),
   config,
 } = {}) {
@@ -45,6 +46,7 @@ function setup({
       get_monotonic_time: () => time,
     },
     HttpClient: unexpectedHttpClient,
+    ...(gettext ? { gettext } : {}),
     SubprocessError: CliError,
     SubprocessTimeoutError: Timeout,
     async resolveGoogleExecutable(program, fallback) {
@@ -643,4 +645,23 @@ test("Google clears prior account values after timeouts, transient exits and inv
     assert.deepEqual(await reader.read(), result);
     assert.match(result.lastError, /subscription quota unavailable/i);
   }
+});
+
+test("Google translates a shared quota failure with the current language", async () => {
+  let language = "English";
+  const { reader, calls } = setup({
+    gettext: (message) => `${language}: ${message}`,
+    run: () => {
+      throw new CliError("Please sign in to view account usage.");
+    },
+  });
+  const before = await reader.read();
+  assert.match(before.lastError, /^English: .*sign in with a Google account/);
+
+  language = "Portuguese";
+  const after = await reader.read();
+  assert.match(after.lastError, /^Portuguese: .*sign in with a Google account/);
+  assert.equal(after.lastUpdated, before.lastUpdated);
+  assert.equal(calls.length, 1);
+  reader.destroy();
 });

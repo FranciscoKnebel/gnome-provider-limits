@@ -1,7 +1,6 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { gettext as _ } from "../helpers/gettext.js";
 import { runSubprocess, SubprocessError } from "../helpers/subprocess.js";
 import {
   type GoogleExecutable,
@@ -15,27 +14,25 @@ export const GOOGLE_CLI_TIMEOUT_US = 30 * 1_000_000;
 // The log override is a startup flag and must precede the subcommand.
 const CLI_USAGE_ARGS = ["--log-file", "/dev/null", "usage", "--json"];
 
-export function cliNotFoundMessage(): string {
-  return _("Google: Antigravity CLI not found. Install version 1.5.22 or newer.");
-}
+export type GoogleQuotaFailure =
+  | "cli-not-found"
+  | "cli-outdated"
+  | "sign-in-required"
+  | "unavailable";
 
-export function quotaUnavailableMessage(): string {
-  return _("Google: subscription quota unavailable. Try again later.");
-}
-
-function cliErrorMessage(error: unknown): string {
+function classifyCliFailure(error: unknown): GoogleQuotaFailure {
   if (error instanceof SubprocessError) {
-    if (error.exitCode === 127) return cliNotFoundMessage();
+    if (error.exitCode === 127) return "cli-not-found";
     if (
       /(?:unexpected argument|unknown command|unrecognized command).*\busage\b/i.test(error.stderr)
     ) {
-      return _("Google: update Antigravity CLI to version 1.5.22 or newer.");
+      return "cli-outdated";
     }
     if (/please sign in|api key/i.test(error.stderr)) {
-      return _("Google: sign in with a Google account in Antigravity CLI.");
+      return "sign-in-required";
     }
   }
-  return quotaUnavailableMessage();
+  return "unavailable";
 }
 
 class GoogleQuotaQueue {
@@ -79,10 +76,10 @@ class GoogleQuotaQueue {
 
 export type GoogleQuotaReading =
   | { readonly kind: "usage"; readonly usage: GoogleUsage; readonly readAt: number }
-  | { readonly kind: "error"; readonly message: string; readonly readAt: number };
+  | { readonly kind: "error"; readonly reason: GoogleQuotaFailure; readonly readAt: number };
 
-function failedReading(message: string): GoogleQuotaReading {
-  return { kind: "error", message, readAt: Date.now() };
+export function failedQuotaReading(reason: GoogleQuotaFailure): GoogleQuotaReading {
+  return { kind: "error", reason, readAt: Date.now() };
 }
 
 class GoogleQuotaSource {
@@ -162,7 +159,7 @@ class GoogleQuotaSource {
       };
       return reading;
     });
-    return queuedReading ?? failedReading(quotaUnavailableMessage());
+    return queuedReading ?? failedQuotaReading("unavailable");
   }
 
   private async _runUsage(
@@ -180,9 +177,9 @@ class GoogleQuotaSource {
       const usage = parseGoogleUsage(stdout);
       return usage
         ? { kind: "usage", usage, readAt: Date.now() }
-        : failedReading(quotaUnavailableMessage());
+        : failedQuotaReading("unavailable");
     } catch (error) {
-      return failedReading(cliErrorMessage(error));
+      return failedQuotaReading(classifyCliFailure(error));
     }
   }
 }

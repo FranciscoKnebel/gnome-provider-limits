@@ -15,15 +15,22 @@ import {
 import { type GoogleExecutable, resolveGoogleExecutable } from "./googleExecutable.js";
 import { GOOGLE_WINDOW_IDS, type GoogleUsage, type GoogleWindowId } from "./googleParser.js";
 import {
-  cliNotFoundMessage,
+  failedQuotaReading,
   GOOGLE_CLI_TIMEOUT_US,
+  type GoogleQuotaFailure,
   type GoogleQuotaReading,
   GoogleQuotaSources,
-  quotaUnavailableMessage,
   type QuotaSourceLease,
 } from "./googleQuota.js";
 
 const CLI_PATHS_TRIED = ["antigravity-cli"];
+
+const QUOTA_FAILURE_MESSAGES: Record<GoogleQuotaFailure, () => string> = {
+  "cli-not-found": () => _("Google: Antigravity CLI not found. Install version 1.5.22 or newer."),
+  "cli-outdated": () => _("Google: update Antigravity CLI to version 1.5.22 or newer."),
+  "sign-in-required": () => _("Google: sign in with a Google account in Antigravity CLI."),
+  unavailable: () => _("Google: subscription quota unavailable. Try again later."),
+};
 
 const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> = {
   session: {
@@ -83,8 +90,9 @@ export class GoogleReader extends BaseReader<"google"> {
     if (!executable) {
       this._lease?.release();
       this._lease = null;
-      const message = executable === null ? cliNotFoundMessage() : quotaUnavailableMessage();
-      return this._errorResult(message, CLI_PATHS_TRIED);
+      return this._resultFromReading(
+        failedQuotaReading(executable === null ? "cli-not-found" : "unavailable"),
+      );
     }
 
     let lease = this._lease;
@@ -114,7 +122,7 @@ export class GoogleReader extends BaseReader<"google"> {
   private _resultFromReading(reading: GoogleQuotaReading): ReaderResult {
     const result =
       reading.kind === "error"
-        ? this._errorResult(reading.message, CLI_PATHS_TRIED)
+        ? this._errorResult(QUOTA_FAILURE_MESSAGES[reading.reason](), CLI_PATHS_TRIED)
         : this._classifyResult(
             this._fieldsFromUsage(reading.usage),
             CLI_PATHS_TRIED,

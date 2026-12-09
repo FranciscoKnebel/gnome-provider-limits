@@ -494,19 +494,19 @@ msgstr "Renova em (Claude e GPT semanal)"
 msgid "Google: some quota fields are unavailable."
 msgstr "Google: alguns campos de cota estão indisponíveis."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: subscription quota unavailable. Try again later."
 msgstr "Google: cota da assinatura indisponível. Tente novamente mais tarde."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: Antigravity CLI not found. Install version 1.5.22 or newer."
 msgstr "Google: Antigravity CLI não encontrado. Instale a versão 1.5.22 ou mais recente."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: update Antigravity CLI to version 1.5.22 or newer."
 msgstr "Google: atualize o Antigravity CLI para a versão 1.5.22 ou mais recente."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: sign in with a Google account in Antigravity CLI."
 msgstr "Google: entre com uma conta do Google no Antigravity CLI."
 

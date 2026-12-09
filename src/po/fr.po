@@ -494,19 +494,19 @@ msgstr "Réinitialisation à (Claude et GPT hebdo)"
 msgid "Google: some quota fields are unavailable."
 msgstr "Google : certains champs de quota sont indisponibles."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: subscription quota unavailable. Try again later."
 msgstr "Google : quota d’abonnement indisponible. Réessayez plus tard."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: Antigravity CLI not found. Install version 1.5.22 or newer."
 msgstr "Google : Antigravity CLI est introuvable. Installez la version 1.5.22 ou ultérieure."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: update Antigravity CLI to version 1.5.22 or newer."
 msgstr "Google : mettez à jour Antigravity CLI vers la version 1.5.22 ou ultérieure."
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: sign in with a Google account in Antigravity CLI."
 msgstr "Google : connectez-vous à Antigravity CLI avec un compte Google."
 
