@@ -257,6 +257,47 @@ test("a slow alias lookup can share a concurrent Force Refresh that already comp
   other.destroy();
 });
 
+test("a slow alias uses its own deadline when joining a shared quota probe", async () => {
+  const alias = "/opt/link/agy";
+  let resumeLookup;
+  let finishUsage;
+  const { reader, createReader, calls, clockTimers, setTime } = setup({
+    link: (path) => (path === alias ? defaultExecutable : null),
+    beforeResolve: (path) =>
+      path === alias
+        ? new Promise((resolve) => {
+            resumeLookup = resolve;
+          })
+        : undefined,
+    run: () =>
+      new Promise((resolve) => {
+        finishUsage = resolve;
+      }),
+  });
+  const aliased = createReader({ id: "slow-alias", cliPath: alias });
+  const first = aliased.read();
+  setTime(25_000_000);
+  const second = reader.read();
+  await setImmediate();
+
+  setTime(29_000_000);
+  resumeLookup();
+  await setImmediate();
+  const [callerTimer] = clockTimers.sources.keys();
+  setTime(30_000_000);
+  clockTimers.fire(callerTimer);
+  assert.equal((await first).fields.length, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.cancellable.is_cancelled(), false);
+
+  setTime(31_000_000);
+  finishUsage({ stdout: usageJson });
+  assert.equal((await second).status, "partial");
+  assert.equal(clockTimers.sources.size, 0);
+  reader.destroy();
+  aliased.destroy();
+});
+
 test("a surviving Monitor refreshes through its own path after an alias is removed", async () => {
   const executable = "/opt/bin/agy";
   const alias = "/opt/link/agy";

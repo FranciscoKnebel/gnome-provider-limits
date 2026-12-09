@@ -93,6 +93,30 @@ export function failedQuotaReading(reason: GoogleQuotaFailure): GoogleQuotaReadi
   return { kind: "error", reason, readAt: Date.now(), failedAt: GLib.get_monotonic_time() };
 }
 
+async function waitForSharedReading(
+  result: Promise<GoogleQuotaReading>,
+  deadline: number,
+): Promise<GoogleQuotaReading> {
+  const timeoutMs = remainingMilliseconds(deadline);
+  if (!timeoutMs) return failedQuotaReading("unavailable");
+  let timer: number | null = null;
+  const expired = new Promise<GoogleQuotaReading>((resolve) => {
+    timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, timeoutMs, () => {
+      timer = null;
+      resolve(failedQuotaReading("unavailable"));
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+  try {
+    const reading = await Promise.race([result, expired]);
+    return reading.kind === "usage" && !remainingMilliseconds(deadline)
+      ? failedQuotaReading("unavailable")
+      : reading;
+  } finally {
+    if (timer !== null) GLib.Source.remove(timer);
+  }
+}
+
 class GoogleQuotaSource {
   private _pending: {
     result: Promise<GoogleQuotaReading>;
@@ -119,7 +143,9 @@ class GoogleQuotaSource {
   }
 
   async probe(forced: boolean, deadline: number): Promise<GoogleQuotaReading> {
-    if (this._pending && (!forced || this._pending.forced)) return this._pending.result;
+    if (this._pending && (!forced || this._pending.forced)) {
+      return waitForSharedReading(this._pending.result, deadline);
+    }
     const recent = this._recent;
     const requestedAt = deadline - GOOGLE_CLI_TIMEOUT_US;
     if (
