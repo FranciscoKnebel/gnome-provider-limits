@@ -245,8 +245,8 @@ the GNOME session's `PATH` and then `~/.local/bin/agy`, or enter the executable 
 The extension runs [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/)
 using the CLI's active sign-in. It shows the reported 5-hour and weekly windows for
 Gemini and for Claude & GPT. The CLI's quota output does not include Plan type.
-Google Monitors sharing the same CLI executable and session share one quota
-reading. Background refreshes run at most once every five minutes per source.
+The Reader resolves executable symlinks to their targets. Google Monitors using
+the same executable path and session share one quota reading. Background refreshes run at most once every five minutes per source.
 After switching accounts or signing out in Antigravity CLI, use the manual
 refresh to pick up the change immediately. The display can show the previous
 sign-in's quota until the next refresh. A failed Google quota read clears those

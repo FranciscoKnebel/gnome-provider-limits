@@ -490,7 +490,7 @@ msgstr "Remaining % (Claude & GPT weekly)"
 msgid "Reset at (Claude & GPT weekly)"
 msgstr "Reset at (Claude & GPT weekly)"
 
-#: src/readers/googleQuota.ts
+#: src/readers/google.ts
 msgid "Google: some quota fields are unavailable."
 msgstr "Google: some quota fields are unavailable."
 

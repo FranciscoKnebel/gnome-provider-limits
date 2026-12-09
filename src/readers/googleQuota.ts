@@ -1,53 +1,15 @@
-import type Gio from "gi://Gio";
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { gettext as _ } from "../helpers/gettext.js";
-import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { runSubprocess, SubprocessError } from "../helpers/subprocess.js";
-import {
-  FieldStatus,
-  type FieldResult,
-  type ReadOptions,
-  type ReaderResult,
-  type WindowFieldNames,
-} from "./base.js";
 import { type GoogleExecutable, resolveGoogleExecutable } from "./googleExecutable.js";
-import {
-  GOOGLE_WINDOW_IDS,
-  parseGoogleUsage,
-  type GoogleUsage,
-  type GoogleWindowId,
-} from "./googleParser.js";
-import { ScopedReader } from "./scoped.js";
+import { parseGoogleUsage, type GoogleUsage } from "./googleParser.js";
 
 const CLI_REFRESH_INTERVAL_US = 5 * 60 * 1_000_000;
 const CLI_TIMEOUT_SECONDS = 30;
-export const CLI_PATHS_TRIED = ["antigravity-cli"];
 // The log override is a startup flag and must precede the subcommand.
 const CLI_USAGE_ARGS = ["--log-file", "/dev/null", "usage", "--json"];
-
-const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> = {
-  session: {
-    used: "used_percent_session",
-    remaining: "remaining_percent_session",
-    reset: "reset_at_session",
-  },
-  weekly: {
-    used: "used_percent_weekly",
-    remaining: "remaining_percent_weekly",
-    reset: "reset_at_weekly",
-  },
-  thirdPartySession: {
-    used: "used_percent_3p_session",
-    remaining: "remaining_percent_3p_session",
-    reset: "reset_at_3p_session",
-  },
-  thirdPartyWeekly: {
-    used: "used_percent_3p_weekly",
-    remaining: "remaining_percent_3p_weekly",
-    reset: "reset_at_3p_weekly",
-  },
-};
 
 export function cliNotFoundMessage(): string {
   return _("Google: Antigravity CLI not found. Install version 1.5.22 or newer.");
@@ -111,123 +73,100 @@ export class GoogleQuotaQueue {
   }
 }
 
-export class GoogleQuotaSource extends ScopedReader<"google"> {
-  private _pending: { result: Promise<ReaderResult>; paths: Set<string>; forced: boolean } | null =
-    null;
-  private _recentProbe: { result: ReaderResult; refreshAt: number } | null = null;
+export type GoogleQuotaReading =
+  | { readonly kind: "usage"; readonly usage: GoogleUsage; readonly readAt: number }
+  | { readonly kind: "error"; readonly message: string; readonly readAt: number };
+
+function failedReading(message: string): GoogleQuotaReading {
+  return { kind: "error", message, readAt: Date.now() };
+}
+
+export class GoogleQuotaSource {
+  private _pending: {
+    result: Promise<GoogleQuotaReading>;
+    cancellable: Gio.Cancellable;
+    forced: boolean;
+  } | null = null;
+  private _recent: { reading: GoogleQuotaReading; refreshAt: number } | null = null;
+  private _destroyed = false;
 
   constructor(
-    monitor: MonitorConfig<"google">,
     private readonly home: string,
     private readonly queue: GoogleQuotaQueue,
-  ) {
-    super(monitor, "Google");
-  }
+  ) {}
 
-  override destroy(): void {
-    this._recentProbe = null;
+  destroy(): void {
+    this._destroyed = true;
+    this._recent = null;
+    this._pending?.cancellable.cancel();
     this._pending = null;
-    super.destroy();
   }
 
-  async read(options?: ReadOptions & { executable?: GoogleExecutable }): Promise<ReaderResult> {
-    const executable = options?.executable;
-    if (!executable) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
-    const forced = options.force ?? false;
-    if (this._pending && (!forced || this._pending.forced)) {
-      this._pending.paths.add(executable.path);
-      return this._pending.result;
-    }
-    const recent = this._recentProbe;
-    if (!forced && recent && GLib.get_monotonic_time() < recent.refreshAt) {
-      return recent.result;
-    }
-    this._recentProbe = null;
+  async probe(executable: GoogleExecutable, forced: boolean): Promise<GoogleQuotaReading> {
+    if (this._destroyed) throw new Error("Google quota source destroyed");
+    if (this._pending && (!forced || this._pending.forced)) return this._pending.result;
+    const recent = this._recent;
+    if (!forced && recent && GLib.get_monotonic_time() < recent.refreshAt) return recent.reading;
 
-    const paths = new Set([executable.path]);
-    const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
-      const queued = await this.queue.run(this.home, async (deadline) => {
-        this._assertActive(cancellable);
-        const path = Array.from(paths).find((candidate) => {
-          const resolved = GLib.find_program_in_path(candidate);
-          return (
-            resolved !== null && resolveGoogleExecutable(resolved).identity === executable.identity
-          );
-        });
-        if (!path) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
-        const timeoutMs = Math.floor((deadline - GLib.get_monotonic_time()) / 1000);
-        if (timeoutMs <= 0) return null;
-        const result = await this._probeUsage(path, cancellable, timeoutMs / 1000);
-        this._assertActive(cancellable);
-        if (resolveGoogleExecutable(path).identity !== executable.identity) return null;
-        this._recentProbe = {
-          result,
-          refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
-        };
-        return result;
-      });
-      this._assertActive(cancellable);
-      return queued ?? this._errorResult(quotaUnavailableMessage(), CLI_PATHS_TRIED);
-    });
-    this._pending = { result: pending, paths, forced };
+    this._recent = null;
+    this._pending?.cancellable.cancel();
+    const cancellable = new Gio.Cancellable();
+    const result = this._readQueued(executable, cancellable);
+    this._pending = { result, cancellable, forced };
     try {
-      return await pending;
+      return await result;
     } finally {
-      if (this._pending?.result === pending) this._pending = null;
+      if (this._pending?.result === result) this._pending = null;
     }
   }
 
-  private async _probeUsage(
+  private async _readQueued(
+    executable: GoogleExecutable,
+    cancellable: Gio.Cancellable,
+  ): Promise<GoogleQuotaReading> {
+    const queuedReading = await this.queue.run(this.home, async (deadline) => {
+      if (cancellable.is_cancelled()) return null;
+      const path = executable.path;
+      const found = GLib.find_program_in_path(path);
+      if (found === null || resolveGoogleExecutable(found).identity !== executable.identity) {
+        return failedReading(cliNotFoundMessage());
+      }
+      const timeoutMs = Math.floor((deadline - GLib.get_monotonic_time()) / 1000);
+      if (timeoutMs <= 0) return null;
+      const reading = await this._runUsage(path, cancellable, timeoutMs / 1000);
+      if (
+        cancellable.is_cancelled() ||
+        resolveGoogleExecutable(path).identity !== executable.identity
+      )
+        return null;
+      this._recent = {
+        reading,
+        refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
+      };
+      return reading;
+    });
+    if (this._destroyed) throw new Error("Google quota source destroyed");
+    return queuedReading ?? failedReading(quotaUnavailableMessage());
+  }
+
+  private async _runUsage(
     path: string,
     cancellable: Gio.Cancellable,
     timeoutSeconds: number,
-  ): Promise<ReaderResult> {
-    let stdout: string;
+  ): Promise<GoogleQuotaReading> {
     try {
-      ({ stdout } = await runSubprocess([path, ...CLI_USAGE_ARGS], {
+      const { stdout } = await runSubprocess([path, ...CLI_USAGE_ARGS], {
         cwd: this.home,
         env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true", LC_ALL: "C" },
         timeoutSeconds,
         cancellable,
-      }));
+      });
+      const usage = parseGoogleUsage(stdout);
+      return usage
+        ? { kind: "usage", usage, readAt: Date.now() }
+        : failedReading(quotaUnavailableMessage());
     } catch (error) {
-      this._assertActive(cancellable);
-      return this._errorResult(cliErrorMessage(error), CLI_PATHS_TRIED);
+      return failedReading(cliErrorMessage(error));
     }
-    this._assertActive(cancellable);
-
-    const usage = parseGoogleUsage(stdout);
-    if (!usage) return this._errorResult(quotaUnavailableMessage(), CLI_PATHS_TRIED);
-    return this._classifyResult(
-      this._fieldsFromUsage(usage),
-      CLI_PATHS_TRIED,
-      "Google",
-      _("Google: some quota fields are unavailable."),
-    );
-  }
-
-  private _fieldsFromUsage(usage: GoogleUsage): FieldResult[] {
-    const fields = GOOGLE_WINDOW_IDS.flatMap((id) => {
-      const names = GOOGLE_WINDOW_FIELDS[id];
-      const window = usage[id];
-      if (window.state === "present") {
-        return this._makeWindowFields(
-          names,
-          {
-            used_percent: window.usedPercent,
-            reset_at: window.reset.state === "present" ? window.reset.at : null,
-          },
-          window.reset.state === "idle" ? FieldStatus.NOT_APPLICABLE : FieldStatus.UNAVAILABLE,
-        );
-      }
-      return this._makeAbsentWindowFields(
-        names,
-        window.state === "disabled" ? FieldStatus.NOT_APPLICABLE : FieldStatus.UNAVAILABLE,
-      );
-    });
-    fields.push(this._makeField("limit_reached", usage.limitReached, FieldStatus.OK));
-    fields.push(this._makeField("plan_type", null, FieldStatus.NOT_APPLICABLE));
-    fields.push(this._makeField("usage_source", "agy usage", FieldStatus.OK));
-    return fields;
   }
 }

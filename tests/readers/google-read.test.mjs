@@ -8,6 +8,7 @@ const usageJson = readFileSync(
   "utf8",
 );
 const home = "/home/tester";
+const defaultExecutable = "/opt/bin/agy";
 
 class CliError extends Error {
   constructor(stderr, exitCode = 1) {
@@ -24,7 +25,8 @@ function unexpectedHttpClient() {
 }
 
 function setup({
-  find = (program) => program,
+  find = (program) => (program === "agy" ? defaultExecutable : program),
+  link = () => null,
   identify = (program) => program,
   version = () => null,
   run = () => ({ stdout: usageJson }),
@@ -51,7 +53,10 @@ function setup({
       ...clockTimers,
       get_home_dir: () => home,
       get_monotonic_time: () => time,
-      canonicalize_filename: (program) => program,
+      FileTest: { IS_SYMLINK: 1 },
+      file_test: (path) => link(path) !== null,
+      file_read_link: link,
+      get_current_dir: () => home,
       find_program_in_path(program) {
         searches.push(program);
         return find(program);
@@ -128,7 +133,7 @@ test("Google reuses recent readings for five minutes and honors manual refresh",
   const { reader, calls, setTime } = setup();
   const first = await reader.read();
   setTime(5 * 60 * 1_000_000 - 1);
-  assert.equal(await reader.read(), first);
+  assert.deepEqual(await reader.read(), first);
   assert.equal(calls.length, 1);
 
   setTime(5 * 60 * 1_000_000);
@@ -200,7 +205,7 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
   let release;
   const { reader, createReader, calls } = setup({
     find: (program) => (program === "agy" ? executable : program),
-    identify: (program) => (program === alias ? executable : program),
+    link: (program) => (program === alias ? executable : null),
     run: () =>
       new Promise((resolve) => {
         release = resolve;
@@ -218,7 +223,7 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
   const [detached, current] = await both;
   assert.equal(detached.status, "rejected");
   assert.equal(current.status, "fulfilled");
-  assert.equal(await secondReader.read(), current.value);
+  assert.deepEqual(await secondReader.read(), current.value);
   assert.equal(calls.length, 1);
   secondReader.destroy();
 });
@@ -229,7 +234,7 @@ test("a surviving Monitor refreshes through its own path after an alias is remov
   let aliasExists = true;
   const { reader, createReader, calls } = setup({
     config: { cliPath: alias },
-    identify: (path) => (path === alias ? executable : path),
+    link: (path) => (path === alias && aliasExists ? executable : null),
     run: (_options, [path]) => {
       if (path === alias && !aliasExists) throw new CliError("Executable missing.", 127);
       return { stdout: usageJson };
@@ -238,7 +243,7 @@ test("a surviving Monitor refreshes through its own path after an alias is remov
   const survivor = createReader({ id: "google-surviving", cliPath: executable });
   await Promise.all([reader.read(), survivor.read()]);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].args[0], alias);
+  assert.equal(calls[0].args[0], executable);
 
   reader.destroy();
   aliasExists = false;
@@ -259,7 +264,7 @@ test("an executable replaced in place shares a new probe with existing Monitors"
     added.read({ force: true }),
   ]);
   assert.equal(calls.length, 2);
-  assert.equal(existing, latest);
+  assert.deepEqual(existing, latest);
   reader.destroy();
   added.destroy();
 });
@@ -291,7 +296,7 @@ test("replacing a running executable waits for cancellation before dispatching t
 
   finishFirst({ stdout: usageJson });
   assert.equal((await before)[0].status, "rejected");
-  assert.equal(await replacement, await reading);
+  assert.deepEqual(await replacement, await reading);
   assert.equal(calls.length, 2);
   reader.destroy();
   added.destroy();
@@ -300,38 +305,66 @@ test("replacing a running executable waits for cancellation before dispatching t
 test("rewriting agy without changing its inode invalidates an existing quota snapshot", async () => {
   let etag = "first-version";
   const { reader, calls } = setup({ identify: () => "same-inode", version: () => etag });
-  const first = await reader.read();
+  await reader.read();
   etag = "new-version";
-  assert.notEqual(await reader.read(), first);
+  await reader.read();
   assert.equal(calls.length, 2);
   reader.destroy();
 });
 
 test("an executable changed during launch cannot publish quota under its old identity", async () => {
-  const alias = "/opt/bin/current";
-  const original = "/opt/bin/original";
-  let aliasIdentity = original;
+  let generation = "first";
+  let finishFirst;
   const { reader, createReader, calls } = setup({
-    config: { cliPath: alias },
-    identify: (path) => (path === alias ? aliasIdentity : path),
-    run: (_options, [path]) => {
-      if (path === alias) aliasIdentity = "/opt/bin/replacement";
-      return { stdout: usageJson };
-    },
+    version: () => generation,
+    run: () =>
+      generation === "first"
+        ? new Promise((resolve) => {
+            finishFirst = resolve;
+          })
+        : { stdout: usageJson },
   });
-  const pinned = createReader({ id: "google-original", cliPath: original });
-  const [changed, discarded] = await Promise.all([reader.read(), pinned.read()]);
-  assert.equal(changed.status, "error");
-  assert.equal(discarded.fields.length, 0);
+  const first = reader.read();
+  const other = createReader({ id: "google-original", cliPath: defaultExecutable });
+  const joined = other.read();
+  generation = "replacement";
+  finishFirst({ stdout: usageJson });
+  assert.equal((await first).status, "error");
+  assert.equal((await joined).fields.length, 0);
   assert.equal(calls.length, 1);
 
-  assert.equal((await pinned.read()).status, "partial");
+  assert.equal((await other.read()).status, "partial");
+  assert.equal(calls.length, 2);
+  reader.destroy();
+  other.destroy();
+});
+
+test("distinct hard-link invocation paths keep their own quotas", async () => {
+  const work = "/opt/bin/work";
+  const personal = "/opt/bin/personal";
+  const { reader, createReader, calls } = setup({
+    config: { cliPath: work },
+    identify: () => "same-file",
+    run: (_options, [path]) => ({
+      stdout: usageJson.replace(
+        '"remaining_fraction": 0,',
+        `"remaining_fraction": ${path === work ? 0.25 : 0.75},`,
+      ),
+    }),
+  });
+  const other = createReader({ id: "google-personal", cliPath: personal });
+  const [workReading, personalReading] = await Promise.all([reader.read(), other.read()]);
   assert.deepEqual(
     calls.map(({ args }) => args[0]),
-    [alias, original],
+    [work, personal],
+  );
+  assert.equal(workReading.fields.find(({ name }) => name === "used_percent_session")?.value, 75);
+  assert.equal(
+    personalReading.fields.find(({ name }) => name === "used_percent_session")?.value,
+    25,
   );
   reader.destroy();
-  pinned.destroy();
+  other.destroy();
 });
 
 test("queued probes expire before starting and subprocess timeouts use the remaining budget", async () => {
@@ -378,7 +411,7 @@ test("an immediate remount keeps the quota snapshot and explicit disable clears 
   const previous = await reader.read();
   reader.destroy();
   const remounted = createReader({ id: "google-remounted" });
-  assert.equal(await remounted.read(), previous);
+  assert.deepEqual(await remounted.read(), previous);
   assert.equal(calls.length, 1);
 
   remounted.destroy();
@@ -391,15 +424,18 @@ test("an immediate remount keeps the quota snapshot and explicit disable clears 
 
 test("changing the resolved alias preserves the source cooldown and refreshes using the current path", async () => {
   let path = "/opt/bin/agy";
-  const { reader, calls } = setup({ find: () => path, identify: () => "same-file" });
+  const { reader, calls } = setup({
+    find: (program) => (program === "agy" ? path : program),
+    link: (candidate) => (candidate === "/opt/alias/agy" ? defaultExecutable : null),
+  });
   const first = await reader.read();
 
   path = "/opt/alias/agy";
-  assert.equal(await reader.read(), first);
+  assert.deepEqual(await reader.read(), first);
   assert.equal(calls.length, 1);
   await reader.read({ force: true });
   assert.equal(calls.length, 2);
-  assert.equal(calls[1].args[0], path);
+  assert.equal(calls[1].args[0], defaultExecutable);
   reader.destroy();
 });
 
@@ -408,13 +444,13 @@ test("distinct executables keep separate probes and last leases release their so
   const other = createReader({ id: "google-other", cliPath: "/other/agy" });
   await Promise.all([reader.read(), other.read()]);
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].args[0], "agy");
+  assert.equal(calls[0].args[0], defaultExecutable);
   assert.equal(calls[1].args[0], "/other/agy");
   reader.destroy();
   await Promise.resolve();
   await createReader({ id: "google-reenabled" }).read();
   assert.equal(calls.length, 3);
-  assert.equal(calls[2].args[0], "agy");
+  assert.equal(calls[2].args[0], defaultExecutable);
 });
 
 test("a replacement waits for CLI cancellation even if another waiting Monitor was removed", async () => {
@@ -456,19 +492,21 @@ test("a replacement waits for CLI cancellation even if another waiting Monitor w
   replacement.destroy();
 });
 
-for (const joinsDuringDrain of [true, false]) {
-  test(`a disappeared alias leaves the valid path available (joins during drain: ${joinsDuringDrain})`, async () => {
-    const executable = "/opt/bin/agy";
+for (const targetRemains of [true, false]) {
+  test(`a queued probe uses its canonical path after link removal (target remains: ${targetRemains})`, async () => {
     const alias = "/opt/link/agy";
     let aliasAvailable = true;
+    let targetAvailable = true;
     let finishFirst;
     let started = 0;
     const { reader, createReader, calls } = setup({
       find: (program) => {
-        if (program === alias && !aliasAvailable) return null;
-        return program === "agy" ? executable : program;
+        const path = program === "agy" ? defaultExecutable : program;
+        if ((path === alias && !aliasAvailable) || (path === defaultExecutable && !targetAvailable))
+          return null;
+        return path;
       },
-      identify: (program) => (program === alias ? executable : program),
+      link: (program) => (program === alias && aliasAvailable ? defaultExecutable : null),
       run: () => {
         started++;
         if (started === 1) {
@@ -485,26 +523,26 @@ for (const joinsDuringDrain of [true, false]) {
 
     const first = createReader({ id: "google-alias", cliPath: alias });
     const waiting = first.read();
-    const survivor = createReader({ id: "google-survivor", cliPath: executable });
-    const joined = joinsDuringDrain ? survivor.read() : null;
     assert.equal(calls.length, 1);
     aliasAvailable = false;
+    targetAvailable = targetRemains;
     finishFirst({ stdout: usageJson });
     await retiring;
 
-    const firstResult = await waiting;
-    if (joined) {
-      assert.equal(firstResult, await joined);
-      assert.equal(firstResult.status, "partial");
+    const result = await waiting;
+    if (targetRemains) {
+      assert.equal(result.status, "partial");
     } else {
-      assert.equal(firstResult.status, "error");
+      assert.equal(result.status, "error");
       assert.equal(calls.length, 1);
+      targetAvailable = true;
+      const survivor = createReader({ id: "google-survivor", cliPath: defaultExecutable });
       assert.equal((await survivor.read()).status, "partial");
+      survivor.destroy();
     }
     assert.equal(calls.length, 2);
-    assert.equal(calls[1].args[0], executable);
+    assert.equal(calls[1].args[0], defaultExecutable);
     first.destroy();
-    survivor.destroy();
   });
 }
 
@@ -551,7 +589,7 @@ test("Google clears prior account values after timeouts, transient exits and inv
     assert.equal(result.fromCache, false);
     assert.equal(result.fields.length, 0);
     assert.equal(result.status, "error");
-    assert.equal(await reader.read(), result);
+    assert.deepEqual(await reader.read(), result);
     assert.match(result.lastError, /subscription quota unavailable/i);
   }
 });

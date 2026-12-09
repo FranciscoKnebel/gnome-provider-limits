@@ -1,7 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { assertEqual } from "../helpers/assert.js";
+import { assertDeepEqual, assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
 
 export async function run() {
@@ -17,6 +17,7 @@ export async function run() {
   const installDir = `${dir}/install`;
   const childDir = `${installDir}/child`;
   const executable = `${installDir}/test agy`;
+  const count = `${dir}/calls`;
   const alias = `${dir}/alias`;
   const symlinkDir = `${dir}/linked`;
   const outcome = {
@@ -44,6 +45,7 @@ export async function run() {
 [ "$#" -eq 4 ] && [ "$1" = --log-file ] && [ "$2" = /dev/null ] || exit 7
 [ "$3" = usage ] && [ "$4" = --json ] || exit 9
 [ "$AGY_CLI_DISABLE_AUTO_UPDATE" = true ] || exit 8
+printf x >> ${GLib.shell_quote(count)}
 cat ${GLib.shell_quote(fixture)}
 `,
     );
@@ -57,8 +59,10 @@ cat ${GLib.shell_quote(fixture)}
       reader.read({ force: true }),
       aliasReader.read({ force: true }),
     ]);
-    assertEqual(directResult, result);
-    assertEqual(aliasResult, result);
+    assertDeepEqual(directResult, result);
+    assertDeepEqual(aliasResult, result);
+    const [, calls] = GLib.file_get_contents(count);
+    assertEqual(new TextDecoder().decode(calls), "x");
     const field = (name) => result.fields.find((item) => item.name === name);
     assertEqual(result.status, "partial");
     assertEqual(
@@ -87,6 +91,7 @@ cat ${GLib.shell_quote(fixture)}
     GLib.unlink(symlinkDir);
     GLib.unlink(alias);
     GLib.unlink(executable);
+    GLib.unlink(count);
     GLib.rmdir(childDir);
     GLib.rmdir(installDir);
     GLib.rmdir(dir);

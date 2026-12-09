@@ -4,10 +4,8 @@ import GLib from "gi://GLib";
 // Linux stops resolving a path after following 40 symbolic links.
 const MAX_SYMBOLIC_LINKS = 40;
 
-function metadataPath(path: string): string | null {
-  if (!path.split("/").includes("..")) return GLib.canonicalize_filename(path, null);
-
-  // GIO collapses ".." before following symlinks. Resolve them in filesystem order.
+function canonicalExecutablePath(path: string): string | null {
+  // Resolve symlinks before applying ".." and use the same path for metadata and execution.
   const absolute = path.startsWith("/") ? path : `${GLib.get_current_dir()}/${path}`;
   const pending = absolute.split("/").toReversed();
   const resolved: string[] = [];
@@ -47,19 +45,22 @@ export interface GoogleExecutable {
 }
 
 export function resolveGoogleExecutable(path: string): GoogleExecutable {
-  const resolved = metadataPath(path);
-  if (resolved !== null) {
-    try {
-      const info = Gio.File.new_for_path(resolved).query_info(
-        "id::file,etag::value",
-        Gio.FileQueryInfoFlags.NONE,
-        null,
-      );
-      const identity = info.get_attribute_string("id::file");
-      if (identity) return { path, identity: JSON.stringify([identity, info.get_etag()]) };
-    } catch {
-      // The executable can disappear after path lookup.
+  const executable = canonicalExecutablePath(path) ?? path;
+  try {
+    const info = Gio.File.new_for_path(executable).query_info(
+      "id::file,etag::value",
+      Gio.FileQueryInfoFlags.NONE,
+      null,
+    );
+    const identity = info.get_attribute_string("id::file");
+    if (identity) {
+      return {
+        path: executable,
+        identity: JSON.stringify([executable, identity, info.get_etag()]),
+      };
     }
+  } catch {
+    // The executable can disappear after path lookup.
   }
-  return { path, identity: resolved ?? path };
+  return { path: executable, identity: executable };
 }
