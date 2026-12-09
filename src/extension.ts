@@ -399,8 +399,10 @@ export default class ProviderLimitsExtension extends Extension {
         if (generation !== this._enableGeneration || !this._mounted || !this._settings) return;
         const nextBox = resolveIndicatorBox(this._settings.get_string("status-bar-position"));
         if (nextBox === this._mounted.box) return;
-        this._unmountIndicator();
-        this._mountIndicator(nextBox);
+        this._googleQuotaSources.handoffReaders(() => {
+          this._unmountIndicator();
+          this._mountIndicator(nextBox);
+        });
       });
     };
     void initialize().catch((error: unknown) => {

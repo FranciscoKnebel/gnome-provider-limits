@@ -58,7 +58,7 @@ const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> =
 export { GoogleQuotaSources };
 
 export class GoogleReader extends BaseReader<"google"> {
-  private _lease: QuotaSourceLease | null = null;
+  private _lease: QuotaSourceLease | null;
   private _lookup: Promise<GoogleExecutable | null> | null = null;
   private readonly _lookupCancellable = new Gio.Cancellable();
   private _readGeneration = 0;
@@ -69,12 +69,13 @@ export class GoogleReader extends BaseReader<"google"> {
     private readonly sources: GoogleQuotaSources,
   ) {
     super(monitor);
+    this._lease = sources.takeLease(monitor.id);
   }
 
   override destroy(): void {
     this._destroyed = true;
     this._lookupCancellable.cancel();
-    this._lease?.release();
+    if (this._lease) this.sources.releaseReader(this.monitor.id, this._lease);
     this._lease = null;
   }
 

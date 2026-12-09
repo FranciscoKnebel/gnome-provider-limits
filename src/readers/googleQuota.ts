@@ -218,6 +218,29 @@ export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
   private readonly _failures = new Map<MonitorId, number>();
   private readonly _queue = new GoogleQuotaQueue();
+  private _handoff: Map<MonitorId, QuotaSourceLease> | null = null;
+
+  handoffReaders(remount: () => void): void {
+    const leases = new Map<MonitorId, QuotaSourceLease>();
+    this._handoff = leases;
+    try {
+      remount();
+    } finally {
+      this._handoff = null;
+      for (const lease of leases.values()) lease.release();
+    }
+  }
+
+  takeLease(monitorId: MonitorId): QuotaSourceLease | null {
+    const lease = this._handoff?.get(monitorId) ?? null;
+    this._handoff?.delete(monitorId);
+    return lease;
+  }
+
+  releaseReader(monitorId: MonitorId, lease: QuotaSourceLease): void {
+    if (this._handoff) this._handoff.set(monitorId, lease);
+    else lease.release();
+  }
 
   recordFailure(monitorId: MonitorId, failedAt: number): void {
     const previous = this._failures.get(monitorId);
@@ -260,7 +283,7 @@ export class GoogleQuotaSources {
           this._sources.delete(identity);
           return;
         }
-        // A replacement indicator needs time to resolve its executable.
+        // Preserve the background cadence if a Monitor is recreated during the cooldown.
         entry.expiryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, cooldownMs, () => {
           this._sources.delete(identity);
           return GLib.SOURCE_REMOVE;
