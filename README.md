@@ -246,10 +246,11 @@ The extension runs [`agy usage --json`](https://antigravity.google/docs/cli/comm
 using the CLI's active sign-in. It shows the reported 5-hour and weekly windows for
 Gemini and for Claude & GPT. The CLI's quota output does not include Plan type.
 The Reader resolves executable symlinks to their targets. Google Monitors using
-the same executable path and session share one quota reading. Background refreshes run at most once every five minutes per source.
+the same executable path and session share one quota reading. While the extension
+is enabled, background refreshes run at most once every five minutes per source.
 After switching accounts or signing out in Antigravity CLI, use the manual
 refresh to pick up the change immediately. The display can show the previous
-sign-in's quota until the next refresh. A failed Google quota read clears those
+sign-in's quota until the next CLI quota read. A failed Google quota read clears those
 values until a fresh CLI quota probe succeeds. The CLI quota output does not
 identify the account.
 

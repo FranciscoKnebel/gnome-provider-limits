@@ -639,7 +639,7 @@ test("a replacement waits for CLI cancellation even if another waiting Monitor w
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
 
   const waitingReader = createReader({ id: "google-waiting" });
-  const waiting = waitingReader.read();
+  const waiting = waitingReader.read({ force: true });
   const previous = Promise.allSettled([first, waiting]);
   await setImmediate();
   waitingReader.destroy();
@@ -689,7 +689,7 @@ for (const targetRemains of [true, false]) {
     reader.destroy();
 
     const first = createReader({ id: "google-alias", cliPath: alias });
-    const waiting = first.read();
+    const waiting = first.read({ force: true });
     await setImmediate();
     assert.equal(calls.length, 1);
     aliasAvailable = false;
@@ -705,7 +705,7 @@ for (const targetRemains of [true, false]) {
       assert.equal(calls.length, 1);
       targetAvailable = true;
       const survivor = createReader({ id: "google-survivor", cliPath: defaultExecutable });
-      assert.equal((await survivor.read()).status, "partial");
+      assert.equal((await survivor.read({ force: true })).status, "partial");
       survivor.destroy();
     }
     assert.equal(calls.length, 2);
@@ -847,3 +847,81 @@ test("the initiating reader stops waiting on time while the worker drains and ke
   assert.equal(clockTimers.sources.size, 0);
   reader.destroy();
 });
+
+for (const slowLookup of [false, true]) {
+  test(`Force Refresh retries an expired forced probe (slow lookup: ${slowLookup})`, async () => {
+    let delayLookup = false;
+    let resumeLookup;
+    let finish;
+    let started = 0;
+    const { reader, calls, clockTimers, setTime } = setup({
+      beforeResolve: (path) =>
+        delayLookup && path === "agy"
+          ? new Promise((resolve) => {
+              resumeLookup = resolve;
+            })
+          : undefined,
+      run: () => {
+        started++;
+        if (started > 1) return { stdout: usageJson };
+        return new Promise((_resolve, reject) => {
+          finish = () => reject(new Timeout());
+        });
+      },
+    });
+    const initial = reader.read({ force: true });
+    await setImmediate();
+    const [deadline] = clockTimers.sources.keys();
+    setTime(30_000_000);
+    clockTimers.fire(deadline);
+    assert.equal((await initial).status, "error");
+
+    delayLookup = slowLookup;
+    setTime(30_100_000);
+    const retry = reader.read({ force: true });
+    await setImmediate();
+    assert.equal(calls.length, 1);
+
+    setTime(30_500_000);
+    finish();
+    await setImmediate();
+    if (slowLookup) resumeLookup();
+    assert.equal((await retry).status, "partial");
+    assert.equal(calls.length, 2);
+    reader.destroy();
+  });
+}
+
+for (const forced of [false, true]) {
+  test(`canceling a probe preserves the source cooldown without restoring old quota (forced: ${forced})`, async () => {
+    let finish;
+    let started = 0;
+    const cancelledCall = forced ? 2 : 1;
+    const { reader, createReader, calls, setTime } = setup({
+      run: () => {
+        started++;
+        if (started !== cancelledCall) return { stdout: usageJson };
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    });
+    if (forced) assert.equal((await reader.read()).status, "partial");
+    setTime(10_000_000);
+    const pending = Promise.allSettled([reader.read({ force: forced })]);
+    await setImmediate();
+    reader.destroy();
+    assert.equal(calls[cancelledCall - 1].options.cancellable.is_cancelled(), true);
+    finish({ stdout: usageJson });
+    assert.equal((await pending)[0].status, "rejected");
+
+    setTime(12_000_000);
+    const reenabled = createReader();
+    assert.equal((await reenabled.read()).fields.length, 0);
+    assert.equal(calls.length, cancelledCall);
+    setTime((5 * 60 + 10) * 1_000_000);
+    assert.equal((await reenabled.read()).status, "partial");
+    assert.equal(calls.length, cancelledCall + 1);
+    reenabled.destroy();
+  });
+}
