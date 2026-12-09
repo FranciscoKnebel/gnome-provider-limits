@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
+import type { MonitorId } from "../helpers/monitor-identity.js";
 import { runSubprocess, SubprocessError } from "../helpers/subprocess.js";
 import {
   type GoogleExecutable,
@@ -155,8 +156,14 @@ class GoogleQuotaSource {
       if (!(await matchesExecutable())) return null;
       const timeoutMs = remainingMilliseconds(deadline);
       if (!timeoutMs) return null;
-      const reading = await this._runUsage(path, cancellable, timeoutMs / 1000);
-      if (!(await matchesExecutable()) || cancellable.is_cancelled()) return null;
+      let reading = await this._runUsage(path, cancellable, timeoutMs / 1000);
+      if (
+        reading.kind === "usage" &&
+        (!(await matchesExecutable()) || !remainingMilliseconds(deadline))
+      ) {
+        reading = failedQuotaReading("unavailable");
+      }
+      if (cancellable.is_cancelled()) return null;
       this._recent = {
         reading,
         completedAt: GLib.get_monotonic_time(),
@@ -204,7 +211,22 @@ export interface QuotaSourceLease {
 
 export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
+  private readonly _lookupFailures = new Map<MonitorId, number>();
   private readonly _queue = new GoogleQuotaQueue();
+
+  recordLookupFailure(monitorId: MonitorId): void {
+    const failedAt = GLib.get_monotonic_time();
+    const oldestProbeStart = failedAt - CLI_REFRESH_INTERVAL_US - GOOGLE_CLI_TIMEOUT_US;
+    for (const [id, previousFailure] of this._lookupFailures) {
+      if (previousFailure <= oldestProbeStart) this._lookupFailures.delete(id);
+    }
+    this._lookupFailures.set(monitorId, failedAt);
+  }
+
+  canPublishUsage(monitorId: MonitorId, startedAt: number): boolean {
+    const failedAt = this._lookupFailures.get(monitorId);
+    return failedAt === undefined || startedAt > failedAt;
+  }
 
   acquire(executable: GoogleExecutable): QuotaSourceLease {
     const { identity } = executable;
@@ -246,5 +268,6 @@ export class GoogleQuotaSources {
       source.cancelPending();
     }
     this._sources.clear();
+    this._lookupFailures.clear();
   }
 }

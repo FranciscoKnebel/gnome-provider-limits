@@ -61,7 +61,6 @@ export class GoogleReader extends BaseReader<"google"> {
   private _lease: QuotaSourceLease | null = null;
   private _lookup: Promise<GoogleExecutable | null> | null = null;
   private readonly _lookupCancellable = new Gio.Cancellable();
-  private _lookupFailedAt: number | null = null;
   private _destroyed = false;
 
   constructor(
@@ -89,7 +88,7 @@ export class GoogleReader extends BaseReader<"google"> {
     if (this._destroyed) throw new Error("Google Reader destroyed");
 
     if (!executable) {
-      this._lookupFailedAt = GLib.get_monotonic_time();
+      this.sources.recordLookupFailure(this.monitor.id);
       this._lease?.release();
       this._lease = null;
       return this._resultFromReading(
@@ -108,9 +107,8 @@ export class GoogleReader extends BaseReader<"google"> {
     if (this._destroyed) throw new Error("Google Reader destroyed");
     if (this._lease !== lease) throw new Error("Google Reader source changed");
     if (
-      this._lookupFailedAt !== null &&
       reading.kind === "usage" &&
-      reading.startedAt <= this._lookupFailedAt
+      !this.sources.canPublishUsage(this.monitor.id, reading.startedAt)
     ) {
       return this._resultFromReading(failedQuotaReading("unavailable"));
     }

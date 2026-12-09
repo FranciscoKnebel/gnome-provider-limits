@@ -49,8 +49,9 @@ function setup({
     ...(gettext ? { gettext } : {}),
     SubprocessError: CliError,
     SubprocessTimeoutError: Timeout,
-    async resolveGoogleExecutable(program, fallback) {
+    async resolveGoogleExecutable(program, fallback, deadline, cancellable) {
       await beforeResolve?.(program);
+      if (time >= deadline || cancellable.is_cancelled()) return null;
       searches.push(program);
       let found = find(program);
       if (!found && fallback) {
@@ -354,7 +355,7 @@ test("unavailable executable metadata prevents reusing a quota snapshot", async 
   reader.destroy();
 });
 
-test("a recovered Monitor waits for a quota probe started after its lookup failure", async () => {
+test("a recovered Monitor waits for a fresh quota probe even after an indicator remount", async () => {
   let found = defaultExecutable;
   let stdout = usageJson;
   const { reader, createReader, calls, setTime } = setup({
@@ -380,13 +381,21 @@ test("a recovered Monitor waits for a quota probe started after its lookup failu
   assert.deepEqual(await other.read(), previous);
   assert.equal(calls.length, 1);
 
-  setTime(5 * 60 * 1_000_000);
-  const current = await reader.read();
-  assert.equal(current.fields.find(({ name }) => name === "used_percent_session")?.value, 50);
-  assert.deepEqual(await other.read(), current);
-  assert.equal(calls.length, 2);
   reader.destroy();
   other.destroy();
+  const replacement = createReader();
+  const otherReplacement = createReader({ id: "google-direct", cliPath: defaultExecutable });
+  assert.equal((await replacement.read()).fields.length, 0);
+  assert.deepEqual(await otherReplacement.read(), previous);
+  assert.equal(calls.length, 1);
+
+  setTime(5 * 60 * 1_000_000);
+  const current = await replacement.read();
+  assert.equal(current.fields.find(({ name }) => name === "used_percent_session")?.value, 50);
+  assert.deepEqual(await otherReplacement.read(), current);
+  assert.equal(calls.length, 2);
+  replacement.destroy();
+  otherReplacement.destroy();
 });
 
 test("an executable changed during launch cannot publish quota under its old identity", async () => {
@@ -697,6 +706,21 @@ test("Google translates a shared quota failure with the current language", async
   const after = await reader.read();
   assert.match(after.lastError, /^Portuguese: .*sign in with a Google account/);
   assert.equal(after.lastUpdated, before.lastUpdated);
+  assert.equal(calls.length, 1);
+  reader.destroy();
+});
+
+test("a CLI timeout keeps the source cooldown after the shared deadline expires", async () => {
+  const { reader, calls, setTime } = setup({
+    run: () => {
+      setTime(30_000_000);
+      throw new Timeout();
+    },
+  });
+  const timedOut = await reader.read();
+  assert.equal(timedOut.status, "error");
+  setTime(40_000_000);
+  assert.deepEqual(await reader.read(), timedOut);
   assert.equal(calls.length, 1);
   reader.destroy();
 });
