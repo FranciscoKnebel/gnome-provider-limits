@@ -34,7 +34,7 @@ function cliErrorMessage(error: unknown): string {
   return quotaUnavailableMessage();
 }
 
-export class GoogleQuotaQueue {
+class GoogleQuotaQueue {
   private readonly _tails = new Map<string, Promise<void>>();
 
   async run<T>(home: string, probe: (deadline: number) => Promise<T>): Promise<T | null> {
@@ -81,7 +81,7 @@ function failedReading(message: string): GoogleQuotaReading {
   return { kind: "error", message, readAt: Date.now() };
 }
 
-export class GoogleQuotaSource {
+class GoogleQuotaSource {
   private _pending: {
     result: Promise<GoogleQuotaReading>;
     cancellable: Gio.Cancellable;
@@ -91,6 +91,7 @@ export class GoogleQuotaSource {
   private _destroyed = false;
 
   constructor(
+    private readonly executable: GoogleExecutable,
     private readonly home: string,
     private readonly queue: GoogleQuotaQueue,
   ) {}
@@ -102,7 +103,7 @@ export class GoogleQuotaSource {
     this._pending = null;
   }
 
-  async probe(executable: GoogleExecutable, forced: boolean): Promise<GoogleQuotaReading> {
+  async probe(forced: boolean): Promise<GoogleQuotaReading> {
     if (this._destroyed) throw new Error("Google quota source destroyed");
     if (this._pending && (!forced || this._pending.forced)) return this._pending.result;
     const recent = this._recent;
@@ -111,7 +112,7 @@ export class GoogleQuotaSource {
     this._recent = null;
     this._pending?.cancellable.cancel();
     const cancellable = new Gio.Cancellable();
-    const result = this._readQueued(executable, cancellable);
+    const result = this._readQueued(cancellable);
     this._pending = { result, cancellable, forced };
     try {
       return await result;
@@ -120,10 +121,8 @@ export class GoogleQuotaSource {
     }
   }
 
-  private async _readQueued(
-    executable: GoogleExecutable,
-    cancellable: Gio.Cancellable,
-  ): Promise<GoogleQuotaReading> {
+  private async _readQueued(cancellable: Gio.Cancellable): Promise<GoogleQuotaReading> {
+    const executable = this.executable;
     const queuedReading = await this.queue.run(this.home, async (deadline) => {
       if (cancellable.is_cancelled()) return null;
       const path = executable.path;
@@ -168,5 +167,53 @@ export class GoogleQuotaSource {
     } catch (error) {
       return failedReading(cliErrorMessage(error));
     }
+  }
+}
+
+interface SharedQuotaSource {
+  readonly source: GoogleQuotaSource;
+  readerCount: number;
+}
+
+export interface QuotaSourceLease {
+  readonly identity: string;
+  readonly home: string;
+  probe(forced: boolean): Promise<GoogleQuotaReading>;
+  release(): void;
+}
+
+export class GoogleQuotaSources {
+  private readonly _sources = new Map<string, SharedQuotaSource>();
+  private readonly _queue = new GoogleQuotaQueue();
+
+  acquire(executable: GoogleExecutable, home: string): QuotaSourceLease {
+    const { identity } = executable;
+    const key = JSON.stringify([identity, home]);
+    const entry = this._sources.get(key) ?? {
+      source: new GoogleQuotaSource(executable, home, this._queue),
+      readerCount: 0,
+    };
+    entry.readerCount++;
+    this._sources.set(key, entry);
+    return {
+      identity,
+      home,
+      probe: (forced) => entry.source.probe(forced),
+      release: () => {
+        entry.readerCount--;
+        if (entry.readerCount > 0) return;
+        // An indicator remount can attach the replacement in the same turn.
+        void Promise.resolve().then(() => {
+          if (entry.readerCount > 0 || this._sources.get(key) !== entry) return;
+          this._sources.delete(key);
+          entry.source.destroy();
+        });
+      },
+    };
+  }
+
+  clear(): void {
+    for (const { source } of this._sources.values()) source.destroy();
+    this._sources.clear();
   }
 }

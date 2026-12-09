@@ -13,6 +13,12 @@ import {
 } from "./base.js";
 import { resolveGoogleExecutable } from "./googleExecutable.js";
 import { GOOGLE_WINDOW_IDS, type GoogleUsage, type GoogleWindowId } from "./googleParser.js";
+import {
+  cliNotFoundMessage,
+  type GoogleQuotaReading,
+  GoogleQuotaSources,
+  type QuotaSourceLease,
+} from "./googleQuota.js";
 
 const CLI_PATHS_TRIED = ["antigravity-cli"];
 
@@ -38,59 +44,8 @@ const GOOGLE_WINDOW_FIELDS: Record<GoogleWindowId, WindowFieldNames<"google">> =
     reset: "reset_at_3p_weekly",
   },
 };
-import {
-  cliNotFoundMessage,
-  GoogleQuotaQueue,
-  type GoogleQuotaReading,
-  GoogleQuotaSource,
-} from "./googleQuota.js";
 
-interface SharedQuotaSource {
-  readonly source: GoogleQuotaSource;
-  readerCount: number;
-}
-
-interface QuotaSourceLease {
-  readonly identity: string;
-  readonly home: string;
-  readonly source: GoogleQuotaSource;
-  release(): void;
-}
-
-export class GoogleQuotaSources {
-  private readonly _sources = new Map<string, SharedQuotaSource>();
-  private readonly _queue = new GoogleQuotaQueue();
-
-  acquire(identity: string, home: string): QuotaSourceLease {
-    const key = JSON.stringify([identity, home]);
-    const entry = this._sources.get(key) ?? {
-      source: new GoogleQuotaSource(home, this._queue),
-      readerCount: 0,
-    };
-    entry.readerCount++;
-    this._sources.set(key, entry);
-    return {
-      identity,
-      home,
-      source: entry.source,
-      release: () => {
-        entry.readerCount--;
-        if (entry.readerCount > 0) return;
-        // An indicator remount can attach the replacement in the same turn.
-        void Promise.resolve().then(() => {
-          if (entry.readerCount > 0 || this._sources.get(key) !== entry) return;
-          this._sources.delete(key);
-          entry.source.destroy();
-        });
-      },
-    };
-  }
-
-  clear(): void {
-    for (const { source } of this._sources.values()) source.destroy();
-    this._sources.clear();
-  }
-}
+export { GoogleQuotaSources };
 
 export class GoogleReader extends BaseReader<"google"> {
   private _lease: QuotaSourceLease | null = null;
@@ -128,11 +83,11 @@ export class GoogleReader extends BaseReader<"google"> {
     let lease = this._lease;
     if (lease?.identity !== executable.identity || lease.home !== home) {
       lease?.release();
-      lease = this.sources.acquire(executable.identity, home);
+      lease = this.sources.acquire(executable, home);
       this._lease = lease;
     }
 
-    const reading = await lease.source.probe(executable, options?.force ?? false);
+    const reading = await lease.probe(options?.force ?? false);
     if (this._lease !== lease) throw new Error("Google Reader source changed");
     return this._resultFromReading(reading);
   }
