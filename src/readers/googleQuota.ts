@@ -159,6 +159,7 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
         if (timeoutMs <= 0) return null;
         const result = await this._probeUsage(path, cancellable, timeoutMs / 1000);
         this._assertActive(cancellable);
+        if (resolveGoogleExecutable(path).identity !== executable.identity) return null;
         this._recentProbe = {
           result,
           refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,

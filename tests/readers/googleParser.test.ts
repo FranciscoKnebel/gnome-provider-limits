@@ -82,6 +82,20 @@ describe("parseGoogleUsage", () => {
     );
   });
 
+  it("validates calendar dates and requires a time and zone while retaining quota percentages", () => {
+    for (const reset of ["1", "2030-02-30T00:00:00Z", "2030-04-02", "2030-04-02T00:00:00"]) {
+      expect(parseGoogleUsage(output(bucket("gemini-weekly", 0.5, reset)))?.weekly)
+        .withContext(reset)
+        .toEqual({ state: "present", usedPercent: 50, reset: { state: "missing" } });
+    }
+    const reset = "2028-02-29T14:00:00.123456789+02:00";
+    expect(parseGoogleUsage(output(bucket("gemini-weekly", 0.5, reset)))?.weekly).toEqual(
+      jasmine.objectContaining({
+        reset: { state: "present", at: Date.parse("2028-02-29T12:00:00.123Z") },
+      }),
+    );
+  });
+
   it("keeps the earliest valid reset for duplicate quotas with equal usage", () => {
     const usage = parseGoogleUsage(
       output(

@@ -307,6 +307,33 @@ test("rewriting agy without changing its inode invalidates an existing quota sna
   reader.destroy();
 });
 
+test("an executable changed during launch cannot publish quota under its old identity", async () => {
+  const alias = "/opt/bin/current";
+  const original = "/opt/bin/original";
+  let aliasIdentity = original;
+  const { reader, createReader, calls } = setup({
+    config: { cliPath: alias },
+    identify: (path) => (path === alias ? aliasIdentity : path),
+    run: (_options, [path]) => {
+      if (path === alias) aliasIdentity = "/opt/bin/replacement";
+      return { stdout: usageJson };
+    },
+  });
+  const pinned = createReader({ id: "google-original", cliPath: original });
+  const [changed, discarded] = await Promise.all([reader.read(), pinned.read()]);
+  assert.equal(changed.status, "error");
+  assert.equal(discarded.fields.length, 0);
+  assert.equal(calls.length, 1);
+
+  assert.equal((await pinned.read()).status, "partial");
+  assert.deepEqual(
+    calls.map(({ args }) => args[0]),
+    [alias, original],
+  );
+  reader.destroy();
+  pinned.destroy();
+});
+
 test("queued probes expire before starting and subprocess timeouts use the remaining budget", async () => {
   let finishFirst;
   let started = 0;

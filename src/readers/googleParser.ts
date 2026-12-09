@@ -32,8 +32,22 @@ const WINDOW_BY_BUCKET: ReadonlyMap<string, GoogleWindowId> = new Map([
   ["3p-weekly", "thirdPartyWeekly"],
 ]);
 
+const RESET_TIMESTAMP =
+  /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+function parseCliTimestamp(value: unknown): number {
+  if (typeof value !== "string") return Number.NaN;
+  const day = RESET_TIMESTAMP.exec(value)?.[1];
+  if (!day) return Number.NaN;
+  const calendarDate = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== day) {
+    return Number.NaN;
+  }
+  return Date.parse(value);
+}
+
 function parseReset(value: unknown, remaining: number): GoogleWindowReset {
-  const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  const at = parseCliTimestamp(value);
   if (at > 0) return { state: "present", at };
   if (remaining === 1 && (value === undefined || at === 0)) return { state: "idle" };
   return { state: "missing" };
