@@ -75,6 +75,12 @@ class GoogleQuotaQueue {
   }
 }
 
+type GoogleQuotaError = {
+  readonly kind: "error";
+  readonly reason: GoogleQuotaFailure;
+  readonly readAt: number;
+};
+
 export type GoogleQuotaReading =
   | {
       readonly kind: "usage";
@@ -82,19 +88,14 @@ export type GoogleQuotaReading =
       readonly readAt: number;
       readonly startedAt: number;
     }
-  | {
-      readonly kind: "error";
-      readonly reason: GoogleQuotaFailure;
-      readonly readAt: number;
-      readonly failedAt: number;
-    };
+  | GoogleQuotaError;
 
-export function failedQuotaReading(reason: GoogleQuotaFailure): GoogleQuotaReading {
-  return { kind: "error", reason, readAt: Date.now(), failedAt: GLib.get_monotonic_time() };
+export function failedQuotaReading(reason: GoogleQuotaFailure): GoogleQuotaError {
+  return { kind: "error", reason, readAt: Date.now() };
 }
 
-async function waitForSharedReading(
-  result: Promise<GoogleQuotaReading>,
+async function waitForQuotaReading(
+  read: () => Promise<GoogleQuotaReading>,
   deadline: number,
 ): Promise<GoogleQuotaReading> {
   const timeoutMs = remainingMilliseconds(deadline);
@@ -108,7 +109,7 @@ async function waitForSharedReading(
     });
   });
   try {
-    const reading = await Promise.race([result, expired]);
+    const reading = await Promise.race([read(), expired]);
     return reading.kind === "usage" && !remainingMilliseconds(deadline)
       ? failedQuotaReading("unavailable")
       : reading;
@@ -143,9 +144,7 @@ class GoogleQuotaSource {
   }
 
   async probe(forced: boolean, deadline: number): Promise<GoogleQuotaReading> {
-    if (this._pending && (!forced || this._pending.forced)) {
-      return waitForSharedReading(this._pending.result, deadline);
-    }
+    if (this._pending && (!forced || this._pending.forced)) return this._pending.result;
     const recent = this._recent;
     const requestedAt = deadline - GOOGLE_CLI_TIMEOUT_US;
     if (
@@ -161,11 +160,11 @@ class GoogleQuotaSource {
     const cancellable = new Gio.Cancellable();
     const result = this._readQueued(forced, deadline, cancellable);
     this._pending = { result, cancellable, forced };
-    try {
-      return await result;
-    } finally {
+    const clearPending = () => {
       if (this._pending?.result === result) this._pending = null;
-    }
+    };
+    void result.then(clearPending, clearPending);
+    return result;
   }
 
   private async _readQueued(
@@ -242,7 +241,10 @@ export interface QuotaSourceLease {
 
 export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
-  private readonly _failures = new Map<MonitorId, number>();
+  private readonly _failures = new Map<
+    MonitorId,
+    { observedAt: number; reading: GoogleQuotaError | null }
+  >();
   private readonly _queue = new GoogleQuotaQueue();
   private _handoff: Map<MonitorId, QuotaSourceLease> | null = null;
 
@@ -268,20 +270,25 @@ export class GoogleQuotaSources {
     else lease.release();
   }
 
-  recordFailure(monitorId: MonitorId, failedAt: number): void {
+  recordFailure(monitorId: MonitorId, reading: GoogleQuotaError): void {
     const previous = this._failures.get(monitorId);
-    if (previous !== undefined && previous >= failedAt) return;
-    const oldestProbeStart =
-      GLib.get_monotonic_time() - CLI_REFRESH_INTERVAL_US - GOOGLE_CLI_TIMEOUT_US;
+    if (previous?.reading === reading) return;
+    const observedAt = GLib.get_monotonic_time();
+    const oldestProbeStart = observedAt - CLI_REFRESH_INTERVAL_US - GOOGLE_CLI_TIMEOUT_US;
     for (const [id, previousFailure] of this._failures) {
-      if (previousFailure <= oldestProbeStart) this._failures.delete(id);
+      if (previousFailure.observedAt <= oldestProbeStart) this._failures.delete(id);
     }
-    this._failures.set(monitorId, failedAt);
+    this._failures.set(monitorId, { observedAt, reading });
   }
 
   canPublishUsage(monitorId: MonitorId, startedAt: number): boolean {
-    const failedAt = this._failures.get(monitorId);
+    const failedAt = this._failures.get(monitorId)?.observedAt;
     return failedAt === undefined || startedAt > failedAt;
+  }
+
+  recordUsage(monitorId: MonitorId): void {
+    const failure = this._failures.get(monitorId);
+    if (failure) failure.reading = null;
   }
 
   acquire(executable: GoogleExecutable): QuotaSourceLease {
@@ -299,7 +306,8 @@ export class GoogleQuotaSources {
     this._sources.set(identity, entry);
     return {
       identity,
-      probe: (forced, deadline) => entry.source.probe(forced, deadline),
+      probe: (forced, deadline) =>
+        waitForQuotaReading(() => entry.source.probe(forced, deadline), deadline),
       release: () => {
         entry.readerCount--;
         if (entry.readerCount > 0 || this._sources.get(identity) !== entry) return;

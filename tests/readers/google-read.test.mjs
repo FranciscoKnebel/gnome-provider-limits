@@ -283,7 +283,7 @@ test("a slow alias uses its own deadline when joining a shared quota probe", asy
   setTime(29_000_000);
   resumeLookup();
   await setImmediate();
-  const [callerTimer] = clockTimers.sources.keys();
+  const callerTimer = [...clockTimers.sources.keys()].at(-1);
   setTime(30_000_000);
   clockTimers.fire(callerTimer);
   assert.equal((await first).fields.length, 0);
@@ -511,10 +511,11 @@ test("queued probes expire before starting and subprocess timeouts use the remai
     },
   });
   const first = reader.read();
+  await setImmediate();
   const waiting = createReader({ id: "google-waiting", cliPath: "/waiting/agy" });
   const expired = waiting.read();
   await setImmediate();
-  const [waitTimer] = clockTimers.sources.keys();
+  const [, waitTimer] = clockTimers.sources.keys();
 
   setTime(10_000_000);
   const later = createReader({ id: "google-later", cliPath: "/later/agy" });
@@ -795,7 +796,8 @@ test("switching back to a previous executable never publishes quota from before 
   assert.equal((await reader.read()).status, "error");
   setTime(4000);
   executable = defaultExecutable;
-  assert.deepEqual(await reader.read(), fresh);
+  assert.equal((await reader.read()).fields.length, 0);
+  assert.deepEqual(await other.read(), fresh);
   assert.equal(calls.length, 3);
   reader.destroy();
   other.destroy();
@@ -820,17 +822,28 @@ test("Google translates a shared quota failure with the current language", async
   reader.destroy();
 });
 
-test("a CLI timeout keeps the source cooldown after the shared deadline expires", async () => {
-  const { reader, calls, setTime } = setup({
-    run: () => {
-      setTime(30_000_000);
-      throw new Timeout();
-    },
+test("the initiating reader stops waiting on time while the worker drains and keeps its cooldown", async () => {
+  let finish;
+  const { reader, calls, clockTimers, setTime } = setup({
+    run: () =>
+      new Promise((_resolve, reject) => {
+        finish = () => reject(new Timeout());
+      }),
   });
-  const timedOut = await reader.read();
-  assert.equal(timedOut.status, "error");
+  const initial = reader.read();
+  await setImmediate();
+  const [callerTimer] = clockTimers.sources.keys();
+  setTime(30_000_000);
+  clockTimers.fire(callerTimer);
+  assert.equal((await initial).status, "error");
+  assert.equal(calls[0].options.cancellable.is_cancelled(), false);
+
+  setTime(31_000_000);
+  finish();
+  await setImmediate();
   setTime(40_000_000);
-  assert.deepEqual(await reader.read(), timedOut);
+  assert.equal((await reader.read()).status, "error");
   assert.equal(calls.length, 1);
+  assert.equal(clockTimers.sources.size, 0);
   reader.destroy();
 });

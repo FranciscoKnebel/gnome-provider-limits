@@ -126,7 +126,7 @@ export class GoogleReader extends BaseReader<"google"> {
   private _resultFromReading(reading: GoogleQuotaReading, generation: number): ReaderResult {
     if (reading.kind === "error") {
       if (generation === this._readGeneration) {
-        this.sources.recordFailure(this.monitor.id, reading.failedAt);
+        this.sources.recordFailure(this.monitor.id, reading);
       }
       const result = this._errorResult(QUOTA_FAILURE_MESSAGES[reading.reason](), CLI_PATHS_TRIED);
       return { ...result, lastUpdated: reading.readAt };
@@ -134,6 +134,7 @@ export class GoogleReader extends BaseReader<"google"> {
     if (!this.sources.canPublishUsage(this.monitor.id, reading.startedAt)) {
       return this._errorResult(QUOTA_FAILURE_MESSAGES.unavailable(), CLI_PATHS_TRIED);
     }
+    if (generation === this._readGeneration) this.sources.recordUsage(this.monitor.id);
     const result = this._classifyResult(
       this._fieldsFromUsage(reading.usage),
       CLI_PATHS_TRIED,
