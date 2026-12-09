@@ -82,10 +82,15 @@ export type GoogleQuotaReading =
       readonly readAt: number;
       readonly startedAt: number;
     }
-  | { readonly kind: "error"; readonly reason: GoogleQuotaFailure; readonly readAt: number };
+  | {
+      readonly kind: "error";
+      readonly reason: GoogleQuotaFailure;
+      readonly readAt: number;
+      readonly failedAt: number;
+    };
 
 export function failedQuotaReading(reason: GoogleQuotaFailure): GoogleQuotaReading {
-  return { kind: "error", reason, readAt: Date.now() };
+  return { kind: "error", reason, readAt: Date.now(), failedAt: GLib.get_monotonic_time() };
 }
 
 class GoogleQuotaSource {
@@ -211,20 +216,22 @@ export interface QuotaSourceLease {
 
 export class GoogleQuotaSources {
   private readonly _sources = new Map<string, SharedQuotaSource>();
-  private readonly _lookupFailures = new Map<MonitorId, number>();
+  private readonly _failures = new Map<MonitorId, number>();
   private readonly _queue = new GoogleQuotaQueue();
 
-  recordLookupFailure(monitorId: MonitorId): void {
-    const failedAt = GLib.get_monotonic_time();
-    const oldestProbeStart = failedAt - CLI_REFRESH_INTERVAL_US - GOOGLE_CLI_TIMEOUT_US;
-    for (const [id, previousFailure] of this._lookupFailures) {
-      if (previousFailure <= oldestProbeStart) this._lookupFailures.delete(id);
+  recordFailure(monitorId: MonitorId, failedAt: number): void {
+    const previous = this._failures.get(monitorId);
+    if (previous !== undefined && previous >= failedAt) return;
+    const oldestProbeStart =
+      GLib.get_monotonic_time() - CLI_REFRESH_INTERVAL_US - GOOGLE_CLI_TIMEOUT_US;
+    for (const [id, previousFailure] of this._failures) {
+      if (previousFailure <= oldestProbeStart) this._failures.delete(id);
     }
-    this._lookupFailures.set(monitorId, failedAt);
+    this._failures.set(monitorId, failedAt);
   }
 
   canPublishUsage(monitorId: MonitorId, startedAt: number): boolean {
-    const failedAt = this._lookupFailures.get(monitorId);
+    const failedAt = this._failures.get(monitorId);
     return failedAt === undefined || startedAt > failedAt;
   }
 
@@ -268,6 +275,6 @@ export class GoogleQuotaSources {
       source.cancelPending();
     }
     this._sources.clear();
-    this._lookupFailures.clear();
+    this._failures.clear();
   }
 }

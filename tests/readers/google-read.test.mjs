@@ -401,7 +401,7 @@ test("a recovered Monitor waits for a fresh quota probe even after an indicator 
 test("an executable changed during launch cannot publish quota under its old identity", async () => {
   let generation = "first";
   let finishFirst;
-  const { reader, createReader, calls } = setup({
+  const { reader, createReader, calls, setTime } = setup({
     version: () => generation,
     run: () =>
       generation === "first"
@@ -420,6 +420,7 @@ test("an executable changed during launch cannot publish quota under its old ide
   assert.equal((await joined).fields.length, 0);
   assert.equal(calls.length, 1);
 
+  setTime(1000);
   assert.equal((await other.read()).status, "partial");
   assert.equal(calls.length, 2);
   reader.destroy();
@@ -671,14 +672,15 @@ for (const [stderr, exitCode, message] of [
 
 test("Google clears prior account values after timeouts, transient exits and invalid JSON", async () => {
   let mode = "valid";
-  const { reader } = setup({
+  const { reader, setTime } = setup({
     run: () => {
       if (mode === "timeout") throw new Timeout();
       if (mode === "transient") throw new CliError("Quota service is temporarily unreachable.");
       return { stdout: mode === "valid" ? usageJson : "unparseable private output" };
     },
   });
-  for (const failure of ["timeout", "transient", "invalid"]) {
+  for (const [index, failure] of ["timeout", "transient", "invalid"].entries()) {
+    setTime(index * 1000);
     mode = "valid";
     assert.ok((await reader.read({ force: true })).fields.length > 0);
     mode = failure;
@@ -689,6 +691,45 @@ test("Google clears prior account values after timeouts, transient exits and inv
     assert.deepEqual(await reader.read(), result);
     assert.match(result.lastError, /subscription quota unavailable/i);
   }
+});
+
+test("switching back to a previous executable never publishes quota from before a failed read", async () => {
+  let executable = defaultExecutable;
+  let stdout = usageJson;
+  const { reader, createReader, calls, setTime } = setup({
+    find: (program) => (program === "agy" ? executable : program),
+    run: (_options, [path]) => {
+      if (path !== defaultExecutable) throw new CliError("Please sign in.");
+      return { stdout };
+    },
+  });
+  const other = createReader({ id: "google-direct", cliPath: defaultExecutable });
+  const previous = await reader.read();
+  assert.deepEqual(await other.read(), previous);
+
+  setTime(1000);
+  executable = "/other/agy";
+  assert.equal((await reader.read()).status, "error");
+  setTime(2000);
+  executable = defaultExecutable;
+  assert.equal((await reader.read()).fields.length, 0);
+  assert.deepEqual(await other.read(), previous);
+  assert.equal(calls.length, 2);
+
+  stdout = usageJson.replace('"remaining_fraction": 0,', '"remaining_fraction": 0.5,');
+  const fresh = await reader.read({ force: true });
+  assert.equal(fresh.fields.find(({ name }) => name === "used_percent_session")?.value, 50);
+  assert.equal(calls.length, 3);
+
+  setTime(3000);
+  executable = "/other/agy";
+  assert.equal((await reader.read()).status, "error");
+  setTime(4000);
+  executable = defaultExecutable;
+  assert.deepEqual(await reader.read(), fresh);
+  assert.equal(calls.length, 3);
+  reader.destroy();
+  other.destroy();
 });
 
 test("Google translates a shared quota failure with the current language", async () => {

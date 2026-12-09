@@ -61,6 +61,7 @@ export class GoogleReader extends BaseReader<"google"> {
   private _lease: QuotaSourceLease | null = null;
   private _lookup: Promise<GoogleExecutable | null> | null = null;
   private readonly _lookupCancellable = new Gio.Cancellable();
+  private _readGeneration = 0;
   private _destroyed = false;
 
   constructor(
@@ -80,6 +81,7 @@ export class GoogleReader extends BaseReader<"google"> {
   async read(options?: ReadOptions): Promise<ReaderResult> {
     if (this._destroyed) throw new Error("Google Reader destroyed");
 
+    const generation = ++this._readGeneration;
     const deadline = GLib.get_monotonic_time() + GOOGLE_CLI_TIMEOUT_US;
     const lookup = this._lookup ?? this._findExecutable(deadline);
     this._lookup = lookup;
@@ -88,11 +90,11 @@ export class GoogleReader extends BaseReader<"google"> {
     if (this._destroyed) throw new Error("Google Reader destroyed");
 
     if (!executable) {
-      this.sources.recordLookupFailure(this.monitor.id);
       this._lease?.release();
       this._lease = null;
       return this._resultFromReading(
         failedQuotaReading(executable === null ? "cli-not-found" : "unavailable"),
+        generation,
       );
     }
 
@@ -106,13 +108,7 @@ export class GoogleReader extends BaseReader<"google"> {
     const reading = await lease.probe(options?.force ?? false, deadline);
     if (this._destroyed) throw new Error("Google Reader destroyed");
     if (this._lease !== lease) throw new Error("Google Reader source changed");
-    if (
-      reading.kind === "usage" &&
-      !this.sources.canPublishUsage(this.monitor.id, reading.startedAt)
-    ) {
-      return this._resultFromReading(failedQuotaReading("unavailable"));
-    }
-    return this._resultFromReading(reading);
+    return this._resultFromReading(reading, generation);
   }
 
   private _findExecutable(deadline: number): Promise<GoogleExecutable | null> {
@@ -126,16 +122,23 @@ export class GoogleReader extends BaseReader<"google"> {
     );
   }
 
-  private _resultFromReading(reading: GoogleQuotaReading): ReaderResult {
-    const result =
-      reading.kind === "error"
-        ? this._errorResult(QUOTA_FAILURE_MESSAGES[reading.reason](), CLI_PATHS_TRIED)
-        : this._classifyResult(
-            this._fieldsFromUsage(reading.usage),
-            CLI_PATHS_TRIED,
-            "Google",
-            _("Google: some quota fields are unavailable."),
-          );
+  private _resultFromReading(reading: GoogleQuotaReading, generation: number): ReaderResult {
+    if (reading.kind === "error") {
+      if (generation === this._readGeneration) {
+        this.sources.recordFailure(this.monitor.id, reading.failedAt);
+      }
+      const result = this._errorResult(QUOTA_FAILURE_MESSAGES[reading.reason](), CLI_PATHS_TRIED);
+      return { ...result, lastUpdated: reading.readAt };
+    }
+    if (!this.sources.canPublishUsage(this.monitor.id, reading.startedAt)) {
+      return this._errorResult(QUOTA_FAILURE_MESSAGES.unavailable(), CLI_PATHS_TRIED);
+    }
+    const result = this._classifyResult(
+      this._fieldsFromUsage(reading.usage),
+      CLI_PATHS_TRIED,
+      "Google",
+      _("Google: some quota fields are unavailable."),
+    );
     return { ...result, lastUpdated: reading.readAt };
   }
 
