@@ -71,6 +71,7 @@ export function isLimitReached(fields: readonly FieldResult[] | undefined): bool
 
 export interface ReadOptions {
   force?: boolean;
+  readonly refreshCycle?: object;
 }
 
 export type AbsentFieldStatus = FieldStatus.UNAVAILABLE | FieldStatus.NOT_APPLICABLE;

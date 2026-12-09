@@ -261,8 +261,8 @@
     </key>
     <key name="google-cli-path" type="s">
       <default>''</default>
-      <summary>Google authentication file</summary>
-      <description>Path to an existing Gemini CLI or Antigravity OAuth credential JSON file, used instead of a CLI binary. Empty checks ANTIGRAVITY_ACP_TOKEN_PATH, ~/.gemini/oauth_creds.json, ~/.gemini/antigravity-acp/acp_token.json, ~/.gemini/antigravity/acp_token.json, ~/.config/antigravity/acp_token.json, ~/.t3/userdata/providers/antigravity/*/antigravity-acp/acp_token.json, and Google Application Default Credentials fallbacks. Only the path is stored, never credentials.</description>
+      <summary>Legacy Google authentication file</summary>
+      <description>Authentication file path from versions before Antigravity CLI support. Retained for settings migration.</description>
     </key>
     <key name="google-status-fields" type="as">
       <default>['used_percent_session','reset_at_session']</default>

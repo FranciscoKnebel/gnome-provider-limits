@@ -3,8 +3,10 @@
 Provider Limits reuses logins already persisted by supported Providers. It sends
 credentials only to the corresponding first-party usage endpoints on
 `chatgpt.com`, `api.anthropic.com`, `opencode.ai`, `cli-chat-proxy.grok.com`,
-`api2.cursor.sh`, `oauth2.googleapis.com`, `cloudcode-pa.googleapis.com`, and
-`daily-cloudcode-pa.googleapis.com`.
+and `api2.cursor.sh`. The Google Reader runs `agy usage --json`. The official
+Antigravity CLI handles authentication, Google requests, and its own local state.
+The Reader directs quota-probe logs to `/dev/null` and excludes subprocess output
+from the extension's logs.
 There is no separate extension account or third-party credential collection.
 Credentials are read for each Refresh and are not persisted by the extension.
 GSettings stores preferences, never authentication material.

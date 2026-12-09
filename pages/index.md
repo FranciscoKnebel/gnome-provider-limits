@@ -49,7 +49,7 @@ This extension reads the local files that AI tools already save to your disk, su
 | **OpenCode Go**      | Used % (rolling 5h), Used % (weekly), Used % (monthly), Reset at, Limit reached                    | Total cost, Sessions count                                      | Usage API (`opencode.ai/zen/go/v1/usage`), SQLite telemetry (`~/.local/share/opencode/opencode.db`)          |
 | **Grok / SuperGrok** | Used % (credits), Remaining % (credits), Reset at (credits)                                        | Purchased credits (USD), Shared subscription credits, Plan type | Grok subscription credits API (`cli-chat-proxy.grok.com`), login from `~/.grok/auth.json`                    |
 | **Cursor**           | Used % (credits), Remaining % (credits), Reset at (credits), Used % (Auto + Composer / API), Limit | Remaining credits (USD), On-demand spend (USD), Plan type       | Cursor SDK `DashboardService` (`api2.cursor.sh`), login from `~/.cursor/sdk/auth.json` or `~/.config/cursor` |
-| **Google**           | Used % (session 5h), Used % (weekly), Used % (Claude & GPT 5h / weekly), Reset at, Limit reached   | Plan type                                                       | Google Cloud Code quota API (`cloudcode-pa.googleapis.com`), login from Gemini CLI or Antigravity            |
+| **Google**           | Used % (session 5h), Used % (weekly), Used % (Claude & GPT 5h / weekly), Reset at, Limit reached   | Usage source                                                    | Official Antigravity CLI (`agy usage --json`)                                                                |
 
 ## Requirements
 

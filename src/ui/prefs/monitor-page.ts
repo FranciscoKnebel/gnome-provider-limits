@@ -388,6 +388,14 @@ export const MonitorExpanderRow = GObject.registerClass(
           title: _("CLI path"),
           text: this._settings.get_string("cli-path") ?? "",
         });
+        if (this._provider === "google") {
+          cliRow.add_suffix(
+            new Gtk.Label({
+              label: _("Leave empty to find agy automatically. Sign in through Antigravity CLI."),
+              wrap: true,
+            }),
+          );
+        }
         bindSetting(this._settings, "cli-path", cliRow, "text", this._bindings);
         this.add_row(cliRow);
       }

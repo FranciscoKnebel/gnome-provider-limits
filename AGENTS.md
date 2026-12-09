@@ -195,17 +195,18 @@ The suite is split between two runners:
 - [ ] No tokens, cookies, or PII in logs. Use `redactForLog()` from
       `helpers/log.ts` when logging objects.
 - [ ] No credentials cached beyond the `read()` call scope.
-- [ ] No files created outside GSettings (no cache/state files in v1).
+- [ ] Keep extension settings in GSettings and quota caches in memory.
+      The official Antigravity CLI manages its own provider state, including
+      during quota reads.
 - [ ] `reader.destroy()` clears local variables (tokens, cookies).
 - [ ] No new dependencies that handle credentials. Never store credentials in
       the keyring or add a keyring library. A read-only `secret-tool search`
       that skips locked items is allowed only for credentials the provider
       itself stored there (ADR-0022); never cache the result, never call
       `secret-tool lookup` and never prompt the user.
-- [ ] No network calls to third-party endpoints (only provider APIs:
-      chatgpt.com, api.anthropic.com, opencode.ai, cli-chat-proxy.grok.com,
-      api2.cursor.sh, oauth2.googleapis.com, cloudcode-pa.googleapis.com,
-      daily-cloudcode-pa.googleapis.com).
+- [ ] Direct network calls go only to provider APIs: chatgpt.com,
+      api.anthropic.com, opencode.ai, cli-chat-proxy.grok.com, and api2.cursor.sh.
+      Google quota reads use the official Antigravity CLI.
 
 ## i18n
 

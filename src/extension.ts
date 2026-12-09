@@ -22,7 +22,7 @@ import { ClaudeReader } from "./readers/claude.js";
 import { CodexReader } from "./readers/codex.js";
 import { CursorReader } from "./readers/cursor.js";
 import { PROVIDER_FIELDS } from "./readers/fields.js";
-import { GoogleReader } from "./readers/google.js";
+import { GoogleQuotaSources, GoogleReader } from "./readers/google.js";
 import { GrokReader } from "./readers/grok.js";
 import { OpenCodeReader } from "./readers/opencode.js";
 import { PanelWidget } from "./ui/panel.js";
@@ -49,6 +49,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
     declare _store: MonitorStore;
     declare _monitors: Map<MonitorId, AnyMonitorConfig>;
     declare _readers: Map<MonitorId, BaseReader>;
+    declare _googleQuotaSources: GoogleQuotaSources;
     declare _refresh: RefreshCoordinator;
     declare _refreshSourceId: number | null;
     declare _refreshStopSourceId: number | null;
@@ -62,7 +63,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
     // @ts-expect-error GJS registerClass allows custom _init signatures at runtime;
     //    TypeScript cannot model the union of inherited base overloads with an
     //    additional custom argument, so property assignability with Button fails.
-    _init(extension: Extension) {
+    _init(extension: Extension, googleQuotaSources: GoogleQuotaSources) {
       this._extension = extension;
       this._settings = extension.getSettings();
       this._store = new MonitorStore(this._settings, extension.path);
@@ -72,6 +73,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
 
       this._monitors = new Map();
       this._readers = new Map();
+      this._googleQuotaSources = googleQuotaSources;
 
       this._refreshSourceId = null;
       this._refreshStopSourceId = null;
@@ -214,7 +216,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
         case "cursor":
           return new CursorReader(monitor);
         case "google":
-          return new GoogleReader(monitor);
+          return new GoogleReader(monitor, this._googleQuotaSources);
         default:
           return assertNever(monitor);
       }
@@ -363,6 +365,7 @@ function resolveIndicatorBox(position: string): IndicatorBox {
 }
 
 export default class ProviderLimitsExtension extends Extension {
+  private readonly _googleQuotaSources = new GoogleQuotaSources();
   private _mounted: {
     indicator: InstanceType<typeof ProviderLimitsIndicator>;
     box: IndicatorBox;
@@ -396,8 +399,10 @@ export default class ProviderLimitsExtension extends Extension {
         if (generation !== this._enableGeneration || !this._mounted || !this._settings) return;
         const nextBox = resolveIndicatorBox(this._settings.get_string("status-bar-position"));
         if (nextBox === this._mounted.box) return;
-        this._unmountIndicator();
-        this._mountIndicator(nextBox);
+        this._googleQuotaSources.handoffReaders(() => {
+          this._unmountIndicator();
+          this._mountIndicator(nextBox);
+        });
       });
     };
     void initialize().catch((error: unknown) => {
@@ -412,7 +417,7 @@ export default class ProviderLimitsExtension extends Extension {
   }
 
   private _mountIndicator(box: IndicatorBox): void {
-    const indicator = new ProviderLimitsIndicator(this);
+    const indicator = new ProviderLimitsIndicator(this, this._googleQuotaSources);
     this._mounted = { indicator, box };
     Main.panel.addToStatusArea(
       PROVIDER_LIMITS_UUID,
@@ -459,6 +464,7 @@ export default class ProviderLimitsExtension extends Extension {
     this._positionChangedId = 0;
     this._settings = null;
     this._unmountIndicator();
+    this._googleQuotaSources.clear();
     clearSqliteCache();
   }
 }

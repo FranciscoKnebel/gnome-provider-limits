@@ -1,6 +1,11 @@
 import { asMonitorId } from "../../src/helpers/monitor-identity.js";
 import { RefreshCoordinator } from "../../src/helpers/refresh-coordinator.js";
-import { FieldStatus, ReaderStatus, type ReaderResult } from "../../src/readers/base.js";
+import {
+  FieldStatus,
+  ReaderStatus,
+  type ReaderResult,
+  type ReadOptions,
+} from "../../src/readers/base.js";
 
 const id = asMonitorId("first");
 function result(value: number): ReaderResult {
@@ -25,7 +30,7 @@ function setup() {
     [
       id,
       {
-        read: (_options?: { force?: boolean }): Promise<ReaderResult> => Promise.resolve(result(1)),
+        read: (_options?: ReadOptions): Promise<ReaderResult> => Promise.resolve(result(1)),
       },
     ],
   ]);
@@ -77,6 +82,26 @@ describe("RefreshCoordinator", () => {
     expect(force).toBeFalse();
     expect(coordinator.stableReads).toBe(1);
     expect(coordinator.lastRefreshAt).not.toBeNull();
+  });
+  it("shares a Refresh identity across Readers and creates a new identity for the next cycle", async () => {
+    const { coordinator, monitors, readers } = setup();
+    const other = asMonitorId("second");
+    const cycles: (object | undefined)[] = [];
+    const read = async (options?: ReadOptions) => {
+      cycles.push(options?.refreshCycle);
+      return result(1);
+    };
+    monitors.set(other, { provider: "codex" });
+    readers.set(id, { read });
+    readers.set(other, { read });
+
+    await coordinator.refresh();
+    await coordinator.refresh({ force: true });
+    expect(cycles[0]).toBeDefined();
+    expect(cycles[0]).toBe(cycles[1]);
+    expect(cycles[2]).toBeDefined();
+    expect(cycles[2]).toBe(cycles[3]);
+    expect(cycles[0]).not.toBe(cycles[2]);
   });
   it("turns rejections into error results and reports them", async () => {
     const { coordinator, readers, events } = setup();

@@ -219,7 +219,7 @@ describe("deriveDisplayModel applies configured-zone health", () => {
     expect(model.facts.health.state).toBe("idle");
   });
 
-  it("keeps the default Google zones healthy for a weekly-only Starter result", () => {
+  it("keeps Google zones healthy when the CLI explicitly disables 5-hour windows", () => {
     const googleResult: ReaderResult = {
       provider: "google",
       status: ReaderStatus.OK,
@@ -239,10 +239,10 @@ describe("deriveDisplayModel applies configured-zone health", () => {
         { name: "remaining_percent_3p_weekly", value: 0, status: FieldStatus.OK },
         { name: "reset_at_3p_weekly", value: 1_700_003_600, status: FieldStatus.OK },
         { name: "limit_reached", value: true, status: FieldStatus.OK },
-        { name: "plan_type", value: "Antigravity Starter Quota", status: FieldStatus.OK },
+        { name: "plan_type", value: null, status: FieldStatus.NOT_APPLICABLE },
         {
           name: "usage_source",
-          value: "daily-cloudcode-pa.googleapis.com",
+          value: "agy usage",
           status: FieldStatus.OK,
         },
       ],
