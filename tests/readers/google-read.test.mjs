@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { assert, load } from "../helpers/node-harness.mjs";
+import { assert, load, timers } from "../helpers/node-harness.mjs";
 
 const usageJson = readFileSync(
   new URL("../fixtures/google-agy-usage.json", import.meta.url),
@@ -26,23 +26,29 @@ function unexpectedHttpClient() {
 function setup({
   find = (program) => program,
   identify = (program) => program,
+  version = () => null,
   run = () => ({ stdout: usageJson }),
   config,
 } = {}) {
   const calls = [];
   const searches = [];
+  const clockTimers = timers();
   let time = 0;
   const { GoogleQuotaSources, GoogleReader } = load("src/readers/google.ts", {
     Gio: {
       File: {
         prototype: {},
         new_for_path: (program) => ({
-          query_info: () => ({ get_attribute_string: () => identify(program) }),
+          query_info: () => ({
+            get_attribute_string: () => identify(program),
+            get_etag: () => version(program),
+          }),
         }),
       },
       FileQueryInfoFlags: { NONE: 0 },
     },
     GLib: {
+      ...clockTimers,
       get_home_dir: () => home,
       get_monotonic_time: () => time,
       canonicalize_filename: (program) => program,
@@ -77,6 +83,7 @@ function setup({
     sources,
     calls,
     searches,
+    clockTimers,
     setTime: (next) => (time = next),
   };
 }
@@ -257,6 +264,55 @@ test("replacing a running executable waits for cancellation before dispatching t
   assert.equal(calls.length, 2);
   reader.destroy();
   added.destroy();
+});
+
+test("rewriting agy without changing its inode invalidates an existing quota snapshot", async () => {
+  let etag = "first-version";
+  const { reader, calls } = setup({ identify: () => "same-inode", version: () => etag });
+  const first = await reader.read();
+  etag = "new-version";
+  assert.notEqual(await reader.read(), first);
+  assert.equal(calls.length, 2);
+  reader.destroy();
+});
+
+test("queued probes expire before starting and subprocess timeouts use the remaining budget", async () => {
+  let finishFirst;
+  let started = 0;
+  const { reader, createReader, calls, clockTimers, setTime } = setup({
+    run: () => {
+      started++;
+      if (started === 1) {
+        return new Promise((resolve) => {
+          finishFirst = resolve;
+        });
+      }
+      return { stdout: usageJson };
+    },
+  });
+  const first = reader.read();
+  const waiting = createReader({ id: "google-waiting", cliPath: "/waiting/agy" });
+  const expired = waiting.read();
+  const [waitTimer] = clockTimers.sources.keys();
+
+  setTime(10_000_000);
+  const later = createReader({ id: "google-later", cliPath: "/later/agy" });
+  const next = later.read();
+  setTime(30_000_000);
+  clockTimers.fire(waitTimer);
+  assert.equal((await expired).status, "error");
+  assert.equal(calls.length, 1);
+
+  finishFirst({ stdout: usageJson });
+  await first;
+  assert.equal((await next).status, "partial");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].args[0], "/later/agy");
+  assert.equal(calls[1].options.timeoutSeconds, 10);
+  assert.equal(clockTimers.sources.size, 0);
+  reader.destroy();
+  waiting.destroy();
+  later.destroy();
 });
 
 test("an immediate remount keeps the quota snapshot and explicit disable clears it", async () => {

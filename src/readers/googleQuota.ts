@@ -33,12 +33,12 @@ export interface GoogleExecutable {
 export function resolveGoogleExecutable(path: string): GoogleExecutable {
   try {
     const info = Gio.File.new_for_path(path).query_info(
-      "id::file",
+      "id::file,etag::value",
       Gio.FileQueryInfoFlags.NONE,
       null,
     );
     const identity = info.get_attribute_string("id::file");
-    if (identity) return { path, identity };
+    if (identity) return { path, identity: JSON.stringify([identity, info.get_etag()]) };
   } catch {
     // The executable can disappear after path lookup.
   }
@@ -92,19 +92,39 @@ function cliBlockingMessage(error: unknown): string | null {
 export class GoogleQuotaQueue {
   private readonly _tails = new Map<string, Promise<void>>();
 
-  async run<T>(home: string, probe: () => Promise<T>): Promise<T> {
+  async run<T>(home: string, probe: (deadline: number) => Promise<T>): Promise<T | null> {
+    const deadline = GLib.get_monotonic_time() + CLI_TIMEOUT_SECONDS * 1_000_000;
     const previous = this._tails.get(home);
-    const result = previous ? previous.then(probe) : probe();
+    let timer: number | null = null;
+    let expired = false;
+    const start = async () => {
+      if (timer !== null) {
+        GLib.Source.remove(timer);
+        timer = null;
+      }
+      if (expired || GLib.get_monotonic_time() >= deadline) return null;
+      return probe(deadline);
+    };
+    const result = previous ? previous.then(start) : start();
     const settled = result.then(
       () => undefined,
       () => undefined,
     );
     this._tails.set(home, settled);
-    try {
-      return await result;
-    } finally {
+    void settled.then(() => {
       if (this._tails.get(home) === settled) this._tails.delete(home);
-    }
+    });
+
+    if (!previous) return result;
+    const waitExpiry = new Promise<null>((resolve) => {
+      timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLI_TIMEOUT_SECONDS * 1000, () => {
+        timer = null;
+        expired = true;
+        resolve(null);
+        return GLib.SOURCE_REMOVE;
+      });
+    });
+    return Promise.race([result, waitExpiry]);
   }
 }
 
@@ -140,8 +160,8 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
     }
 
     const paths = new Set([executable.path]);
-    const pending = this._runRead(CLI_PATHS_TRIED, (cancellable) =>
-      this.queue.run(this.home, async () => {
+    const pending = this._runRead(CLI_PATHS_TRIED, async (cancellable) => {
+      const queued = await this.queue.run(this.home, async (deadline) => {
         this._assertActive(cancellable);
         const path = Array.from(paths).find((candidate) => {
           const resolved = GLib.find_program_in_path(candidate);
@@ -150,15 +170,19 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
           );
         });
         if (!path) return this._errorResult(cliNotFoundMessage(), CLI_PATHS_TRIED);
-        const result = await this._probeUsage(path, cancellable);
+        const timeoutMs = Math.floor((deadline - GLib.get_monotonic_time()) / 1000);
+        if (timeoutMs <= 0) return null;
+        const result = await this._probeUsage(path, cancellable, timeoutMs / 1000);
         this._assertActive(cancellable);
         this._recentProbe = {
           result,
           refreshAt: GLib.get_monotonic_time() + CLI_REFRESH_INTERVAL_US,
         };
         return this._resolveProbeResult(result);
-      }),
-    );
+      });
+      this._assertActive(cancellable);
+      return this._resolveProbeResult(queued);
+    });
     this._pending = { result: pending, paths };
     try {
       return await pending;
@@ -180,13 +204,14 @@ export class GoogleQuotaSource extends ScopedReader<"google"> {
   private async _probeUsage(
     path: string,
     cancellable: Gio.Cancellable,
+    timeoutSeconds: number,
   ): Promise<ReaderResult | null> {
     let stdout: string;
     try {
       ({ stdout } = await runSubprocess([path, ...CLI_USAGE_ARGS], {
         cwd: this.home,
         env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true", LC_ALL: "C" },
-        timeoutSeconds: CLI_TIMEOUT_SECONDS,
+        timeoutSeconds,
         cancellable,
       }));
     } catch (error) {
