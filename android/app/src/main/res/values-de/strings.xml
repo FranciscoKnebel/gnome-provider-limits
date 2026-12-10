@@ -102,4 +102,20 @@
     <string name="settings_save_error">Die Einstellungen konnten nicht gespeichert werden.</string>
     <string name="settings_poll_bounds">%1$d bis %2$d Sekunden</string>
     <string name="settings_apply">Anwenden</string>
+    <string name="widget_monitor">Monitor-Widget</string>
+    <string name="widget_monitor_description">Nutzung, Zustand und Zurücksetzungszeit für einen Monitor.</string>
+    <string name="widget_configure">Widget konfigurieren</string>
+    <string name="widget_revoked">Zugriff widerrufen</string>
+    <string name="widget_pair_again">Erneut koppeln</string>
+    <string name="widget_waiting">Monitordaten werden abgerufen</string>
+    <string name="widget_open_app">App öffnen</string>
+    <string name="widget_remaining_percent">%1$s übrig</string>
+    <string name="widget_reset_at">Zurücksetzung: %1$s</string>
+    <string name="widget_stale_at">Veraltet · %1$s</string>
+    <string name="widget_pair_first">Kopple einen Desktop, um dieses Widget zu konfigurieren.</string>
+    <string name="widget_select_monitor">Monitor auswählen</string>
+    <string name="widget_selection_missing">Dieser Monitor ist nicht verfügbar. Wähle einen anderen.</string>
+    <string name="widget_show_reset">Zurücksetzungszeiten anzeigen</string>
+    <string name="widget_save">Widget speichern</string>
+    <string name="widget_save_error">Das Widget konnte nicht gespeichert werden. Prüfe den gekoppelten Desktop und den Monitor.</string>
 </resources>

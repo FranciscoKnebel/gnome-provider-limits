@@ -102,4 +102,20 @@
     <string name="settings_save_error">No se pudieron guardar los ajustes.</string>
     <string name="settings_poll_bounds">De %1$d a %2$d segundos</string>
     <string name="settings_apply">Aplicar</string>
+    <string name="widget_monitor">Widget de monitor</string>
+    <string name="widget_monitor_description">Uso, estado y hora de restablecimiento de un monitor.</string>
+    <string name="widget_configure">Configurar widget</string>
+    <string name="widget_revoked">Acceso revocado</string>
+    <string name="widget_pair_again">Vincular de nuevo</string>
+    <string name="widget_waiting">Esperando datos del monitor</string>
+    <string name="widget_open_app">Abrir aplicación</string>
+    <string name="widget_remaining_percent">Queda %1$s</string>
+    <string name="widget_reset_at">Restablecimiento: %1$s</string>
+    <string name="widget_stale_at">Desactualizado · %1$s</string>
+    <string name="widget_pair_first">Vincula un escritorio para configurar este widget.</string>
+    <string name="widget_select_monitor">Elegir un monitor</string>
+    <string name="widget_selection_missing">Este monitor no está disponible. Elige otro.</string>
+    <string name="widget_show_reset">Mostrar horas de restablecimiento</string>
+    <string name="widget_save">Guardar widget</string>
+    <string name="widget_save_error">No se pudo guardar el widget. Comprueba el escritorio vinculado y el monitor.</string>
 </resources>

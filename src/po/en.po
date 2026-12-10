@@ -1262,3 +1262,67 @@ msgstr "%1$d to %2$d seconds"
 #: android/app/src/main/res/values/strings.xml:104
 msgid "Apply"
 msgstr "Apply"
+
+#: android/app/src/main/res/values/strings.xml:105
+msgid "Monitor widget"
+msgstr "Monitor widget"
+
+#: android/app/src/main/res/values/strings.xml:106
+msgid "Usage, health and reset time for one Monitor."
+msgstr "Usage, health and reset time for one Monitor."
+
+#: android/app/src/main/res/values/strings.xml:107
+msgid "Configure widget"
+msgstr "Configure widget"
+
+#: android/app/src/main/res/values/strings.xml:108
+msgid "Access revoked"
+msgstr "Access revoked"
+
+#: android/app/src/main/res/values/strings.xml:109
+msgid "Pair again"
+msgstr "Pair again"
+
+#: android/app/src/main/res/values/strings.xml:110
+msgid "Waiting for Monitor data"
+msgstr "Waiting for Monitor data"
+
+#: android/app/src/main/res/values/strings.xml:111
+msgid "Open app"
+msgstr "Open app"
+
+#: android/app/src/main/res/values/strings.xml:112
+msgid "%1$s left"
+msgstr "%1$s left"
+
+#: android/app/src/main/res/values/strings.xml:113
+msgid "Reset at %1$s"
+msgstr "Reset at %1$s"
+
+#: android/app/src/main/res/values/strings.xml:114
+msgid "Stale · %1$s"
+msgstr "Stale · %1$s"
+
+#: android/app/src/main/res/values/strings.xml:115
+msgid "Pair a desktop to configure this widget."
+msgstr "Pair a desktop to configure this widget."
+
+#: android/app/src/main/res/values/strings.xml:116
+msgid "Choose a Monitor"
+msgstr "Choose a Monitor"
+
+#: android/app/src/main/res/values/strings.xml:117
+msgid "This Monitor is unavailable. Choose another."
+msgstr "This Monitor is unavailable. Choose another."
+
+#: android/app/src/main/res/values/strings.xml:118
+msgid "Show reset times"
+msgstr "Show reset times"
+
+#: android/app/src/main/res/values/strings.xml:119
+msgid "Save widget"
+msgstr "Save widget"
+
+#: android/app/src/main/res/values/strings.xml:120
+msgid "Could not save the widget. Check the paired desktop and Monitor."
+msgstr "Could not save the widget. Check the paired desktop and Monitor."

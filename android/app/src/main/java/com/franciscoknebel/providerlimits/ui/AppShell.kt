@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +43,10 @@ import com.franciscoknebel.providerlimits.data.snapshot.UsageState
 import com.franciscoknebel.providerlimits.di.LocalAppContainer
 import com.franciscoknebel.providerlimits.ui.pairing.PairingScreen
 import com.franciscoknebel.providerlimits.ui.settings.SettingsScreen
+import com.franciscoknebel.providerlimits.widgets.WidgetLaunch
+import com.franciscoknebel.providerlimits.widgets.configuredMonitorFor
+import com.franciscoknebel.providerlimits.widgets.isSingleMonitorWidget
+import java.io.IOException
 
 private enum class Destination(val route: String, @get:StringRes val title: Int) {
     Setup("setup", R.string.setup_title),
@@ -52,7 +57,8 @@ private enum class Destination(val route: String, @get:StringRes val title: Int)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell(showDisabled: Boolean) {
+internal fun AppShell(showDisabled: Boolean, requestedWidget: WidgetLaunch? = null, onWidgetHandled: () -> Unit = {}) {
+    val context = LocalContext.current
     val container = LocalAppContainer.current
     val pairing = container.pairing
     val snapshots = container.snapshots
@@ -66,14 +72,36 @@ fun AppShell(showDisabled: Boolean) {
 
     val activeServer = server.takeUnless { repositoryState.usage == UsageState.Unauthorized }
     var routedDevice by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(activeServer, repositoryState.sessionLoaded) {
+    LaunchedEffect(activeServer, repositoryState.sessionLoaded, requestedWidget) {
         val device = activeServer?.let { "${it.serverId}\n${it.baseUrl}\n${it.deviceId}\n${it.pairedAt}" }
-        if (!repositoryState.sessionLoaded || device == routedDevice) return@LaunchedEffect
-        routedDevice = device
-        val destination = if (activeServer == null) Destination.Setup else Destination.Monitors
-        nav.navigate(destination.route) {
-            popUpTo(nav.graph.id) { inclusive = true }
-            launchSingleTop = true
+        if (!repositoryState.sessionLoaded) return@LaunchedEffect
+        if (device != routedDevice) {
+            routedDevice = device
+            val destination = if (activeServer == null) Destination.Setup else Destination.Monitors
+            nav.navigate(destination.route) {
+                popUpTo(nav.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+        if (requestedWidget != null) {
+            val valid = isSingleMonitorWidget(context, requestedWidget.id)
+            if (valid && requestedWidget.repair && activeServer == null) {
+                nav.navigate(Destination.Setup.route) {
+                    popUpTo(nav.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
+            } else if (valid && !requestedWidget.repair && activeServer != null) {
+                val monitor = try {
+                    container.widgets.configurations.read(requestedWidget.id).configuredMonitorFor(activeServer)
+                } catch (_: IOException) {
+                    null
+                }
+                if (monitor != null) nav.navigate("monitors/${Uri.encode(monitor)}") {
+                    popUpTo(Destination.Monitors.route)
+                    launchSingleTop = true
+                }
+            }
+            onWidgetHandled()
         }
     }
 

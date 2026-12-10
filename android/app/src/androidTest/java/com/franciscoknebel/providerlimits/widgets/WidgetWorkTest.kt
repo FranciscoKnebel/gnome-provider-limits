@@ -2,7 +2,10 @@ package com.franciscoknebel.providerlimits.widgets
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.Configuration
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -22,6 +25,11 @@ class WidgetWorkTest {
         val manager = WorkManager.getInstance(context)
         val work = WidgetWork(manager)
         try {
+            val previous = PeriodicWorkRequestBuilder<WidgetSnapshotWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            manager.enqueueUniquePeriodicWork(WIDGET_PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP, previous)
+                .result.get(5, TimeUnit.SECONDS)
             repeat(4) {
                 work.schedulePeriodic().result.get(5, TimeUnit.SECONDS)
                 work.requestRefresh().result.get(5, TimeUnit.SECONDS)
@@ -29,8 +37,9 @@ class WidgetWorkTest {
 
             val periodic = manager.getWorkInfosForUniqueWork(WIDGET_PERIODIC_WORK).get(5, TimeUnit.SECONDS).single()
             val refresh = manager.getWorkInfosForUniqueWork(WIDGET_REFRESH_WORK).get(5, TimeUnit.SECONDS).single()
+            assertEquals(previous.id, periodic.id)
             assertEquals(TimeUnit.MINUTES.toMillis(15), periodic.periodicityInfo?.repeatIntervalMillis)
-            assertEquals(NetworkType.CONNECTED, periodic.constraints.requiredNetworkType)
+            assertEquals(NetworkType.NOT_REQUIRED, periodic.constraints.requiredNetworkType)
             assertEquals(NetworkType.CONNECTED, refresh.constraints.requiredNetworkType)
             assertNull(refresh.periodicityInfo)
             assertEquals(0, refresh.runAttemptCount)

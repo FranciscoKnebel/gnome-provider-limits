@@ -1262,3 +1262,67 @@ msgstr "%1$d a %2$d segundos"
 #: android/app/src/main/res/values/strings.xml:104
 msgid "Apply"
 msgstr "Aplicar"
+
+#: android/app/src/main/res/values/strings.xml:105
+msgid "Monitor widget"
+msgstr "Widget de monitor"
+
+#: android/app/src/main/res/values/strings.xml:106
+msgid "Usage, health and reset time for one Monitor."
+msgstr "Uso, estado e horário de reinício de um monitor."
+
+#: android/app/src/main/res/values/strings.xml:107
+msgid "Configure widget"
+msgstr "Configurar widget"
+
+#: android/app/src/main/res/values/strings.xml:108
+msgid "Access revoked"
+msgstr "Acesso revogado"
+
+#: android/app/src/main/res/values/strings.xml:109
+msgid "Pair again"
+msgstr "Parear novamente"
+
+#: android/app/src/main/res/values/strings.xml:110
+msgid "Waiting for Monitor data"
+msgstr "Aguardando dados do monitor"
+
+#: android/app/src/main/res/values/strings.xml:111
+msgid "Open app"
+msgstr "Abrir app"
+
+#: android/app/src/main/res/values/strings.xml:112
+msgid "%1$s left"
+msgstr "%1$s restante"
+
+#: android/app/src/main/res/values/strings.xml:113
+msgid "Reset at %1$s"
+msgstr "Reinício às %1$s"
+
+#: android/app/src/main/res/values/strings.xml:114
+msgid "Stale · %1$s"
+msgstr "Desatualizado · %1$s"
+
+#: android/app/src/main/res/values/strings.xml:115
+msgid "Pair a desktop to configure this widget."
+msgstr "Pareie um desktop para configurar este widget."
+
+#: android/app/src/main/res/values/strings.xml:116
+msgid "Choose a Monitor"
+msgstr "Escolher um monitor"
+
+#: android/app/src/main/res/values/strings.xml:117
+msgid "This Monitor is unavailable. Choose another."
+msgstr "Este monitor está indisponível. Escolha outro."
+
+#: android/app/src/main/res/values/strings.xml:118
+msgid "Show reset times"
+msgstr "Mostrar horários de reinício"
+
+#: android/app/src/main/res/values/strings.xml:119
+msgid "Save widget"
+msgstr "Salvar widget"
+
+#: android/app/src/main/res/values/strings.xml:120
+msgid "Could not save the widget. Check the paired desktop and Monitor."
+msgstr "Não foi possível salvar o widget. Verifique o desktop pareado e o monitor."

@@ -21,6 +21,7 @@ internal data class WidgetConfiguration(
     val monitorIds: List<String>,
     val fieldSelection: Map<String, List<String>> = emptyMap(),
     val theme: ThemeMode = ThemeMode.System,
+    val showResetTime: Boolean = true,
 )
 
 private val Context.widgetPreferences by preferencesDataStore(
