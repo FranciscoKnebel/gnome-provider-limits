@@ -22,8 +22,9 @@ class RemoteOrigin private constructor(internal val url: HttpUrl) {
         fun parse(value: String): RemoteOrigin? {
             val uri = parseUri(value) ?: return null
             val host = uri.host ?: return null
+            val scheme = uri.scheme?.lowercase() ?: return null
             if (
-                !uri.scheme.equals("http", ignoreCase = true) ||
+                (scheme != "http" && scheme != "https") ||
                 uri.port !in 1..65535 ||
                 uri.rawUserInfo != null ||
                 uri.rawQuery != null ||
@@ -32,7 +33,7 @@ class RemoteOrigin private constructor(internal val url: HttpUrl) {
             ) return null
 
             return try {
-                RemoteOrigin(HttpUrl.Builder().scheme("http").host(host).port(uri.port).build())
+                RemoteOrigin(HttpUrl.Builder().scheme(scheme).host(host).port(uri.port).build())
             } catch (_: IllegalArgumentException) {
                 null
             }

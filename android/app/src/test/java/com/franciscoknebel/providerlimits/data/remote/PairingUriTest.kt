@@ -43,13 +43,13 @@ class PairingUriTest {
     }
 
     @Test
-    fun normalizesOnlyHttpOriginsWithAnExplicitPort() {
+    fun normalizesHttpAndHttpsOriginsWithAnExplicitPort() {
         assertEquals("http://desktop.local:47821", RemoteOrigin.parse("HTTP://Desktop.Local:47821/").toString())
         assertEquals("http://desktop.local:80", RemoteOrigin.parse("http://desktop.local:80").toString())
+        assertEquals("https://desktop.local:443", RemoteOrigin.parse("https://desktop.local:443/").toString())
         for (origin in listOf(
             "http://desktop.local",
             "http://desktop.local:65536",
-            "https://desktop.local:47821",
             "http://desktop.local:47821/usage",
             "http://desktop.local:47821/?mode=test",
             "http://user@desktop.local:47821",

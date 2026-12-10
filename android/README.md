@@ -4,10 +4,13 @@ The Android Client is a single Kotlin and Jetpack Compose application module
 with package and application ID `com.franciscoknebel.providerlimits`. The minimum
 SDK is 26. The compile and target SDK are 36.
 
-The initial app opens on Setup and includes placeholder Monitor list and detail
-screens. Settings can switch between System, Light and Dark. Android 12 and
-newer use the device's dynamic colors. Pairing and widgets arrive in subsequent
-changes.
+To pair, open **Mobile** in the extension preferences, enable the server and
+generate a QR. Tap **Scan QR code** in the app, allow camera access, and confirm
+the desktop address. Use a trusted LAN or a VPN. After pairing, the app opens
+the Monitor list. Monitor data and widgets arrive in subsequent stack layers.
+
+Settings can switch between System, Light and Dark, re-pair, or forget the
+server. Android 12 and newer use the device's dynamic colors.
 
 ## Build and test
 
@@ -25,6 +28,9 @@ To install a debug build on a connected device or emulator:
 "$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Run the Android Keystore test on a connected device or emulator with
+`./gradlew connectedDebugAndroidTest`.
+
 The Android GitHub Actions workflow runs the same checks after Android or API
 fixture changes and uploads the debug APK.
 
@@ -34,7 +40,9 @@ exercises the six operations without contacting a desktop or Provider.
 The client sends requests to the origin selected during pairing. It disables
 HTTP redirects, HTTP proxies and automatic connection retries. A device
 token is read per authenticated request through the token source interface.
-The secure store and pairing UI are added in the next stack layer.
+The app stores the token as an AES-GCM blob in DataStore, with the key held in
+Android Keystore. The pairing record is excluded from cloud backup and device
+transfer. A 401 clears the matching pairing and returns to Setup.
 
 ## Versioning
 
