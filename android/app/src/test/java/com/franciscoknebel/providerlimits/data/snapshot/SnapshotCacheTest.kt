@@ -46,6 +46,21 @@ class SnapshotCacheTest {
     }
 
     @Test
+    fun failureAndRetryDeadlineSurviveReopeningWithTheLastSnapshot() = runBlocking {
+        val retryUntil = snapshot.fetchedAt + 35_000
+        useCache {
+            it.save(identity, snapshot)
+            it.markFailure(identity, SnapshotProblem.RateLimited, retryUntil)
+        }
+        useCache {
+            assertEquals(StoredUsage(), it.readState(identity.copy(deviceId = "old-device")))
+            assertEquals(StoredUsage(snapshot, SnapshotProblem.RateLimited, retryUntil), it.readState(identity))
+            it.save(identity, snapshot)
+            assertEquals(StoredUsage(snapshot), it.readState(identity))
+        }
+    }
+
+    @Test
     fun capIsAppliedToTheEncodedCacheAndAnOversizeSnapshotReplacesOldData() = runBlocking {
         useCache {
             it.save(identity, snapshot)

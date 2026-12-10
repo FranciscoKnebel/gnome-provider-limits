@@ -7,6 +7,8 @@ import javax.crypto.KeyGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -77,6 +79,38 @@ class PairingStorageTest {
             assertNull(store.server.first())
         } finally {
             scope.cancel()
+        }
+    }
+
+    @Test
+    fun revocationPersistsWithoutADeviceTokenUntilTheNextSuccessfulPairing() = runBlocking {
+        val file = File(directory.root, "paired_server.preferences_pb")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val saved = PreferencesPairingStore(PreferenceDataStoreFactory.create(scope = scope) { file }, cipher)
+        try {
+            saved.save(server, testCredential())
+            assertTrue(saved.clear(server, revoked = true))
+        } finally {
+            checkNotNull(scope.coroutineContext[Job]).cancelAndJoin()
+        }
+
+        val reopenedScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val reopened = PreferencesPairingStore(
+                PreferenceDataStoreFactory.create(scope = reopenedScope) { file },
+                cipher,
+            )
+            assertEquals(PairingState(null, revoked = true), reopened.pairingState.first())
+            assertNull(reopened.readToken(server))
+            val manager = PairingManager(reopened, "Test phone", "1.0", reopenedScope)
+            manager.restoreNotice()
+            assertEquals(PairingProblem.Revoked, manager.notice.value)
+
+            val replacement = server.copy(deviceId = "replacement")
+            reopened.save(replacement, testCredential())
+            assertEquals(PairingState(replacement), reopened.pairingState.first())
+        } finally {
+            checkNotNull(reopenedScope.coroutineContext[Job]).cancelAndJoin()
         }
     }
 
