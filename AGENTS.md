@@ -58,6 +58,18 @@ npm run pack                 # build + compile schemas + gnome-extensions pack
 npm run install:local        # pack + gnome-extensions install --force
 ```
 
+### Android Client
+
+Use JDK 21 and Android SDK Platform 36 with Build Tools 36.0.0. Set
+`JAVA_HOME` and `ANDROID_HOME`, then run the Android checks:
+
+```bash
+cd android
+./gradlew lintDebug testDebugUnitTest assembleDebug
+```
+
+See [the Android README](android/README.md) for installation and versioning.
+
 ### Landing page (GitHub Pages)
 
 The site lives in `pages/` and is deployed by the `gh-pages` job in
