@@ -381,7 +381,7 @@ export default class ProviderLimitsExtension extends Extension {
     const settings = this.getSettings();
     this._selfHealLanguage(settings);
     this._settings = settings;
-    const mobileController = new RemoteApiController(settings);
+    const mobileController = new RemoteApiController(settings, this.path);
     this._mobileController = mobileController;
     const generation = ++this._enableGeneration;
     let languageChangedDuringStartup = false;

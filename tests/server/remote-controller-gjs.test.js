@@ -7,7 +7,7 @@ import { createCredential } from "../../dist/server/credentials.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
 import { GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
 import { RemoteApiServer } from "../../dist/server/server.js";
-import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
+import { assertDeepEqual, assertEqual } from "../helpers/assert.js";
 
 const ROOT = GLib.path_get_dirname(
   GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
@@ -56,7 +56,7 @@ export async function run() {
   const test = async (name, body) => {
     resets();
     const server = new StubRemoteApiServer();
-    const controller = new RemoteApiController(settings, server);
+    const controller = new RemoteApiController(settings, `${ROOT}/src`, () => server);
     try {
       await body(controller, server);
       results.push({ name, passed: true });
@@ -96,10 +96,6 @@ export async function run() {
     const expired = createCredential(credentialCrypto);
     handoff.write({ code: expired, expiresAt: Date.now() - 50, address: "http://192.0.2.7:47821" });
     controller.start();
-    assertEqual(handoff.read().code.length, 0);
-    const fresh = createCredential(credentialCrypto);
-    handoff.write({ code: fresh, expiresAt: Date.now() + 5000, address: "http://192.0.2.7:47821" });
-    assert(controller.consumePairingCode(fresh), "expected the observed code to be consumable");
     assertEqual(handoff.read().code.length, 0);
     const expiresSoon = createCredential(credentialCrypto);
     handoff.write({

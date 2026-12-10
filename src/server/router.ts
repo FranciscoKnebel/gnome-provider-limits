@@ -45,6 +45,10 @@ export function handleRoute(route: ApiRoute): ApiResponse {
   }
   if (route.path === "/api/v1/pair")
     return apiError(403, "pairing_disabled", "Pairing is disabled.");
+  return unauthorizedResponse();
+}
+
+export function unauthorizedResponse(): ApiResponse {
   return apiError(401, "unauthorized", "Missing or invalid device token.", {
     "WWW-Authenticate": "Bearer",
   });
