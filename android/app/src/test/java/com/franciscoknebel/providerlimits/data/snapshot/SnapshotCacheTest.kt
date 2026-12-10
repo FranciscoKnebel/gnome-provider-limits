@@ -1,0 +1,60 @@
+package com.franciscoknebel.providerlimits.data.snapshot
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.franciscoknebel.providerlimits.data.remote.ContractFixtures
+import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class SnapshotCacheTest {
+    @get:Rule val directory = TemporaryFolder()
+
+    private val identity = SnapshotIdentity("server", "http://127.0.0.1:47821", "device", "0.1.0")
+    private val response = ContractFixtures.decode("usage", MonitorsResponse.serializer())
+    private val snapshot = UsageSnapshot(response, response.serverTime, 50, "etag")
+
+    @Test
+    fun reopensTheSameSnapshotAndPurgesItAfterAnUpgrade() = runBlocking {
+        useCache { it.save(identity, snapshot) }
+        useCache {
+            assertEquals(snapshot, it.load(identity))
+            assertNull(it.load(identity.copy(appVersion = "0.2.0")))
+            assertNull(it.load(identity))
+        }
+    }
+
+    @Test
+    fun capIsAppliedToTheEncodedCacheAndAnOversizeSnapshotReplacesOldData() = runBlocking {
+        useCache {
+            it.save(identity, snapshot)
+            assertEquals(snapshot, it.load(identity))
+            val large = response.copy(monitors = listOf(response.monitors.first().copy(displayName = "x".repeat(512 * 1024))))
+            it.save(identity, snapshot.copy(response = large))
+            assertNull(it.load(identity))
+            assertTrue(cacheFile.length() < 512L * 1024)
+        }
+    }
+
+    private val cacheFile get() = File(directory.root, "usage_snapshot.preferences_pb")
+
+    private suspend fun useCache(block: suspend (PreferencesSnapshotCache) -> Unit) {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val cache = PreferencesSnapshotCache(PreferenceDataStoreFactory.create(scope = scope) { cacheFile })
+        try {
+            block(cache)
+        } finally {
+            checkNotNull(scope.coroutineContext[Job]).cancelAndJoin()
+        }
+    }
+}
