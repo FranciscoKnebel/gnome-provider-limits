@@ -28,6 +28,14 @@ To install a debug build on a connected device or emulator:
 The Android GitHub Actions workflow runs the same checks after Android or API
 fixture changes and uploads the debug APK.
 
+The Remote API tests use the shared JSON examples under
+[api/examples](../api/examples) directly as test resources. MockWebServer
+exercises the six operations without contacting a desktop or Provider.
+The client sends requests to the origin selected during pairing. It disables
+HTTP redirects, HTTP proxies and automatic connection retries. A device
+token is read per authenticated request through the token source interface.
+The secure store and pairing UI are added in the next stack layer.
+
 ## Versioning
 
 The initial version is `0.1.0` with version code `1`. Both values are in

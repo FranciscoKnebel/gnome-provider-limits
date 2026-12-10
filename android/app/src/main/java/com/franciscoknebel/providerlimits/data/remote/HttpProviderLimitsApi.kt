@@ -1,0 +1,181 @@
+package com.franciscoknebel.providerlimits.data.remote
+
+import com.franciscoknebel.providerlimits.BuildConfig
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.Proxy
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+
+internal val apiJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+class HttpProviderLimitsApi(
+    private val origin: RemoteOrigin,
+    private val tokenSource: DeviceTokenSource,
+) : ProviderLimitsApi {
+    private val client = OkHttpClient.Builder()
+        .proxy(Proxy.NO_PROXY)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .addInterceptor(DeviceAuthorizationInterceptor)
+        .build()
+
+    override suspend fun health(etag: String?): ApiResult<HealthResponse> =
+        get("health", etag, HealthResponse.serializer(), authenticated = false)
+
+    override suspend fun pair(request: PairRequest): ApiResult<PairResponse> {
+        val body = apiJson.encodeToString(PairRequest.serializer(), request).toRequestBody(jsonMediaType)
+        val result = send(requestFor("pair").post(body).build(), PairResponse.serializer())
+        if (result is ApiResult.Success && (
+            !isIdentifier(result.value.deviceId) || !isIdentifier(result.value.serverId) ||
+                !isCredential(result.value.deviceToken)
+            )
+        ) return ApiResult.Failure(ApiFailure.InvalidResponse)
+        return result
+    }
+
+    override suspend fun info(etag: String?): ApiResult<InfoResponse> =
+        get("info", etag, InfoResponse.serializer())
+
+    override suspend fun monitors(etag: String?): ApiResult<MonitorsResponse> =
+        get("monitors", etag, MonitorsResponse.serializer())
+
+    override suspend fun monitor(id: String, etag: String?): ApiResult<MonitorResponse> {
+        if (!monitorId.matches(id)) return ApiResult.Failure(ApiFailure.InvalidRequest)
+        return get("monitors/$id", etag, MonitorResponse.serializer())
+    }
+
+    override suspend fun usage(etag: String?): ApiResult<UsageResponse> =
+        get("usage", etag, MonitorsResponse.serializer())
+
+    private suspend fun <T : VersionedResponse> get(
+        route: String,
+        etag: String?,
+        serializer: DeserializationStrategy<T>,
+        authenticated: Boolean = true,
+    ): ApiResult<T> {
+        val request = requestFor(route)
+        if (etag != null) request.header("If-None-Match", etag)
+        if (authenticated) {
+            tokenSource.readToken()?.takeIf(::isCredential)?.let { token ->
+                request.tag(DeviceAuthorization::class.java, DeviceAuthorization(token))
+            }
+        }
+        return send(request.build(), serializer)
+    }
+
+    private fun requestFor(route: String): Request.Builder = Request.Builder()
+        .url(origin.url.newBuilder().addPathSegments("api/v1/$route").build())
+        .header("User-Agent", "ProviderLimits-Android/${BuildConfig.VERSION_NAME}")
+        .header("Accept", "application/json")
+
+    private suspend fun <T : VersionedResponse> send(
+        request: Request,
+        serializer: DeserializationStrategy<T>,
+    ): ApiResult<T> = suspendCancellableCoroutine { continuation ->
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resume(networkFailure(e))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val result = try {
+                    response.use { readResponse(it, serializer) }
+                } catch (_: SerializationException) {
+                    ApiResult.Failure(ApiFailure.InvalidResponse)
+                } catch (error: IOException) {
+                    networkFailure(error)
+                }
+                continuation.resume(result)
+            }
+        })
+    }
+
+    private fun <T : VersionedResponse> readResponse(
+        response: Response,
+        serializer: DeserializationStrategy<T>,
+    ): ApiResult<T> {
+        val etag = response.header("ETag")
+        return when {
+            response.code == 304 && response.request.method == "GET" -> ApiResult.NotModified(etag)
+            response.code != 200 -> ApiResult.Failure(response.toFailure())
+            else -> {
+                val value = apiJson.decodeFromString(serializer, response.body.string())
+                if (value.apiVersion == 1) ApiResult.Success(value, etag)
+                else ApiResult.Failure(ApiFailure.UnsupportedVersion)
+            }
+        }
+    }
+
+    private companion object {
+        val jsonMediaType = "application/json".toMediaType()
+        val monitorId = Regex("[A-Za-z0-9_-]+")
+    }
+}
+
+private class DeviceAuthorization(val token: String) {
+    override fun toString(): String = "DeviceAuthorization(redacted)"
+}
+
+private object DeviceAuthorizationInterceptor : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val authorization = request.tag(DeviceAuthorization::class.java) ?: return chain.proceed(request)
+        return chain.proceed(
+            request.newBuilder()
+                .header("Authorization", "Bearer ${authorization.token}")
+                .tag(DeviceAuthorization::class.java, null)
+                .build(),
+        )
+    }
+}
+
+private fun networkFailure(error: IOException): ApiResult.Failure = ApiResult.Failure(
+    if (error is InterruptedIOException) ApiFailure.Timeout else ApiFailure.Network,
+)
+
+private fun Response.toFailure(): ApiFailure.Http {
+    val kind = when (code) {
+        400 -> HttpFailureKind.BadRequest
+        401 -> HttpFailureKind.RePair
+        403 -> HttpFailureKind.Forbidden
+        404 -> HttpFailureKind.NotFound
+        405 -> HttpFailureKind.MethodNotAllowed
+        409 -> HttpFailureKind.DeviceLimit
+        410 -> HttpFailureKind.PairingExpired
+        413 -> HttpFailureKind.PayloadTooLarge
+        429 -> HttpFailureKind.RateLimited
+        in 500..599 -> HttpFailureKind.ServerError
+        else -> HttpFailureKind.UnexpectedStatus
+    }
+    val errorCode = try {
+        apiJson.decodeFromString(ErrorEnvelope.serializer(), body.string()).error.code
+    } catch (_: SerializationException) {
+        null
+    }
+    val retryAfter = if (code == 429) {
+        header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
+    } else null
+    return ApiFailure.Http(code, kind, errorCode, retryAfter)
+}
