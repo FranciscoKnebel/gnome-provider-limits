@@ -36,6 +36,17 @@
       <summary>Mobile server port</summary>
       <description>TCP port for the Remote API.</description>
     </key>
+    <key name="mobile-server-status" type="s">
+      <choices>
+        <choice value="stopped"/>
+        <choice value="listening"/>
+        <choice value="port-in-use"/>
+        <choice value="bind-failed"/>
+      </choices>
+      <default>'stopped'</default>
+      <summary>Mobile listener status</summary>
+      <description>Runtime status written by GNOME Shell for the Mobile preferences page.</description>
+    </key>
     <key name="mobile-server-id" type="s">
       <default>''</default>
       <summary>Mobile server ID</summary>

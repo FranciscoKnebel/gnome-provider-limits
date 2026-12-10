@@ -106,3 +106,7 @@ export function logError(message: string, error: unknown): void {
 export function logWarn(message: string, ...args: unknown[]): void {
   console.warn(`[provider-limits] ${message}`, ...args.map(errorSummary));
 }
+
+export function logDebug(message: string): void {
+  console.debug(`[provider-limits] ${message}`);
+}

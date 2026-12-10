@@ -338,6 +338,8 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   const added = [];
   const destroyed = [];
   let sqliteCacheCleared = 0;
+  let mobileStarts = 0;
+  let mobileStops = 0;
   let created = 0;
   const IndicatorStub = class {
     constructor(_extension, googleQuotaSources) {
@@ -353,6 +355,18 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   const { default: ExtensionClass } = load("src/extension.ts", {
     GObject: { registerClass: () => IndicatorStub },
     PanelMenu: { Button: StubExtension },
+    RemoteApiController: class {
+      constructor(extensionSettings) {
+        assert.equal(extensionSettings, settings);
+      }
+      start() {
+        assert.equal(added.at(-1)?.ind.id, created, "Mobile starts after the indicator is mounted");
+        mobileStarts++;
+      }
+      destroy() {
+        mobileStops++;
+      }
+    },
     Extension: class {
       constructor() {
         this.path = "/tmp/ext";
@@ -409,8 +423,11 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   assert.equal(added[1].ind.id, 2);
   assert.ok(added[0].ind.googleQuotaSources);
   assert.equal(added[1].ind.googleQuotaSources, added[0].ind.googleQuotaSources);
+  assert.equal(mobileStarts, 1, "moving the indicator preserves the Mobile listener");
+  assert.equal(mobileStops, 0);
 
   ext.disable();
+  assert.equal(mobileStops, 1);
   assert.deepEqual(destroyed, [1, 2]);
   assert.equal(sqliteCacheCleared, 1, "disable clears the SQLite cache");
 
@@ -418,5 +435,7 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(added.length, 3);
   assert.equal(added[2].ind.googleQuotaSources, added[0].ind.googleQuotaSources);
+  assert.equal(mobileStarts, 2);
   ext.disable();
+  assert.equal(mobileStops, 2);
 });
