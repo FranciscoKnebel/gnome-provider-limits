@@ -1,0 +1,117 @@
+# Mobile remote monitoring
+
+Provider Limits can share the latest usage snapshot from GNOME with an Android
+phone and its home-screen widgets. You choose which Monitors to share. Provider
+credentials and raw Provider responses stay on the desktop. The phone reads
+results from the desktop's existing Refresh cycle. It cannot configure
+Monitors or start a Provider Refresh.
+
+## Enable the server and check the address
+
+1. Enable Provider Limits in GNOME Extensions and open its preferences. You can
+   also open preferences from a terminal:
+
+   ```sh
+   gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
+   ```
+
+2. Open **Mobile** and turn on **Enable Mobile server**. The server is off by
+   default. Leave **Network scope** on **This computer only** for local testing,
+   or choose **Local network** to connect a phone.
+3. Keep **Port** at TCP 47821 or choose a free port. In **Local network** mode,
+   choose the desktop IPv4 address your phone can reach under **Pairing address**.
+   For Wi-Fi or Ethernet, select the address on the phone's network. Compare the
+   choices with the IPv4 addresses shown by `ip -4 -br addr` on the desktop.
+   For a VPN, choose the desktop's VPN address.
+4. Confirm that **Server status** shows the listener address and port. On the
+   desktop, you can test the default loopback address:
+
+   ```sh
+   curl --noproxy '*' --fail --silent --show-error --max-time 5 http://127.0.0.1:47821/api/v1/health
+   ```
+
+   A reachable listener returns HTTP 200 and `{"apiVersion":1,"status":"ok"}`.
+   In **Local network** mode, repeat the check from another device on the same
+   network that can run curl. Replace `127.0.0.1:47821` with the address shown
+   in **Server status**. This check needs no pairing.
+
+![Mobile preferences showing the pairing address and per-Monitor sharing switches](../pages/assets/images/mobile-preferences.png)
+
+## Pair a phone
+
+Keep the phone connected to the trusted LAN or VPN. In the desktop's **Mobile**
+tab, select **Generate pairing QR**. Open the pairing scanner in Provider Limits
+for Android and point it at the QR. The app accepts pairing only through its
+scanner. The code is valid for 120 seconds and can be exchanged once. Each device
+receives its own token so you can revoke it individually. Generate a fresh QR
+for each phone. Use **Cancel** if you change your mind or **Regenerate** if you
+need a new code.
+
+Under **Paired devices**, verify that the phone appears. The list shows device
+metadata and last use. Select **Revoke** next to a device or **Revoke all** to
+clear the list. A revoked device is refused on its next request and needs a new
+QR to reconnect.
+
+Under **Monitors on this phone**, turn off **Show on mobile** for each Monitor
+you want to hide from the app and widgets. The server omits it from subsequent
+snapshots, and its detail endpoint returns 404. A phone that is offline can
+still hold an older snapshot until it reconnects.
+
+## Firewall and VPN
+
+In **Local network** mode the listener binds to the desktop's IPv4 interfaces.
+The QR address controls where the phone connects. Use the desktop firewall to
+allow the selected TCP port only from trusted phones or their trusted subnet.
+The commands below use an example phone address of `192.168.1.42` and the
+default port. Substitute the actual source address and port.
+
+On a desktop using ufw:
+
+```sh
+sudo ufw allow proto tcp from 192.168.1.42 to any port 47821
+```
+
+On a desktop using firewalld, get the active zone and choose the one receiving
+traffic from the phone. In this example the zone is `home`. The first rule
+applies immediately and the second retains it across firewall reloads.
+
+```sh
+sudo firewall-cmd --get-active-zones
+rule='rule family="ipv4" source address="192.168.1.42" port port="47821" protocol="tcp" accept'
+sudo firewall-cmd --zone=home --add-rich-rule="$rule"
+sudo firewall-cmd --permanent --zone=home --add-rich-rule="$rule"
+```
+
+[Ubuntu firewall reference](https://documentation.ubuntu.com/security/security-features/network/firewall/)
+and [firewalld rich rule reference](https://firewalld.org/documentation/man-pages/firewalld.richlanguage.html).
+
+The extension uses plaintext HTTP. Outside a trusted LAN, join the phone and
+desktop to the same WireGuard or Tailscale network, allow the port from the
+phone's VPN address, and select the desktop's VPN IPv4 address before generating
+the QR. Keep the listener off the public internet and leave router port
+forwarding disabled. [WireGuard setup](https://www.wireguard.com/quickstart/)
+and [Tailscale device addresses](https://tailscale.com/docs/how-to/connect-to-devices).
+
+## Troubleshooting
+
+| Symptom                                         | What to check                                                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **This port is already in use**                 | Pick a different **Port**, verify **Server status**, and generate a QR with the new address and port. A phone paired to the old URL needs to pair again.            |
+| The phone cannot reach the address              | Check **Pairing address** against the desktop's Wi-Fi, Ethernet, or VPN address. Verify that **Local network** is selected and the firewall allows the chosen port. |
+| The phone is on a guest network or another VLAN | Move both devices to a trusted network with peer-to-peer connectivity or connect both to the same VPN. Client isolation on guest Wi-Fi can block the connection.    |
+| **Server status** is **Stopped**                | Enable Provider Limits in GNOME Extensions and turn on **Enable Mobile server** in **Mobile**.                                                                      |
+| The desktop is asleep                           | Wake the desktop and let the phone reconnect. The server runs in the GNOME Shell session.                                                                           |
+| The QR expired or was already used              | Generate a fresh QR and scan it within 120 seconds.                                                                                                                 |
+| The phone was revoked                           | Confirm the device is gone from **Paired devices**, then generate and scan a fresh QR.                                                                              |
+| Usage is stale                                  | Check the phone's connection and the Monitor's last update on the desktop. The app can fetch the current snapshot, and only the desktop runs the Provider Refresh.  |
+
+## Turn off mobile access
+
+Turn off **Enable Mobile server** to stop listening and cancel the pending QR.
+Paired devices remain on record so they can reconnect if you enable the server
+again. To also remove their access, select **Revoke all** and confirm. Remove
+any firewall rule for the Mobile port if you no longer need it.
+
+See the [Remote API reference](README.md) for endpoints and the
+[security notes](../SECURITY.md#mobile-remote-api) for the network and
+credential model.
