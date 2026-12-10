@@ -1018,3 +1018,103 @@ msgstr "Dieser Monitor ist nicht verfügbar."
 #: android/app/src/main/res/values/strings.xml:37
 msgid "Could not load Monitor data."
 msgstr "Die Monitordaten konnten nicht geladen werden."
+
+#: android/app/src/main/res/values/strings.xml:38
+msgid "Loading Monitors"
+msgstr "Monitore werden geladen"
+
+#: android/app/src/main/res/values/strings.xml:39
+msgid "Stale data"
+msgstr "Veraltete Daten"
+
+#: android/app/src/main/res/values/strings.xml:40
+msgid "Snapshot from %1$s"
+msgstr "Datenstand: %1$s"
+
+#: android/app/src/main/res/values/strings.xml:41
+msgid "Configure Monitors in the GNOME extension and enable Show on mobile in the Mobile tab."
+msgstr "Richte Monitore in der GNOME-Erweiterung ein und aktiviere im Tab Mobil die Option Auf Mobilgeräten anzeigen."
+
+#: android/app/src/main/res/values/strings.xml:42
+msgid "All Monitors are disabled. Turn on Show disabled in Settings to view them."
+msgstr "Alle Monitore sind deaktiviert. Aktiviere in den Einstellungen Deaktivierte anzeigen."
+
+#: android/app/src/main/res/values/strings.xml:43
+msgid "Show disabled"
+msgstr "Deaktivierte anzeigen"
+
+#: android/app/src/main/res/values/strings.xml:44
+msgid "Retry"
+msgstr "Erneut versuchen"
+
+#: android/app/src/main/res/values/strings.xml:46
+msgid "Updated %1$s"
+msgstr "Aktualisiert: %1$s"
+
+#: android/app/src/main/res/values/strings.xml:47
+msgid "%1$s used"
+msgstr "%1$s verbraucht"
+
+#: android/app/src/main/res/values/strings.xml:48
+msgid "Resets in %1$s"
+msgstr "Wird in %1$s zurückgesetzt"
+
+#: android/app/src/main/res/values/strings.xml:49
+msgid "Reset due"
+msgstr "Zurücksetzung fällig"
+
+#: android/app/src/main/res/values/strings.xml:50
+msgid "Health: %1$s"
+msgstr "Zustand: %1$s"
+
+#: android/app/src/main/res/values/strings.xml:51
+msgid "Healthy"
+msgstr "Einwandfrei"
+
+#: android/app/src/main/res/values/strings.xml:52
+msgid "Warning"
+msgstr "Warnung"
+
+#: android/app/src/main/res/values/strings.xml:53
+msgid "Critical"
+msgstr "Kritisch"
+
+#: android/app/src/main/res/values/strings.xml:57
+msgid "Waiting for first refresh"
+msgstr "Erste Aktualisierung steht aus"
+
+#: android/app/src/main/res/values/strings.xml:58
+msgid "Disabled"
+msgstr "Deaktiviert"
+
+#: android/app/src/main/res/values/strings.xml:59
+msgid "Unknown"
+msgstr "Unbekannt"
+
+#: android/app/src/main/res/values/strings.xml:60
+msgid "Codex"
+msgstr "Codex"
+
+#: android/app/src/main/res/values/strings.xml:61
+msgid "Claude"
+msgstr "Claude"
+
+#: android/app/src/main/res/values/strings.xml:62
+msgid "OpenCode Go"
+msgstr "OpenCode Go"
+
+#: android/app/src/main/res/values/strings.xml:63
+msgid "Grok"
+msgstr "Grok"
+
+#: android/app/src/main/res/values/strings.xml:64
+msgid "Cursor"
+msgstr "Cursor"
+
+#: android/app/src/main/res/values/strings.xml:65
+msgid "Google"
+msgstr "Google"
+
+#: android/app/src/main/res/values/strings.xml:66
+msgid "Unknown Provider"
+msgstr "Unbekannter Anbieter"
