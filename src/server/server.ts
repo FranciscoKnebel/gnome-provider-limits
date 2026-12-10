@@ -3,6 +3,7 @@ import GLib from "gi://GLib";
 import Soup from "gi://Soup?version=3.0";
 
 import { logDebug } from "../helpers/log.js";
+import { revalidateGet } from "./etag.js";
 import { apiError, handleRoute, matchRoute, type ApiResponse, type ApiRoute } from "./router.js";
 
 const PAIR_BODY_LIMIT = 4096;
@@ -211,14 +212,18 @@ export class RemoteApiServer {
     body: Soup.MessageBody | null,
   ): void {
     try {
+      const headers = message.get_request_headers();
+      const response = this._handle({
+        route,
+        body,
+        headers,
+        remoteAddress: remoteAddress(message),
+      });
       this._send(
         message,
-        this._handle({
-          route,
-          body,
-          headers: message.get_request_headers(),
-          remoteAddress: remoteAddress(message),
-        }),
+        route.path === "/api/v1/pair"
+          ? response
+          : revalidateGet(response, headers.get_list("If-None-Match")),
       );
     } catch {
       this._send(message, apiError(500, "internal_error", "Internal server error."));
@@ -233,6 +238,7 @@ export class RemoteApiServer {
     for (const [name, value] of Object.entries(response.headers ?? {}))
       headers.replace(name, value);
     message.set_status(response.status, response.status === 429 ? "Too Many Requests" : null);
+    if (response.body === null) return;
     message.set_response(
       JSON_CONTENT_TYPE,
       Soup.MemoryUse.COPY,

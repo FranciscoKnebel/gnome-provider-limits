@@ -117,7 +117,13 @@ function indicator(onChangeCapture) {
 test("stable Refresh updates visible timestamps/countdowns while Panel is open", async () => {
   const { i, calls } = indicator();
   let at = 100;
-  i._readers.set("codex", { read: async () => ({ fields: [{ value: 42 }], lastUpdated: at }) });
+  let reads = 0;
+  i._readers.set("codex", {
+    read: async () => {
+      reads++;
+      return { fields: [{ value: 42 }], lastUpdated: at };
+    },
+  });
   await i.refresh();
   at = 200;
   await i.refresh();
@@ -125,6 +131,12 @@ test("stable Refresh updates visible timestamps/countdowns while Panel is open",
   assert.equal(calls.filter(([name]) => name === "panel").length, 2);
   assert.equal(calls.filter(([name]) => name === "status").length, 2);
   assert.equal(i._refresh.results.get("codex").lastUpdated, 200);
+  const snapshot = i.snapshotSource(300);
+  assert.equal(snapshot.results, i._refresh.results);
+  assert.equal(snapshot.monitors, i._monitors);
+  assert.equal(snapshot.lastRefreshAt, i._refresh.lastRefreshAt);
+  assert.equal(snapshot.serverTime, 300);
+  assert.equal(reads, 2, "reading the Mobile snapshot does not start a Refresh");
 });
 
 test("scheduled timer releases its ID before dispatch, including overlapping Refresh", async () => {
@@ -338,6 +350,7 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   const added = [];
   const destroyed = [];
   let sqliteCacheCleared = 0;
+  let readMobileSnapshot;
   let mobileStarts = 0;
   let mobileStops = 0;
   let created = 0;
@@ -346,6 +359,9 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
       this.id = ++created;
       this.uuid = null;
       this.googleQuotaSources = googleQuotaSources;
+    }
+    snapshotSource(serverTime) {
+      return { serverTime, indicatorId: this.id };
     }
     destroy() {
       destroyed.push(this.id);
@@ -356,8 +372,10 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
     GObject: { registerClass: () => IndicatorStub },
     PanelMenu: { Button: StubExtension },
     RemoteApiController: class {
-      constructor(extensionSettings) {
+      constructor(extensionSettings, _extensionPath, snapshots) {
         assert.equal(extensionSettings, settings);
+        assert.equal(snapshots.extensionVersion, "0.4.5");
+        readMobileSnapshot = snapshots.readSnapshot;
       }
       start() {
         assert.equal(added.at(-1)?.ind.id, created, "Mobile starts after the indicator is mounted");
@@ -370,6 +388,7 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
     Extension: class {
       constructor() {
         this.path = "/tmp/ext";
+        this.metadata = { "version-name": "0.4.5" };
       }
       getSettings() {
         return settings;
@@ -410,6 +429,7 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(added.length, 1);
   assert.equal(added[0].box, "right");
+  assert.deepEqual(readMobileSnapshot(123), { serverTime: 123, indicatorId: 1 });
 
   position = "right";
   handlers.get("changed::status-bar-position")();
@@ -423,11 +443,13 @@ test("status-bar-position change destroys and recreates indicator cleanly", asyn
   assert.equal(added[1].ind.id, 2);
   assert.ok(added[0].ind.googleQuotaSources);
   assert.equal(added[1].ind.googleQuotaSources, added[0].ind.googleQuotaSources);
+  assert.deepEqual(readMobileSnapshot(124), { serverTime: 124, indicatorId: 2 });
   assert.equal(mobileStarts, 1, "moving the indicator preserves the Mobile listener");
   assert.equal(mobileStops, 0);
 
   ext.disable();
   assert.equal(mobileStops, 1);
+  assert.equal(readMobileSnapshot(125), null);
   assert.deepEqual(destroyed, [1, 2]);
   assert.equal(sqliteCacheCleared, 1, "disable clears the SQLite cache");
 

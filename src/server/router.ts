@@ -2,24 +2,29 @@ import type { ApiErrorCode, ErrorResponse, HealthResponse } from "./api-contract
 
 const monitorPath = /^\/api\/v1\/monitors\/([a-zA-Z0-9_-]+)$/;
 
-export type ApiRoute =
+export type ProtectedRoute =
   | { readonly path: "/api/v1/monitors/{id}"; readonly id: string }
-  | { readonly path: "/api/v1/health" | "/api/v1/info" | "/api/v1/monitors" | "/api/v1/usage" }
+  | { readonly path: "/api/v1/info" | "/api/v1/monitors" | "/api/v1/usage" };
+
+export type ApiRoute =
+  | ProtectedRoute
+  | { readonly path: "/api/v1/health" }
   | { readonly path: "/api/v1/pair" };
 
 export interface ApiResponse {
   readonly status: number;
-  readonly body: object;
+  readonly body: object | null;
   readonly headers?: Readonly<Record<string, string>>;
 }
 
 export function matchRoute(path: string): ApiRoute | null {
   switch (path) {
     case "/api/v1/health":
+    case "/api/v1/pair":
+      return { path };
     case "/api/v1/info":
     case "/api/v1/monitors":
     case "/api/v1/usage":
-    case "/api/v1/pair":
       return { path };
     default: {
       const id = monitorPath.exec(path)?.[1];
