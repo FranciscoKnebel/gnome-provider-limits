@@ -709,3 +709,186 @@ msgstr ""
 msgid "Panel only"
 msgstr ""
 
+#: src/ui/prefs/mobile-devices-group.ts:35
+msgid "Paired devices"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:36
+msgid "Revoked devices must scan a new pairing QR to reconnect."
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:38
+msgid "Device limit"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:39 src/ui/prefs/mobile-devices-group.ts:114
+msgid "Revoke all"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:64
+msgid "%d of %d devices paired"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:74
+msgid "Revoke"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:77
+msgid "Paired %s"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:81
+msgid "Android"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:85
+msgid "Never connected"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:84
+msgid "Last seen %s"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:100
+msgid "Could not revoke the selected devices."
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:110
+msgid "Revoke all paired devices?"
+msgstr ""
+
+#: src/ui/prefs/mobile-devices-group.ts:111
+msgid "Each phone must scan a new pairing QR to reconnect."
+msgstr ""
+
+#: src/ui/prefs/mobile-monitors-group.ts:22
+msgid "Monitors on this phone"
+msgstr ""
+
+#: src/ui/prefs/mobile-monitors-group.ts:49
+msgid "Show on mobile"
+msgstr ""
+
+#: src/ui/prefs/mobile-page.ts:35
+msgid "Mobile"
+msgstr ""
+
+#: src/ui/prefs/mobile-page.ts:71
+msgid "Help"
+msgstr ""
+
+#: src/ui/prefs/mobile-page.ts:73
+msgid "Mobile setup and troubleshooting"
+msgstr ""
+
+#: src/ui/prefs/mobile-page.ts:74
+msgid "Find firewall, VPN, and privacy guidance in the user guide."
+msgstr ""
+
+#: src/ui/prefs/mobile-page.ts:78
+msgid "Open guide"
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:48
+msgid "Pair a device"
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:49
+msgid "Anyone who scans the QR before it expires can pair a device."
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:52
+msgid "Generate pairing QR"
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:64
+msgid "Regenerate"
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:79
+msgid "Could not cancel the pairing QR."
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:128 src/ui/prefs/mobile-pairing-group.ts:165
+msgid "Could not generate a pairing QR for this address and desktop name."
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:136
+msgid "QR expires in %s"
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:163
+msgid "Could not save the pairing QR."
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:185
+msgid "Device limit reached. Revoke a device to pair another."
+msgstr ""
+
+#: src/ui/prefs/mobile-pairing-group.ts:187
+msgid "Select Local network to pair a phone."
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:47
+msgid "Server"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:49
+msgid "Enable Mobile server"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:50
+msgid "Shares Monitor usage on the selected network. Provider credentials stay on this computer."
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:56
+msgid "Network scope"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:57
+msgid "This computer only"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:57
+msgid "Local network"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:66
+msgid "Port"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:69
+msgid "Server status"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:70
+msgid "Loopback address"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:72
+msgid "Pairing address"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:152
+msgid "No LAN or VPN address detected."
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:163
+msgid "Listening at %s"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:164
+msgid "Listening on port %d"
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:168
+msgid "This port is already in use. Choose a different port."
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:171
+msgid "Could not start the server. Check the network scope and port."
+msgstr ""
+
+#: src/ui/prefs/mobile-server-group.ts:174
+msgid "Stopped"
+msgstr ""

@@ -26,13 +26,21 @@ interface PairingDigest {
 
 export type PairingCodeStatus = "valid" | "invalid_pairing_code" | "pairing_code_expired";
 
+export function createPairingHandoff(
+  crypto: CredentialCrypto,
+  address: string,
+  now: number,
+): PairingHandoff {
+  return { code: createCredential(crypto), address, expiresAt: now + PAIRING_TTL_MS };
+}
+
 export function publishPairingCode(
   settings: PairingSettings,
   crypto: CredentialCrypto,
   address: string,
   now: number,
 ): PairingHandoff | null {
-  const handoff = { code: createCredential(crypto), address, expiresAt: now + PAIRING_TTL_MS };
+  const handoff = createPairingHandoff(crypto, address, now);
   return settings.write(handoff) ? handoff : null;
 }
 
@@ -47,8 +55,12 @@ export class PairingCode {
 
   reload(now: number): number | null {
     const { code, expiresAt, address } = this._settings.read();
+    const previous = this._current;
     this._current = null;
-    if (!code && !expiresAt && !address) return null;
+    if (!code && !expiresAt && !address) {
+      if (previous && now >= previous.expiresAt) this._expired = previous;
+      return null;
+    }
 
     this._expired = null;
     if (

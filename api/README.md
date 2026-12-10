@@ -4,6 +4,28 @@
 operations serve the extension's existing snapshot. The pairing exchange is the
 only POST. The API offers no provider Refresh or configuration operations.
 
+## Network setup
+
+Open the **Mobile** tab in the extension preferences. Enable the Mobile server
+and select **Local network** to pair a phone. The default **This computer only**
+scope is for desktop access at `127.0.0.1`. Local network mode listens on the
+desktop's IPv4 interfaces. Select an address the phone can reach, then generate
+the QR and scan it in Provider Limits for Android.
+
+![Mobile preferences with a selected pairing address and per-Monitor switches](../pages/assets/images/mobile-preferences.png)
+
+The default port is TCP 47821. If the desktop firewall blocks access, allow
+the chosen port only from the trusted LAN or VPN peers that need it. For
+access outside a trusted LAN, join the desktop and phone to the same VPN
+and select the desktop's VPN address before generating the QR.
+[Firewalld source-based rules](https://firewalld.org/documentation/man-pages/firewalld.richlanguage.html)
+[WireGuard setup](https://www.wireguard.com/quickstart/)
+[Tailscale device addresses](https://tailscale.com/docs/how-to/connect-to-devices)
+
+The server shares only usage for Monitors with **Show on mobile** enabled.
+Provider credentials stay on the desktop. Revoke an individual device or use
+**Revoke all** to remove access from every paired phone.
+
 ## QR pairing and authentication
 
 The Mobile tab generates a QR with this URI shape:

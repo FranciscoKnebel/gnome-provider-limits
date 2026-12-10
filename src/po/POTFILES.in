@@ -25,3 +25,8 @@ src/ui/panelFooter.ts
 src/ui/panelGaugesOverview.ts
 src/ui/prefs/main-page.ts
 src/ui/prefs/monitor-page.ts
+src/ui/prefs/mobile-devices-group.ts
+src/ui/prefs/mobile-monitors-group.ts
+src/ui/prefs/mobile-page.ts
+src/ui/prefs/mobile-pairing-group.ts
+src/ui/prefs/mobile-server-group.ts
