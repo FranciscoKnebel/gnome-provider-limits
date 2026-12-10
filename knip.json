@@ -3,6 +3,9 @@
   "entry": [
     "src/extension.ts",
     "src/prefs.ts",
+    "src/server/gjs-credentials.ts",
+    "src/server/gsettings-devices.ts",
+    "src/server/mobile-settings.ts",
     "scripts/**/*.mjs",
     "tests/**/*.test.ts",
     "tests/**/*.test.mjs",
