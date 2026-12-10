@@ -118,4 +118,13 @@
     <string name="widget_show_reset">Show reset times</string>
     <string name="widget_save">Save widget</string>
     <string name="widget_save_error">Could not save the widget. Check the paired desktop and Monitor.</string>
+    <string name="widget_list">Monitor list widget</string>
+    <string name="widget_list_description">Usage, health and reset times for selected Monitors.</string>
+    <string name="widget_update">Update</string>
+    <string name="widget_updating">Updating Monitors</string>
+    <string name="widget_offline">Offline</string>
+    <string name="widget_select_list">Choose 2 to 6 Monitors</string>
+    <string name="widget_list_missing">Some selected Monitors are unavailable.</string>
+    <string name="widget_move_up">Move %1$s up</string>
+    <string name="widget_move_down">Move %1$s down</string>
 </resources>

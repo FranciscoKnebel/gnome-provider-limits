@@ -7,16 +7,33 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class WidgetConfigurationStoreTest {
     @get:Rule val directory = TemporaryFolder()
+
+    @Test
+    fun manualRefreshIsSharedAndThrottledAcrossReopening() = runBlocking {
+        useStore { store ->
+            val claims = List(4) { async { store.claimManualRefresh(3, 10_000) } }.awaitAll()
+            assertEquals(1, claims.count { it })
+        }
+        useStore {
+            assertFalse(it.claimManualRefresh(3, 39_999))
+            assertTrue(it.claimManualRefresh(3, 40_000))
+            assertTrue(it.claimManualRefresh(4, 10_000))
+        }
+    }
 
     @Test
     fun individualConfigurationsKeepTheirOrderAcrossReopeningAndDeletion() = runBlocking {

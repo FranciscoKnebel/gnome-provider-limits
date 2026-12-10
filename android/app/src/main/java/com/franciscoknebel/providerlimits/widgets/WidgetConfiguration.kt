@@ -6,6 +6,8 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.franciscoknebel.providerlimits.data.remote.apiJson
@@ -13,6 +15,10 @@ import com.franciscoknebel.providerlimits.data.settings.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+
+private const val MANUAL_REFRESH_INTERVAL_MILLIS = 30_000L
+private val refreshBootKey = intPreferencesKey("manual_refresh_boot")
+private val refreshTimeKey = longPreferencesKey("manual_refresh_elapsed")
 
 @Serializable
 internal data class WidgetConfiguration(
@@ -49,6 +55,19 @@ internal class WidgetConfigurationStore(private val preferences: DataStore<Prefe
         preferences.edit { saved ->
             for (widgetId in widgetIds) saved.remove(key(widgetId))
         }
+    }
+
+    suspend fun claimManualRefresh(boot: Int, elapsed: Long): Boolean {
+        var accepted = false
+        preferences.edit { saved ->
+            val previous = saved[refreshTimeKey]
+            if (previous == null || saved[refreshBootKey] != boot || elapsed - previous >= MANUAL_REFRESH_INTERVAL_MILLIS) {
+                saved[refreshBootKey] = boot
+                saved[refreshTimeKey] = elapsed
+                accepted = true
+            }
+        }
+        return accepted
     }
 
     private fun key(widgetId: Int) = stringPreferencesKey("widget_$widgetId")

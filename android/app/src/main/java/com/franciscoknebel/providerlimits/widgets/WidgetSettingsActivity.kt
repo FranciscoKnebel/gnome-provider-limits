@@ -19,6 +19,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -35,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -52,7 +56,7 @@ import com.franciscoknebel.providerlimits.ui.useDarkTheme
 import java.io.IOException
 import kotlinx.coroutines.launch
 
-class SingleWidgetSettingsActivity : ComponentActivity() {
+class WidgetSettingsActivity : ComponentActivity() {
     private val container get() = (application as ProviderLimitsApplication).container
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,7 +64,8 @@ class SingleWidgetSettingsActivity : ComponentActivity() {
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         setResult(RESULT_CANCELED, result)
-        if (!isSingleMonitorWidget(this, widgetId)) {
+        val kind = widgetKind(this, widgetId)
+        if (kind == null) {
             finish()
             return
         }
@@ -79,15 +84,16 @@ class SingleWidgetSettingsActivity : ComponentActivity() {
                 SideEffect { enableAppEdgeToEdge(darkTheme) }
                 ProviderLimitsTheme(darkTheme) {
                     WidgetSettings(
+                        kind = kind,
                         server = state.server.takeUnless { state.usage == UsageState.Unauthorized },
                         loaded = state.sessionLoaded,
                         usage = state.usage,
                         saved = saved,
                         defaults = defaults,
                         defaultTheme = settings.theme,
-                        onPair = { startActivity(openProviderLimits(this@SingleWidgetSettingsActivity)) },
+                        onPair = { startActivity(openProviderLimits(this@WidgetSettingsActivity)) },
                         onRetry = { container.widgets.requestRefresh() },
-                        onSave = { configuration -> saveConfiguration(widgetId, configuration, result) },
+                        onSave = { configuration -> saveConfiguration(widgetId, kind, configuration, result) },
                     )
                 }
             }
@@ -99,18 +105,29 @@ class SingleWidgetSettingsActivity : ComponentActivity() {
         if (!isFinishing) lifecycleScope.launch { container.widgets.synchronize() }
     }
 
-    private suspend fun saveConfiguration(widgetId: Int, configuration: WidgetConfiguration, result: Intent): Boolean {
+    private suspend fun saveConfiguration(
+        widgetId: Int,
+        kind: WidgetKind,
+        configuration: WidgetConfiguration,
+        result: Intent,
+    ): Boolean {
         val state = container.snapshots.state.value
         val server = state.server?.takeUnless { state.usage == UsageState.Unauthorized } ?: return false
-        val id = configuration.configuredMonitorFor(server) ?: return false
-        if (!isSingleMonitorWidget(this, widgetId) ||
-            state.usage.snapshot?.response?.monitors?.any { it.id == id } != true
-        ) return false
+        val visible = state.usage.snapshot?.response?.monitors.orEmpty().mapTo(mutableSetOf(), MonitorSummary::id)
+        val ids = configuration.monitorIds
+        if (widgetKind(this, widgetId) != kind || !configuration.matches(server) ||
+            ids.size !in kind.selectionSize || ids.distinct().size != ids.size || !visible.containsAll(ids)
+        ) {
+            return false
+        }
 
         return try {
             container.widgets.configurations.save(widgetId, configuration)
             container.widgets.renderWidgets(setOf(widgetId)) { boundId, renderState ->
-                publishSingleMonitorWidget(this, boundId, renderState)
+                when (kind) {
+                    WidgetKind.Single -> publishSingleMonitorWidget(this, boundId, renderState)
+                    WidgetKind.List -> publishMonitorListWidget(this, boundId, renderState)
+                }
             }
             container.widgets.synchronize()
             setResult(RESULT_OK, result)
@@ -124,6 +141,7 @@ class SingleWidgetSettingsActivity : ComponentActivity() {
 
 @Composable
 private fun WidgetSettings(
+    kind: WidgetKind,
     server: PairedServer?,
     loaded: Boolean,
     usage: UsageState,
@@ -147,7 +165,9 @@ private fun WidgetSettings(
                     Text(stringResource(R.string.widget_pair_first))
                     Button(onClick = onPair) { Text(stringResource(R.string.widget_open_app)) }
                 }
-                else -> ConfiguredWidgetSettings(server, monitors, saved, defaults, defaultTheme, onRetry, onSave)
+                else -> ConfiguredWidgetSettings(
+                    kind, server, monitors, saved?.takeIf { it.matches(server) }, defaults, defaultTheme, onRetry, onSave,
+                )
             }
         }
     }
@@ -155,6 +175,7 @@ private fun WidgetSettings(
 
 @Composable
 private fun ConfiguredWidgetSettings(
+    kind: WidgetKind,
     server: PairedServer,
     monitors: List<MonitorSummary>,
     saved: WidgetConfiguration?,
@@ -163,31 +184,50 @@ private fun ConfiguredWidgetSettings(
     onRetry: () -> Unit,
     onSave: suspend (WidgetConfiguration) -> Boolean,
 ) {
-    var selected by rememberSaveable { mutableStateOf(saved?.monitorIds?.singleOrNull()) }
+    var selected by rememberSaveable(server.serverId, server.deviceId) {
+        mutableStateOf(ArrayList(saved?.monitorIds.orEmpty()))
+    }
+    var touched by rememberSaveable(server.serverId, server.deviceId) { mutableStateOf(false) }
     var theme by rememberSaveable { mutableStateOf(saved?.theme ?: defaultTheme) }
     var showReset by rememberSaveable { mutableStateOf(saved?.showResetTime ?: true) }
     var pending by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
-    val valid = monitors.any { it.id == selected }
+    val monitorIds = monitors.mapTo(mutableSetOf(), MonitorSummary::id)
+    val available = selected.filter { it in monitorIds }
+    val valid = available.size in kind.selectionSize
 
-    LaunchedEffect(monitors, defaults) {
-        if (selected == null) selected = monitors.firstOrNull { it.id in defaults }?.id
+    LaunchedEffect(monitors, defaults, touched) {
+        if (selected.isEmpty() && !touched) {
+            selected = ArrayList(monitors.filter { it.id in defaults }.take(kind.selectionSize.last).map(MonitorSummary::id))
+        }
     }
 
     LaunchedEffect(pending) {
         if (!pending) return@LaunchedEffect
-        val monitorId = selected
-        failed = monitorId == null || !onSave(
-            WidgetConfiguration(server.serverId, server.deviceId, listOf(monitorId), theme = theme, showResetTime = showReset),
+        failed = !valid || !onSave(
+            WidgetConfiguration(server.serverId, server.deviceId, available, theme = theme, showResetTime = showReset),
         )
         pending = false
     }
 
     Text(stringResource(R.string.settings_server), style = MaterialTheme.typography.labelLarge)
     Text(server.displayName)
-    Text(stringResource(R.string.widget_select_monitor), style = MaterialTheme.typography.titleMedium)
-    WidgetMonitorChoices(monitors, selected) { selected = it }
-    if (selected != null && !valid) Text(stringResource(R.string.widget_selection_missing))
+    if (kind == WidgetKind.Single) {
+        Text(stringResource(R.string.widget_select_monitor), style = MaterialTheme.typography.titleMedium)
+        WidgetMonitorChoices(monitors, selected.singleOrNull()) {
+            touched = true
+            selected = arrayListOf(it)
+        }
+    } else {
+        Text(stringResource(R.string.widget_select_list), style = MaterialTheme.typography.titleMedium)
+        ListMonitorChoices(monitors, available, kind.selectionSize.last) {
+            touched = true
+            selected = ArrayList(it)
+        }
+    }
+    if (selected.size != available.size && monitors.isNotEmpty()) {
+        Text(stringResource(if (kind == WidgetKind.Single) R.string.widget_selection_missing else R.string.widget_list_missing))
+    }
     if (monitors.isEmpty()) {
         Text(stringResource(R.string.monitors_empty))
         TextButton(onClick = onRetry) { Text(stringResource(R.string.monitors_retry)) }
@@ -208,6 +248,49 @@ private fun ConfiguredWidgetSettings(
     Button(enabled = valid && !pending, onClick = { pending = true }) {
         Text(stringResource(R.string.widget_save))
     }
+}
+
+@Composable
+private fun ListMonitorChoices(
+    monitors: List<MonitorSummary>,
+    selected: List<String>,
+    limit: Int,
+    onSelection: (List<String>) -> Unit,
+) {
+    val byId = monitors.associateBy(MonitorSummary::id)
+    val ordered = selected.mapNotNull(byId::get) + monitors.filterNot { it.id in selected }
+    for (monitor in ordered) {
+        val position = selected.indexOf(monitor.id)
+        val checked = position >= 0
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .toggleable(checked, enabled = checked || selected.size < limit, role = Role.Checkbox) {
+                        onSelection(if (it) selected + monitor.id else selected - monitor.id)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Checkbox(checked, onCheckedChange = null, enabled = checked || selected.size < limit)
+                Text(monitor.displayName)
+            }
+            if (checked) {
+                IconButton(enabled = position > 0, onClick = { onSelection(selected.moved(position, position - 1)) }) {
+                    Icon(painterResource(R.drawable.widget_move_up), stringResource(R.string.widget_move_up, monitor.displayName))
+                }
+                IconButton(
+                    enabled = position < selected.lastIndex,
+                    onClick = { onSelection(selected.moved(position, position + 1)) },
+                ) {
+                    Icon(painterResource(R.drawable.widget_move_down), stringResource(R.string.widget_move_down, monitor.displayName))
+                }
+            }
+        }
+    }
+}
+
+private fun List<String>.moved(from: Int, to: Int): List<String> = toMutableList().apply {
+    add(to, removeAt(from))
 }
 
 @Composable

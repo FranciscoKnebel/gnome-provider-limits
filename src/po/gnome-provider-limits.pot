@@ -1321,3 +1321,39 @@ msgstr ""
 #: android/app/src/main/res/values/strings.xml:120
 msgid "Could not save the widget. Check the paired desktop and Monitor."
 msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:121
+msgid "Monitor list widget"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:122
+msgid "Usage, health and reset times for selected Monitors."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:123
+msgid "Update"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:124
+msgid "Updating Monitors"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:125
+msgid "Offline"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:126
+msgid "Choose 2 to 6 Monitors"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:127
+msgid "Some selected Monitors are unavailable."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:128
+msgid "Move %1$s up"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:129
+msgid "Move %1$s down"
+msgstr ""

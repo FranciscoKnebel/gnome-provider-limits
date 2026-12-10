@@ -1,5 +1,7 @@
 package com.franciscoknebel.providerlimits.widgets
 
+import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.Configuration
 import androidx.work.Constraints
@@ -11,6 +13,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -40,7 +43,14 @@ class WidgetWorkTest {
             assertEquals(previous.id, periodic.id)
             assertEquals(TimeUnit.MINUTES.toMillis(15), periodic.periodicityInfo?.repeatIntervalMillis)
             assertEquals(NetworkType.NOT_REQUIRED, periodic.constraints.requiredNetworkType)
-            assertEquals(NetworkType.CONNECTED, refresh.constraints.requiredNetworkType)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val request = checkNotNull(refresh.constraints.requiredNetworkRequest)
+                assertFalse(request.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                assertFalse(request.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+                assertFalse(request.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN))
+            } else {
+                assertEquals(NetworkType.CONNECTED, refresh.constraints.requiredNetworkType)
+            }
             assertNull(refresh.periodicityInfo)
             assertEquals(0, refresh.runAttemptCount)
         } finally {
