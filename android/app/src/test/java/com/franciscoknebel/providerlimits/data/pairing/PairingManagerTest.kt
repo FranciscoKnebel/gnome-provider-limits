@@ -73,7 +73,7 @@ class PairingManagerTest {
         val previousToken = testCredential()
         store.save(previous, previousToken)
         val fake = FakeProviderLimitsApi()
-        val manager = PairingManager(store, "Test phone", "1.0", this) { _, _, _ -> fake }
+        val manager = PairingManager(store, "Test phone", "1.0", this, nowMillis = { 12_345L }) { _, _, _ -> fake }
         val payload = payload("http://127.0.0.1:47821")
 
         assertEquals(PairingProblem.Unreachable, manager.pair(payload))
@@ -90,6 +90,8 @@ class PairingManagerTest {
         assertNull(manager.pair(payload))
         val saved = checkNotNull(store.server.value)
         assertEquals("new-device", saved.deviceId)
+        assertEquals("Test phone", saved.deviceName)
+        assertEquals(12_345L, saved.pairedAt)
         assertTrue(store.readToken(saved) == newToken)
         manager.forget()
         assertNull(store.server.value)

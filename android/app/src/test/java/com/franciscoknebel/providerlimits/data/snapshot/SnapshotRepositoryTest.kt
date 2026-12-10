@@ -7,6 +7,7 @@ import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.ContractFixtures
 import com.franciscoknebel.providerlimits.data.remote.FakeProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
+import com.franciscoknebel.providerlimits.data.remote.InfoResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
@@ -47,6 +48,37 @@ class SnapshotRepositoryTest {
         runCurrent()
         assertTrue(h.state.usage is UsageState.Empty)
         assertEquals(2, h.api.validators.size)
+    }
+
+    @Test
+    fun settingsLoadsServerInfoAndAnUnauthorizedReadClearsTheSession() = runTest {
+        val h = Harness(this)
+        val info = ContractFixtures.decode("info", InfoResponse.serializer())
+        h.api.about = ApiResult.Success(info, null)
+        h.repository.setVisible(true)
+        runCurrent()
+        assertEquals(0, h.api.infoReads)
+
+        h.repository.setSettingsVisible(true)
+        runCurrent()
+        assertEquals(1, h.api.infoReads)
+        assertEquals(info, h.state.info)
+        h.repository.setSettingsVisible(false)
+        runCurrent()
+
+        val finishClear = CompletableDeferred<Unit>()
+        h.cache.beforeClear = { finishClear.await() }
+        h.api.about = ApiResult.Failure(ApiFailure.Http(401, HttpFailureKind.RePair, ApiErrorCode.Unauthorized, null))
+        h.repository.setSettingsVisible(true)
+        runCurrent()
+        assertEquals(UsageState.Unauthorized, h.state.usage)
+        h.repository.setSettingsVisible(false)
+        runCurrent()
+        finishClear.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(firstServer), h.revoked)
+        assertNull(h.state.info)
+        assertNull(h.cache.entry)
     }
 
     @Test
@@ -382,10 +414,17 @@ class SnapshotRepositoryTest {
 
     private class RecordingApi : ProviderLimitsApi by FakeProviderLimitsApi() {
         var result: ApiResult<UsageResponse> = ApiResult.Success(usage, firstTag)
+        var about: ApiResult<InfoResponse> = ApiResult.Failure(ApiFailure.InvalidResponse)
+        var infoReads = 0
         val validators = mutableListOf<String?>()
         val requestedDetails = mutableListOf<String>()
         var usageOverride: (suspend () -> ApiResult<UsageResponse>)? = null
         var detailOverride: (suspend () -> ApiResult<MonitorResponse>)? = null
+        override suspend fun info(etag: String?): ApiResult<InfoResponse> {
+            infoReads++
+            return about
+        }
+
         override suspend fun usage(etag: String?): ApiResult<UsageResponse> {
             validators += etag
             return usageOverride?.invoke() ?: result
@@ -400,6 +439,7 @@ class SnapshotRepositoryTest {
 
     private class TestCache : SnapshotCache {
         var entry: Pair<SnapshotIdentity, UsageSnapshot>? = null
+        var beforeClear: suspend () -> Unit = {}
 
         override suspend fun load(identity: SnapshotIdentity): UsageSnapshot? {
             if (entry?.first != identity) entry = null
@@ -411,6 +451,7 @@ class SnapshotRepositoryTest {
         }
 
         override suspend fun clear() {
+            beforeClear()
             entry = null
         }
     }

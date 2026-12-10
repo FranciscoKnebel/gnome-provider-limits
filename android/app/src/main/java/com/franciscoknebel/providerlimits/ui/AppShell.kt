@@ -5,34 +5,30 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -44,10 +40,8 @@ import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.snapshot.RepositoryState
 import com.franciscoknebel.providerlimits.data.snapshot.UsageState
 import com.franciscoknebel.providerlimits.di.LocalAppContainer
-import com.franciscoknebel.providerlimits.ui.pairing.PairedServerSettings
-import com.franciscoknebel.providerlimits.ui.pairing.PairingNotice
 import com.franciscoknebel.providerlimits.ui.pairing.PairingScreen
-import kotlinx.coroutines.launch
+import com.franciscoknebel.providerlimits.ui.settings.SettingsScreen
 
 private enum class Destination(val route: String, @get:StringRes val title: Int) {
     Setup("setup", R.string.setup_title),
@@ -58,24 +52,22 @@ private enum class Destination(val route: String, @get:StringRes val title: Int)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
+fun AppShell(showDisabled: Boolean) {
     val container = LocalAppContainer.current
     val pairing = container.pairing
     val snapshots = container.snapshots
     val repositoryState by snapshots.state.collectAsState()
     val server = repositoryState.server
     val notice by pairing.notice.collectAsState()
-    val scope = rememberCoroutineScope()
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val current = Destination.entries.firstOrNull { it.route == entry?.destination?.route }
         ?: Destination.Setup
 
     val activeServer = server.takeUnless { repositoryState.usage == UsageState.Unauthorized }
-    var showDisabled by rememberSaveable { mutableStateOf(false) }
     var routedDevice by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(activeServer, repositoryState.sessionLoaded) {
-        val device = activeServer?.let { "${it.serverId}\n${it.baseUrl}\n${it.deviceId}" }
+        val device = activeServer?.let { "${it.serverId}\n${it.baseUrl}\n${it.deviceId}\n${it.pairedAt}" }
         if (!repositoryState.sessionLoaded || device == routedDevice) return@LaunchedEffect
         routedDevice = device
         val destination = if (activeServer == null) Destination.Setup else Destination.Monitors
@@ -85,6 +77,11 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
         }
     }
 
+    DisposableEffect(snapshots, current) {
+        snapshots.setSettingsVisible(current == Destination.Settings)
+        onDispose { snapshots.setSettingsVisible(false) }
+    }
+
     val monitorId = entry?.arguments?.getString("monitorId")
     LaunchedEffect(monitorId, activeServer) {
         snapshots.selectMonitor(if (activeServer == null) null else monitorId)
@@ -92,22 +89,10 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(current.title)) },
-                navigationIcon = {
-                    if (nav.previousBackStackEntry != null) {
-                        TextButton(onClick = { nav.popBackStack() }) {
-                            Text(stringResource(R.string.back))
-                        }
-                    }
-                },
-                actions = {
-                    if (current != Destination.Settings) {
-                        TextButton(onClick = { nav.navigate(Destination.Settings.route) }) {
-                            Text(stringResource(R.string.settings_title))
-                        }
-                    }
-                },
+            AppBar(
+                destination = current,
+                onBack = if (nav.previousBackStackEntry == null) null else { { nav.popBackStack() } },
+                onSettings = if (current == Destination.Settings) null else { { nav.navigate(Destination.Settings.route) } },
             )
         },
     ) { padding ->
@@ -143,57 +128,50 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
                 )
             }
             composable(Destination.Settings.route) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-                    ThemeSettings(themeMode, onThemeChange)
-                    ShowDisabledSetting(showDisabled) { showDisabled = it }
-                    if (server != null) {
-                        PairedServerSettings(
-                            onRepair = { nav.navigate(Destination.Setup.route) },
-                            onForget = { scope.launch { pairing.forget() } },
-                        )
-                    }
-                    PairingNotice(notice)
+                SettingsScreen(
+                    state = if (activeServer == null) RepositoryState() else repositoryState,
+                    notice = notice,
+                    onRepair = { nav.navigate(Destination.Setup.route) },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppBar(destination: Destination, onBack: (() -> Unit)?, onSettings: (() -> Unit)?) {
+    val density = LocalDensity.current
+    val largeText = density.fontScale > 1.3f
+    val title = stringResource(destination.title)
+    val back: @Composable () -> Unit = {
+        if (onBack != null) TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+    }
+    val settings: @Composable () -> Unit = {
+        if (onSettings != null) TextButton(onClick = onSettings) { Text(stringResource(R.string.settings_title)) }
+    }
+    if (largeText && onBack != null && onSettings != null) {
+        Surface {
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    back()
+                    settings()
                 }
+                Text(
+                    title,
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun ThemeSettings(mode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
-    Column(Modifier.fillMaxWidth().selectableGroup()) {
-        Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.titleMedium)
-        for (option in ThemeMode.entries) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = mode == option,
-                        role = Role.RadioButton,
-                        onClick = { onThemeChange(option) },
-                    )
-                    .padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = mode == option, onClick = null)
-                Text(stringResource(option.label))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShowDisabledSetting(checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Switch(checked = checked, onCheckedChange = null)
-        Text(stringResource(R.string.monitors_show_disabled))
+    } else {
+        val lineHeight = MaterialTheme.typography.titleLarge.lineHeight
+        val expandedHeight = if (largeText) maxOf(64.dp, with(density) { lineHeight.toDp() } * 2 + 8.dp) else 64.dp
+        TopAppBar(
+            expandedHeight = expandedHeight,
+            title = { Text(title, Modifier.semantics { heading() }) },
+            navigationIcon = back,
+            actions = { settings() },
+        )
     }
 }

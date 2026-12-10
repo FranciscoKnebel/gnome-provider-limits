@@ -1150,3 +1150,115 @@ msgstr "Algunos campos no están disponibles."
 #: android/app/src/main/res/values/strings.xml:68
 msgid "Refresh snapshot"
 msgstr "Actualizar datos"
+
+#: android/app/src/main/res/values/strings.xml:77
+msgid "Paired server"
+msgstr "Servidor vinculado"
+
+#: android/app/src/main/res/values/strings.xml:78
+msgid "No desktop paired"
+msgstr "Ningún escritorio vinculado"
+
+#: android/app/src/main/res/values/strings.xml:79
+msgid "Desktop paired"
+msgstr "Escritorio vinculado"
+
+#: android/app/src/main/res/values/strings.xml:80
+msgid "Server address"
+msgstr "Dirección del servidor"
+
+#: android/app/src/main/res/values/strings.xml:81
+msgid "Device name"
+msgstr "Nombre del dispositivo"
+
+#: android/app/src/main/res/values/strings.xml:82
+msgid "Device ID"
+msgstr "ID del dispositivo"
+
+#: android/app/src/main/res/values/strings.xml:83
+msgid "Paired on"
+msgstr "Fecha de vinculación"
+
+#: android/app/src/main/res/values/strings.xml:84
+msgid "Revoke this device in the extension’s Mobile tab. The app asks you to pair again when the desktop rejects access."
+msgstr "Revoca el acceso de este dispositivo en la pestaña Móvil de la extensión. La aplicación te pedirá vincularlo otra vez si el escritorio rechaza el acceso."
+
+#: android/app/src/main/res/values/strings.xml:85
+msgid "Snapshot polling interval"
+msgstr "Intervalo de consulta de datos"
+
+#: android/app/src/main/res/values/strings.xml:87
+msgid "The app checks for saved Monitor data while it is open. Provider Refresh stays on the desktop."
+msgstr "La aplicación consulta los datos guardados de los monitores mientras está abierta. Los proveedores se actualizan en el escritorio."
+
+#: android/app/src/main/res/values/strings.xml:88
+msgid "Widget defaults"
+msgstr "Monitores predeterminados del widget"
+
+#: android/app/src/main/res/values/strings.xml:89
+msgid "Select the Monitors to preselect for the next widget."
+msgstr "Elige los monitores que se seleccionarán al configurar el próximo widget."
+
+#: android/app/src/main/res/values/strings.xml:90
+msgid "About"
+msgstr "Acerca de"
+
+#: android/app/src/main/res/values/strings.xml:91
+msgid "App version"
+msgstr "Versión de la aplicación"
+
+#: android/app/src/main/res/values/strings.xml:92
+msgid "Remote API version"
+msgstr "Versión de la API remota"
+
+#: android/app/src/main/res/values/strings.xml:93
+msgid "Extension version"
+msgstr "Versión de la extensión"
+
+#: android/app/src/main/res/values/strings.xml:94
+msgid "Android API level"
+msgstr "Nivel de API de Android"
+
+#: android/app/src/main/res/values/strings.xml:95
+msgid "Mobile setup guide"
+msgstr "Guía de configuración móvil"
+
+#: android/app/src/main/res/values/strings.xml:96
+msgid "GNOME extension repository"
+msgstr "Repositorio de la extensión de GNOME"
+
+#: android/app/src/main/res/values/strings.xml:97
+msgid "Privacy"
+msgstr "Privacidad"
+
+#: android/app/src/main/res/values/strings.xml:98
+msgid "This app saves pairing details, preferences and the latest Monitor snapshot on this device. The Mobile Device Token is encrypted with a key held in Android Keystore. The pairing code is never saved."
+msgstr "La aplicación guarda los datos de vinculación, las preferencias y los últimos datos de los monitores en este dispositivo. El token del dispositivo móvil se cifra con una clave de Android Keystore. El código de vinculación nunca se guarda."
+
+#: android/app/src/main/res/values/strings.xml:99
+msgid "Export diagnostics"
+msgstr "Exportar diagnóstico"
+
+#: android/app/src/main/res/values/strings.xml:100
+msgid "Share"
+msgstr "Compartir"
+
+#: android/app/src/main/res/values/strings.xml:101
+msgid "No app could open this action."
+msgstr "Ninguna aplicación pudo abrir esta acción."
+
+#: android/app/src/main/res/values/strings.xml:102
+msgid "Could not save settings."
+msgstr "No se pudieron guardar los ajustes."
+
+#: android/app/src/main/res/values/strings.xml:86
+msgid "Seconds"
+msgstr "Segundos"
+
+#: android/app/src/main/res/values/strings.xml:103
+msgid "%1$d to %2$d seconds"
+msgstr "De %1$d a %2$d segundos"
+
+#: android/app/src/main/res/values/strings.xml:104
+msgid "Apply"
+msgstr "Aplicar"

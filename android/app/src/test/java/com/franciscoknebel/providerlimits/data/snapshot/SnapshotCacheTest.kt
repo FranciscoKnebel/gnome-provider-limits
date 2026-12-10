@@ -35,6 +35,17 @@ class SnapshotCacheTest {
     }
 
     @Test
+    fun aNewPairingCannotReuseASnapshotEvenWhenTheDeviceIdMatches() = runBlocking {
+        val first = identity.copy(pairedAt = 1234L)
+        useCache { it.save(first, snapshot) }
+        useCache {
+            assertEquals(snapshot, it.load(first))
+            assertNull(it.load(first.copy(pairedAt = 5678L)))
+            assertNull(it.load(first))
+        }
+    }
+
+    @Test
     fun capIsAppliedToTheEncodedCacheAndAnOversizeSnapshotReplacesOldData() = runBlocking {
         useCache {
             it.save(identity, snapshot)
