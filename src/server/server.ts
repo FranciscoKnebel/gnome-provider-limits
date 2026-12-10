@@ -8,6 +8,7 @@ import { apiError, handleRoute, matchRoute, type ApiResponse, type ApiRoute } fr
 
 const PAIR_BODY_LIMIT = 4096;
 const REQUEST_TIMEOUT_MS = 5_000;
+const CONNECTION_LIMIT = 32;
 const LOG_METHODS = new Set(["GET", "POST", "OPTIONS", "HEAD", "PUT", "DELETE", "PATCH"]);
 const JSON_CONTENT_TYPE = "application/json; charset=utf-8";
 
@@ -23,11 +24,20 @@ function remoteAddress(message: Soup.ServerMessage): string | null {
   return remote instanceof Gio.InetSocketAddress ? remote.get_address().to_string() : null;
 }
 
+function closeConnection(message: Soup.ServerMessage): void {
+  try {
+    message.get_socket()?.shutdown(true, true);
+  } catch {
+    logDebug("Mobile request connection already closed");
+  }
+}
+
 interface RequestState {
   readonly timeoutId: number;
   readonly startedAt: number;
   path: ApiRoute["path"] | "unmatched";
   method: string;
+  status?: number;
 }
 
 export type ListenerStatus = "stopped" | "listening" | "port-in-use" | "bind-failed";
@@ -42,6 +52,7 @@ export class RemoteApiServer {
       handleRoute(route),
     private readonly _timeoutMs = REQUEST_TIMEOUT_MS,
     private readonly _beforePair?: (address: string | null) => ApiResponse | null,
+    private readonly _connectionLimit = CONNECTION_LIMIT,
   ) {}
 
   get port(): number | null {
@@ -102,6 +113,10 @@ export class RemoteApiServer {
   }
 
   private _track(message: Soup.ServerMessage): void {
+    if (this._requests.size >= this._connectionLimit) {
+      closeConnection(message);
+      return;
+    }
     const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._timeoutMs, () => {
       this._close(message, true);
       return GLib.SOURCE_REMOVE;
@@ -119,7 +134,7 @@ export class RemoteApiServer {
     if (!state) return;
     this._requests.delete(message);
     GLib.Source.remove(state.timeoutId);
-    this._log(state, message.get_status());
+    this._log(state, state.status ?? message.get_status());
   }
 
   private _close(message: Soup.ServerMessage, timedOut = false): void {
@@ -127,13 +142,8 @@ export class RemoteApiServer {
     if (!state) return;
     this._requests.delete(message);
     if (!timedOut) GLib.Source.remove(state.timeoutId);
-    this._log(state, timedOut ? 408 : message.get_status());
-
-    try {
-      message.steal_connection()?.close(null);
-    } catch {
-      logDebug("Mobile request connection already closed");
-    }
+    this._log(state, timedOut ? 408 : (state.status ?? message.get_status()));
+    closeConnection(message);
   }
 
   private _log(state: RequestState, status: number): void {
@@ -145,10 +155,9 @@ export class RemoteApiServer {
     const method = message.get_method();
     const route = matchRoute(path);
     const state = this._requests.get(message);
-    if (state) {
-      state.path = route?.path ?? "unmatched";
-      state.method = LOG_METHODS.has(method) ? method : "other";
-    }
+    if (!state) return;
+    state.path = route?.path ?? "unmatched";
+    state.method = LOG_METHODS.has(method) ? method : "other";
     const headers = message.get_request_headers();
     const body = message.get_request_body();
     body.set_accumulate(false);
@@ -200,6 +209,7 @@ export class RemoteApiServer {
   }
 
   private _handleBody(message: Soup.ServerMessage, path: string): void {
+    if (!this._requests.has(message)) return;
     const route = matchRoute(path);
     if (route?.path === "/api/v1/pair" && message.get_method() === "POST") {
       this._dispatch(message, route, message.get_request_body());
@@ -231,6 +241,8 @@ export class RemoteApiServer {
   }
 
   private _send(message: Soup.ServerMessage, response: ApiResponse): void {
+    const state = this._requests.get(message);
+    if (state) state.status = response.status;
     const headers = message.get_response_headers();
     headers.replace("Cache-Control", "no-store");
     headers.replace("X-Content-Type-Options", "nosniff");
