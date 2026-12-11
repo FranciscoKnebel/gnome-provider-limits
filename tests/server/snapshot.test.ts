@@ -92,6 +92,18 @@ function detail(config: MonitorConfig, data: ReaderResult, options?: Partial<Sna
 }
 
 describe("Remote API snapshot", () => {
+  it("keeps routable Monitors when desktop IDs exceed the detail path budget", () => {
+    const valid = monitor("codex", { id: asMonitorId("a".repeat(1007)) });
+    const long = monitor("claude", { id: asMonitorId("b".repeat(1008)) });
+    const bad = monitor("cursor", { id: asMonitorId("bad.name") });
+    const snapshot = source([[long], [valid], [bad]]);
+    expect(snapshotMonitors(snapshot).monitors.map(({ id }) => id)).toEqual([valid.id]);
+    expect(snapshotMonitor(snapshot, valid.id)?.monitor.id).toBe(valid.id);
+    expect(snapshotMonitor(snapshot, long.id)).toBeNull();
+    expect(snapshotMonitor(snapshot, bad.id)).toBeNull();
+    expect(snapshot.monitors.size).toBe(3);
+  });
+
   it("matches the contract examples and hides excluded Monitors from both projections", () => {
     const codex = monitor("codex");
     const hidden = monitor("codex", { id: asMonitorId("hidden-monitor"), mobileVisible: false });

@@ -60,7 +60,9 @@ class ApiContractTest(unittest.TestCase):
         schemas = self.spec["components"]["schemas"]
         pair = Draft202012Validator({**schemas["PairRequest"], "components": self.spec["components"]})
         route = self.spec["paths"]["/api/v1/monitors/{id}"]["get"]
-        identifier = Draft202012Validator(route["parameters"][0]["schema"])
+        path_schema = route["parameters"][0]["schema"]
+        self.assertEqual(path_schema, schemas["MonitorBase"]["properties"]["id"])
+        identifier = Draft202012Validator({**path_schema, "components": self.spec["components"]})
         for case in cases["metadata"]:
             request = read_json(EXAMPLES / "pair-request.json")
             request[case["field"]] = case["value"] * case.get("repeat", 1)

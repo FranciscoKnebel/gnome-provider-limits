@@ -16,6 +16,7 @@ import type {
   SnapshotField,
   SnapshotMetadata,
 } from "./api-contract.js";
+import { isRemoteMonitorId } from "./router.js";
 import { redactSnapshotText } from "./snapshot-redaction.js";
 
 export interface SnapshotSource {
@@ -59,14 +60,15 @@ export function snapshotInfo(
 export function snapshotMonitors(source: SnapshotSource): MonitorsResponse {
   const monitors: MonitorSummary[] = [];
   for (const monitor of source.monitors.values()) {
-    if (monitor.mobileVisible) monitors.push(projectMonitor(source, monitor).summary);
+    if (monitor.mobileVisible && isRemoteMonitorId(monitor.id))
+      monitors.push(projectMonitor(source, monitor).summary);
   }
   return { ...metadata(source), monitors };
 }
 
 export function snapshotMonitor(source: SnapshotSource, id: MonitorId): MonitorResponse | null {
   const monitor = source.monitors.get(id);
-  if (!monitor?.mobileVisible) return null;
+  if (!monitor?.mobileVisible || !isRemoteMonitorId(id)) return null;
   const { summary, statusFields, panelFields, values } = projectMonitor(source, monitor);
   return {
     ...metadata(source),
