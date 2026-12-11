@@ -36,6 +36,23 @@ class WidgetConfigurationStoreTest {
     }
 
     @Test
+    fun forgetClearsBothWidgetKindsAndAllowsReconfiguration() = runBlocking {
+        val single = WidgetConfiguration("server", "device", listOf("first"))
+        useStore {
+            it.save(12, single)
+            it.save(13, single.copy(monitorIds = listOf("first", "second")))
+            it.clear()
+        }
+        useStore {
+            assertNull(it.read(12))
+            assertNull(it.read(13))
+            val paired = single.copy(deviceId = "replacement")
+            it.save(12, paired)
+            assertEquals(paired, it.read(12))
+        }
+    }
+
+    @Test
     fun individualConfigurationsKeepTheirOrderAcrossReopeningAndDeletion() = runBlocking {
         val first = WidgetConfiguration(
             serverId = "server",

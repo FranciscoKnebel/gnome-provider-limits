@@ -17,8 +17,8 @@ See the [Mobile setup guide](remote-monitoring.md).
 
 The extension creates an HTTP listener with GNOME's libsoup 3 only when the
 user enables **Enable Mobile server** in preferences. The default scope is
-`127.0.0.1`. The explicit **Local network** scope listens on IPv4 interfaces
-and displays a network exposure warning. The address selected in that mode
+`127.0.0.1`. The explicit **Local network** scope shares Monitor usage over
+unencrypted HTTP on all IPv4 interfaces and displays a network exposure warning. The address selected in that mode
 is used in the QR. It does not restrict the listener to that interface.
 Access is intended for a trusted LAN or VPN. There is no relay, automatic port
 forwarding, or TLS endpoint.
@@ -69,6 +69,13 @@ Mobile, and left the listener disabled. Reinstalling 0.4.5 after opt-in loaded
 with the legacy display name and no listener. Version 0.4.5 declares Shell
 45 through 50, so the compatibility check was disabled only in that test
 profile to exercise the old package on Shell 51.1.
+
+On December 11, 2026, a separate GNOME Shell 51.1 profile loaded a package
+built from tag `v0.5.0`, then the Mobile package, then the previous package
+again. The disabled fixture Monitor retained its order, display name and
+disabled state. On upgrade, Mobile Visibility defaulted to on, the listener
+remained off with loopback selected, and the device list and pairing fields
+were empty. The older version opened no listener even with the opt-in saved.
 
 The GJS suite covers QR rendering and decoding. Physical phone pairing and
 LAN and VPN validation are tracked in

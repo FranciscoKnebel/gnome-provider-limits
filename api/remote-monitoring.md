@@ -52,7 +52,7 @@ metadata and last use. Select **Revoke** next to a device or **Revoke all** to
 clear the list. A revoked device is refused on its next request and needs a new
 QR to reconnect.
 
-Under **Monitors on this phone**, turn off **Show on mobile** for each Monitor
+Under **Monitors shared with all paired devices**, turn off **Show on mobile** for each Monitor
 you want to hide from the app and widgets. The server omits it from subsequent
 snapshots, and its detail endpoint returns 404. A phone that is offline can
 still hold an older snapshot until it reconnects.
@@ -62,7 +62,16 @@ still hold an older snapshot until it reconnects.
 After pairing, open your launcher’s widget picker and find **Provider Limits**.
 Add **Monitor widget** for one Monitor or **Monitor list widget** for two to
 six. Choose the Monitors, theme and reset-time visibility, then save. The
-widget opens the corresponding Monitor detail on tap.
+widget opens the corresponding Monitor detail on tap. On Android 8 through
+11, tap **Next** to cycle through the selected rows. On Android 12 and later,
+scroll to reach additional rows.
+
+Each Monitor shows its own last update. A warning symbol flags saved or
+offline readings. A stale row can belong to a recently
+fetched snapshot. The list footer shows when the phone fetched that snapshot.
+If enabled, the reset time is a clock time. A widget shows **Reset due** on
+the first render at or after that time if the desktop still reports that
+reset. Open the detail screen for a live countdown.
 
 The list widget’s **Update** button re-fetches the desktop snapshot, at most
 once every 30 seconds. When the desktop is unavailable, a widget can show
@@ -71,8 +80,9 @@ revocation.
 
 ## Firewall and VPN
 
-In **Local network** mode the listener binds to the desktop's IPv4 interfaces.
-The QR address controls where the phone connects. Use the desktop firewall to
+In **Local network** mode the listener binds to all IPv4 interfaces and shares
+Monitor usage over unencrypted HTTP. The pairing address only sets the QR
+URL. Use a trusted LAN or restrict access to a VPN. Use the desktop firewall to
 allow the selected TCP port only from trusted phones or their trusted subnet.
 The commands below use an example phone address of `192.168.1.42` and the
 default port. Substitute the actual source address and port.

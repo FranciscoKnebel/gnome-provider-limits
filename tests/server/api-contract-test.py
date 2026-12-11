@@ -55,6 +55,19 @@ class ApiContractTest(unittest.TestCase):
                 checked.add(path.name)
         self.assertEqual(checked, {path.name for path in EXAMPLES.glob("*.json")})
 
+    def test_request_constraints_match_shared_examples(self):
+        cases = read_json(API_DIR.parent / "tests/fixtures/server/request-constraints.json")
+        schemas = self.spec["components"]["schemas"]
+        pair = Draft202012Validator({**schemas["PairRequest"], "components": self.spec["components"]})
+        route = self.spec["paths"]["/api/v1/monitors/{id}"]["get"]
+        identifier = Draft202012Validator(route["parameters"][0]["schema"])
+        for case in cases["metadata"]:
+            request = read_json(EXAMPLES / "pair-request.json")
+            request[case["field"]] = case["value"] * case.get("repeat", 1)
+            self.assertEqual(pair.is_valid(request), "normalized" in case, case)
+        for case in cases["ids"]:
+            self.assertEqual(identifier.is_valid(case["value"] * case.get("repeat", 1)), case["valid"], case)
+
     def test_pairing_fixtures_describe_the_same_exchange(self):
         qr = urlsplit(read_json(EXAMPLES / "pair-uri.json")["uri"])
         query = parse_qs(qr.query, strict_parsing=True)

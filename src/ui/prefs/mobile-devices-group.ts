@@ -60,7 +60,7 @@ export class MobileDevicesGroup {
   private _render(): void {
     this._clearRows();
     const devices = this._store.list();
-    this._count = this._persistence.ids().length;
+    this._count = devices.length;
     this._status.subtitle = _("%d of %d devices paired")
       .replace("%d", String(devices.length))
       .replace("%d", String(DEVICE_LIMIT));
@@ -97,6 +97,7 @@ export class MobileDevicesGroup {
   }
 
   private _reportRevocation(success: boolean): void {
+    if (success) this._render();
     this._error.label = success ? "" : _("Could not revoke the selected devices.");
     this._error.visible = !success;
   }

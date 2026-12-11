@@ -160,7 +160,7 @@ function projectMonitor(source: SnapshotSource, monitor: MonitorConfig): Monitor
           ? result.lastUpdated
           : null,
       fromCache: result.fromCache,
-      lastError: redactSnapshotText(result.lastError),
+      lastError: reviewedText("diagnostic", result.lastError),
       primary: primaryField(values, new Set(selected), source.t),
     },
     statusFields,
@@ -203,10 +203,48 @@ function pairedReset(name: string, resets: SnapshotValues["resets"]): number | n
   return pairing?.hasValue ? timestamp(pairing.value) : null;
 }
 
-function fieldValue(type: FieldDef["type"], value: unknown): SnapshotField["value"] {
+const allowedText = new Map<string, ReadonlySet<string>>([
+  ["diagnostic", new Set(["Some fields are unavailable.", "Usage is unavailable."])],
+  [
+    "usage_source",
+    new Set([
+      "opencode.ai usage API",
+      "local disk",
+      "cli-chat-proxy.grok.com",
+      "api2.cursor.sh",
+      "agy usage",
+    ]),
+  ],
+  [
+    "plan_type",
+    new Set([
+      "free",
+      "Free",
+      "plus",
+      "Plus",
+      "pro",
+      "Pro",
+      "team",
+      "Team",
+      "business",
+      "Business",
+      "enterprise",
+      "Enterprise",
+      "SuperGrok",
+      "SuperGrok Heavy",
+    ]),
+  ],
+]);
+
+function reviewedText(name: string, value: string | null | undefined): string | null {
+  if (!value) return null;
+  return allowedText.get(name)?.has(value) ? value : "<redacted>";
+}
+
+function fieldValue({ type, name }: FieldDef, value: unknown): SnapshotField["value"] {
   if (type === "timestamp") return timestamp(value);
   const normalized = coerceFieldValue(type, value);
-  return typeof normalized === "string" ? redactSnapshotText(normalized) : normalized;
+  return typeof normalized === "string" ? reviewedText(name, normalized) : normalized;
 }
 
 function snapshotField(
@@ -216,7 +254,7 @@ function snapshotField(
 ): SnapshotField {
   const result = values.results.get(def.name);
   const status = result?.status ?? FieldStatus.UNAVAILABLE;
-  const value = status === FieldStatus.OK ? fieldValue(def.type, result?.value) : null;
+  const value = status === FieldStatus.OK ? fieldValue(def, result?.value) : null;
   return {
     name: def.name,
     label: source.t(def.label),
@@ -226,7 +264,7 @@ function snapshotField(
     resetField: def.resetField ?? null,
     value,
     status,
-    error: redactSnapshotText(result?.error),
+    error: reviewedText("diagnostic", result?.error),
     displayValue:
       value === null
         ? null

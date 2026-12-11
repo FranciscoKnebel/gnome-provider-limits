@@ -1,26 +1,26 @@
 # Provider Limits Mobile implementation review
 
-Reviewed the stacked implementation through `3288fa2` for
+Reviewed the stack through `dc0071c` and its follow-up changes for
 [#129](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/129)
-on December 8, 2026. The implementation and the release gates are tracked in
+on December 11, 2026. The implementation and the release gates are tracked in
 [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103).
 
 ## ADR-0025 implementation checks
 
-| Decision or check                    | Evidence                                                                                                                                                                                                                                                                                           |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Opt-in listener inside GNOME Shell   | `Soup.Server` uses the existing libsoup 3 runtime. The schema defaults to disabled and IPv4 loopback. The controller and packaged Shell checks cover explicit LAN bind, port conflicts, stopping on disable and restarting with the saved opt-in.                                                  |
-| One integration settings surface     | The Mobile tab configures the listener, scope, port, QR, devices and Mobile Visibility. Android settings control local display and polling preferences and offer QR re-pairing.                                                                                                                    |
-| QR-only exchange                     | The Mobile tab renders the QR locally with Cairo. Android scans and validates the QR before confirming the origin. The app exposes no URL or token entry.                                                                                                                                          |
-| Pairing Code lifecycle               | The pairing tests cover exactly 32 random bytes, 120 seconds, one use, full-length digest comparison, and cleanup after use, expiration or disable. GSettings hands off code, expiry and address between preferences and Shell.                                                                    |
-| Device authentication and revocation | The server issues one token per device and stores its SHA-256 digest with metadata. GJS settings and auth tests cover use, full-store 409, individual and bulk revocation, and 401 after revocation. The comparison scans the fixed-length hexadecimal digest.                                     |
-| HTTP policy                          | The GJS server and auth suites cover method routing, Origin rejection, safe headers without CORS or cookies, the 4 KiB pairing body cap, and separate throttles for pairing and failed authentication. The server limits active connections to 32 and uses a five-second deadline.                 |
-| Read-only snapshot                   | Only pairing is a POST. The five GET routes re-use existing Monitor data. The contract and GJS suite cover GET, ETag revalidation, and no Provider Refresh during snapshot reads. Hidden Monitors are omitted from list and usage and return 404 for detail.                                       |
-| Data minimization and logs           | The serializer uses the Field Catalog, selected fields, normalized values and redacted text. The endpoints tests verify that private paths and raw Provider fields are omitted. The access-log probe verifies that credentials, cookies, headers, and query values stay out of request logs.       |
-| Android storage                      | The Android Keystore test verifies ciphertext in DataStore. Cloud backup and device transfer exclude pairing state, the cached snapshot, and widget configuration. The locally signed, optimized APK contains those exclusions and its app resources contain no test fixtures or signing keystore. |
-| LAN and VPN deployment               | The [E2E report](mobile-e2e.md) records loopback, isolated LAN and firewall behavior, and a kernel WireGuard tunnel. Android allows cleartext so it can reach the extension. The HTTP client targets the paired origin and disables redirects and proxies.                                         |
-| App and widgets                      | The client keeps one pairing. Both widgets use the shared queue and cache, show the snapshot timestamp when stale, and route back to pairing after revocation. Android reads snapshots independently of the desktop's Provider Refresh schedule.                                                   |
-| Install and review                   | The [extensions.gnome.org review note](gnome-release.md#extensionsgnomeorg-review-note) describes the packaged listener, no added runtime library, QR handoff, shutdown and schema compilation.                                                                                                    |
+| Decision or check                    | Evidence                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opt-in listener inside GNOME Shell   | `Soup.Server` uses the existing libsoup 3 runtime. The schema defaults to disabled and IPv4 loopback. The controller and packaged Shell checks cover explicit LAN bind, port conflicts, stopping on disable and restarting with the saved opt-in.                                                        |
+| One integration settings surface     | The Mobile tab configures the listener, scope, port, QR, devices and Mobile Visibility. Android settings control local display and polling preferences and offer QR re-pairing.                                                                                                                          |
+| QR-only exchange                     | The Mobile tab renders the QR locally with Cairo. Android scans and validates the QR before confirming the origin. The app exposes no URL or token entry.                                                                                                                                                |
+| Pairing Code lifecycle               | The pairing tests cover exactly 32 random bytes, 120 seconds, one use, full-length digest comparison, and cleanup after use, expiration or disable. GSettings hands off code, expiry and address between preferences and Shell.                                                                          |
+| Device authentication and revocation | The server issues one token per device and stores its SHA-256 digest with metadata. GJS settings and auth tests cover use, full-store 409, individual and bulk revocation, and 401 after revocation. The comparison scans the fixed-length hexadecimal digest.                                           |
+| HTTP policy                          | The GJS server and auth suites cover method routing, Origin rejection, safe headers without CORS or cookies, the 4 KiB pairing body cap, and separate throttles for pairing and failed authentication. The server limits active connections to 32 and uses a five-second deadline.                       |
+| Read-only snapshot                   | Only pairing is a POST. The five GET routes re-use existing Monitor data. The contract and GJS suite cover GET, ETag revalidation, and no Provider Refresh during snapshot reads. Hidden Monitors are omitted from list and usage and return 404 for detail.                                             |
+| Data minimization and logs           | The serializer uses the Field Catalog, selected fields, normalized values and allowlisted Provider text. The endpoints tests verify that private paths and raw Provider fields are omitted. The access-log probe verifies that credentials, cookies, headers, and query values stay out of request logs. |
+| Android storage                      | The Android Keystore test verifies ciphertext in DataStore. Cloud backup and device transfer exclude pairing state, the cached snapshot, and widget configuration. The locally signed, optimized APK contains those exclusions and its app resources contain no test fixtures or signing keystore.       |
+| LAN and VPN deployment               | The [E2E report](mobile-e2e.md) records loopback, isolated LAN and firewall behavior, and a kernel WireGuard tunnel. Android allows cleartext so it can reach the extension. The HTTP client targets the paired origin and disables redirects and proxies.                                               |
+| App and widgets                      | The client keeps one pairing. Both widgets use the shared queue and cache, distinguish per-Monitor freshness from snapshot time, and route back to pairing after revocation. Android reads snapshots independently of the desktop's Provider Refresh schedule.                                           |
+| Install and review                   | The [extensions.gnome.org review note](gnome-release.md#extensionsgnomeorg-review-note) describes the packaged listener, no added runtime library, QR handoff, shutdown and schema compilation.                                                                                                          |
 
 ADR-0025 describes the token as stored in Android Keystore. In the app,
 Keystore holds the AES-GCM key, while DataStore holds the encrypted token. The
@@ -43,8 +43,28 @@ paired-origin restriction. These implementation details are in the public
 - The locally signed APK was built with R8, and `apksigner` and SHA-256 checks
   passed. The packaged manifest refers to backup and transfer exclusions.
   The APK has no signing keystore or contract test fixture. The emulator
-  opened QR Setup and displayed the version. Pairing and widget updates with
-  the optimized APK are still required.
+  opened QR Setup and displayed the version. The LG paired and ran both widgets with
+  the earlier optimized build. The follow-up build needs separate physical
+  validation. Local test signatures cannot establish release provenance.
+
+### Development dependency disposition
+
+The December 11 audit still reported zero production entries. Four moderate
+entries (`c8`, `test-exclude`, `glob`, `minimatch`) remain with the maintainers
+in #170. The maintainers own the following four low entries under #188.
+They reach the same [KaTeX advisory](https://github.com/advisories/GHSA-238p-pmpm-9mq7)
+through documentation checks. Treat Markdown input as untrusted in CI.
+
+| Package                  | Disposition                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| katex                    | 0.16.47 is the latest compatible patch. The fix requires 0.18.2.                                                                                                                 |
+| micromark-extension-math | 3.1.0 requires KaTeX ^0.16.0. Track [upstream releases](https://github.com/micromark/micromark-extension-math/releases) for a compatible range.                                  |
+| markdownlint             | Inherits the math extension constraint. Recheck the [parser dependencies](https://github.com/DavidAnson/markdownlint/blob/main/package.json) before upgrading.                   |
+| markdownlint-cli2        | The current CLI brings in markdownlint. Track the [CLI releases](https://github.com/DavidAnson/markdownlint-cli2/releases) and retest its configuration when the parser changes. |
+
+No lockfile change was available within those ranges. A forced downgrade
+or an untested override could change lint behavior. Re-run the full audit,
+production audit and static checks on Node 22, 24 and 26 after updating.
 
 ## Accepted v1 risks
 
@@ -53,8 +73,8 @@ paired-origin restriction. These implementation details are in the public
   A firewall and a trusted VPN provide the documented network boundary.
 - The transient Pairing Code is visible to local processes with access to the
   user's GSettings during pairing. Abrupt Shell termination can delay
-  cleanup, while the exchange still enforces expiry. A device keeps its
-  encrypted credential until revoked, forgotten, or replaced.
+  cleanup, while the exchange still enforces expiry. An offline device can retain its
+  encrypted credential until it receives a 401, forgets or replaces the pairing.
 - A listener in GNOME Shell consumes session resources. Concurrency, request
   lifetime, body size, and attempt limits bound the work. A failed bind leaves
   the server stopped with a status in the Mobile tab.
@@ -64,15 +84,76 @@ paired-origin restriction. These implementation details are in the public
 
 ## Release status and follow-ups
 
-The implementation branches cover the contract, extension, app, widgets and
-release workflow. The original plan and ADR are tracked separately in #104.
-Physical E2E, 24-hour cadence and battery evidence in #127, signed pairing and
-widget updates, and the actual GitHub Release in #128 remain open.
+The December 11 inventory of the Provider Limits Mobile project (#2)
+contained 37 distinct, active issues, all marked Todo. The table records the
+scope of the evidence for each item. It does not change GitHub issue state
+or imply that a branch has merged.
 
-The repository issues are classified by implementation stage, release gate,
-or follow-up. GitHub Projects inventory and status were unavailable because
-the active credential lacks `read:project`. The epic remains open while the
-physical and release gates are pending.
+| Issue | Evidence and remaining scope                                                                                                                                                                  |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #103  | Epic remains open for physical validation, release and final sign-off.                                                                                                                        |
+| #104  | ADR-0025 and the plan are in the separate documentation review.                                                                                                                               |
+| #105  | OpenAPI, QR and shared examples are checked against the contract.                                                                                                                             |
+| #107  | Schema defaults, digest storage and eight valid device slots are tested.                                                                                                                      |
+| #108  | Packaged Shell lifecycle covers binding, stopping and restarting.                                                                                                                             |
+| #109  | GJS exercises exchange, expiry, throttling and revoked tokens.                                                                                                                                |
+| #110  | Projection tests cover selected fields, primary, health and Mobile Visibility.                                                                                                                |
+| #111  | GJS checks ETags, read-only routes and hidden detail responses.                                                                                                                               |
+| #113  | Mobile tab tests cover QR, address selection, visibility and revocation.                                                                                                                      |
+| #114  | Negative HTTP tests and the isolated journal check below cover the reviewed leak paths.                                                                                                       |
+| #115  | The public guide covers pairing, curl examples, firewall rules and troubleshooting.                                                                                                           |
+| #116  | [Package checks](gnome-release.md#package-validation) include v0.5.0 upgrade and downgrade. Publication is separate.                                                                          |
+| #117  | Android debug build, lint, emulator startup and CI artifact configuration reviewed.                                                                                                           |
+| #118  | HTTP tests include duplicate IDs and interrupted error bodies on 401 and 429.                                                                                                                 |
+| #119  | QR validation, encrypted storage and backup exclusions checked.                                                                                                                               |
+| #120  | Repository tests cover stale data, 404 removal, ETag invalidation and disabled Monitors.                                                                                                      |
+| #121  | Compose checks list states, refresh and large text.                                                                                                                                           |
+| #122  | Compose checks detail, missing data, reset timing and telemetry.                                                                                                                              |
+| #123  | Android 16 Setup and Settings inspected in dark mode at 200% font scale. TalkBack navigation remains open.                                                                                    |
+| #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
+| #125  | Single widget tested with cached, compact, revoked and setup states. See #184 for the design change.                                                                                          |
+| #126  | Ordered list, refresh and row actions exercised in test hosts. Repeat on Samsung One UI.                                                                                                      |
+| #127  | [LG and isolated results](mobile-e2e.md) plus journal check below. Repeat with uninterrupted service, direct observations and a no-widget control. Physical VPN and real suspend remain open. |
+| #128  | R8, local signing, checksum and backup exclusions checked. Tag, production signing and GitHub Release remain pending.                                                                         |
+| #129  | Implementation reviewed against ADR-0025. Final approval depends on #127 and #128.                                                                                                            |
+| #137  | Local QR encoder, reference decoding and physical camera scan exercised.                                                                                                                      |
+| #179  | Five locales warn about unencrypted access across all IPv4 interfaces.                                                                                                                        |
+| #180  | Unreviewed Provider text and diagnostics use a fixed fallback in snapshots.                                                                                                                   |
+| #181  | Shell owns order. Preferences reset selected records. Tests interleave revocation and pairing, including invalid slots. Keep the same boundary when revisiting #172.                          |
+| #182  | Shared schema and GJS fixtures exercise accepted and rejected metadata and Monitor IDs.                                                                                                       |
+| #183  | Forget clears widget associations. Store and host tests cover setup and reconfiguration.                                                                                                      |
+| #184  | XML RemoteViews use per-row times and absolute resets. TalkBack and physical retesting remain open.                                                                                           |
+| #185  | API 30 tests page through six rows and check each click against the requested Monitor ID. API 31 and 36 use the scrollable collection. Other launcher versions require physical coverage.     |
+| #186  | Unit coverage includes Mobile helpers and QR. Knip follows the final entry points.                                                                                                            |
+| #187  | Markdown inventory, command and link checks include the API and Android trees.                                                                                                                |
+| #188  | Four development-only entries remain under upstream tracking above.                                                                                                                           |
+| #189  | Missing Ubuntu package indexes and transient Maven responses have bounded recovery. Confirm on hosted runners.                                                                                |
+
+### Follow-up validation
+
+The follow-up build passed 59 Android host tests. Android lint reported
+zero errors and 12 warnings. An Android 16 configuration change relaunched
+the first Compose test activity during emulator startup. Two complete runs
+passed after startup settled. The legacy widget test uses a 195 by 110 dp
+host and checks the launch destination for each of six Monitors. The
+single-widget test measures the visible clock text at 110 by 110 dp.
+
+The LG run predates these fixes. It measured 100% to 94% for the whole
+phone. Thirteen authentication timestamps and 18 job starts cannot establish
+widget redraw times. The widgets use XML RemoteViews in place of the
+original Glance proposal. They show an absolute reset time and mark a past
+reset due on the next render. The detail view retains the live countdown.
+No extra timer, network fetch or background job was added. A new physical
+measurement is needed to assess battery impact.
+
+A separate GNOME Shell 51.1 debug session used a private profile, loopback,
+a disabled fixture Monitor and a temporary pairing. Its journal contained
+95 entries including five Mobile requests. The sampled Pairing Code, Mobile
+Device Token, Bearer prefix, pairing URI and selected Provider path markers
+were absent. This verifies the exercised paths in isolation. The LG journal
+contained no Mobile request lines and cannot establish the same result.
+
+### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.
 - [#171](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/171) tracks live snapshot updates.

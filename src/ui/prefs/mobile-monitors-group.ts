@@ -19,7 +19,7 @@ export class MobileMonitorsGroup {
     extensionPath: string,
   ) {
     this._store = new MonitorStore(_settings, extensionPath);
-    this.group = new Adw.PreferencesGroup({ title: _("Monitors on this phone") });
+    this.group = new Adw.PreferencesGroup({ title: _("Monitors shared with all paired devices") });
     this._empty = new Adw.ActionRow({ title: _("No monitors configured.") });
     this.group.add(this._empty);
     this._store.onChange((id, key) => {

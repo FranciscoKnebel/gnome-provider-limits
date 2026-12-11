@@ -5,6 +5,7 @@ import { createCredential, isCredential } from "../../dist/server/credentials.js
 import { DEVICE_LIMIT } from "../../dist/server/device-store.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
 import { publishPairingCode } from "../../dist/server/pairing.js";
+import { matchRoute } from "../../dist/server/router.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
 import { remoteFixture } from "./remote-fixture.js";
 
@@ -56,6 +57,28 @@ export async function run() {
       fixture?.close();
     }
   };
+
+  const [, bytes] = GLib.file_get_contents("tests/fixtures/server/request-constraints.json");
+  const cases = JSON.parse(new TextDecoder().decode(bytes));
+  for (const [index, example] of cases.metadata.entries()) {
+    await test("shared pairing metadata case " + index, async ({ issueQr, pair, devices }) => {
+      const response = await pair(issueQr(), {
+        ...IDENTITY,
+        [example.field]: example.value.repeat(example.repeat ?? 1),
+      });
+      if (example.normalized) {
+        assertEqual(response.status, 200);
+        assertEqual(devices.list()[0][example.field], example.normalized);
+      } else assertError(response, 400, "invalid_pairing_code");
+    });
+  }
+  await test("shared Monitor ID path constraints", async ({ http }) => {
+    for (const example of cases.ids) {
+      const path = "/api/v1/monitors/" + example.value.repeat(example.repeat ?? 1);
+      assertEqual(matchRoute(path) !== null, example.valid);
+      assertEqual((await http({ path })).status, example.valid ? 401 : 404);
+    }
+  });
 
   await test("pairing returns a token once and protected routes require the Bearer header", async ({
     http,

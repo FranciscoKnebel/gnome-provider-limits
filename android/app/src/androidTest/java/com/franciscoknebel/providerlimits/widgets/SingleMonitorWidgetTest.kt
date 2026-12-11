@@ -12,6 +12,8 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
 import com.franciscoknebel.providerlimits.ui.monitorTime
+import java.text.SimpleDateFormat
+import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -26,10 +28,20 @@ class SingleMonitorWidgetTest {
         val view = inflate(cached, configuration)
         assertEquals(monitor.displayName, view.findViewById<TextView>(R.id.widget_title).text.toString())
         assertEquals(425, view.findViewById<ProgressBar>(R.id.widget_progress).progress)
-        assertTrue(
-            view.findViewById<TextView>(R.id.widget_updated).text
-                .contains(context.getString(R.string.widget_stale_at, "").trim()),
-        )
+        val timestamp = requireNotNull(monitor.lastUpdated)
+        val locale = context.resources.configuration.locales[0]
+        val time = SimpleDateFormat("HH:mm", locale).format(Date(timestamp))
+        val updated = view.findViewById<TextView>(R.id.widget_updated)
+        instrumentation.runOnMainSync {
+            val size = (110 * context.resources.displayMetrics.density).toInt()
+            val exact = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
+            view.measure(exact, exact)
+            view.layout(0, 0, size, size)
+            assertTrue(updated.bottom <= size)
+            val visible = updated.text.length - updated.layout.getEllipsisCount(0)
+            assertTrue(updated.text.take(visible).contains(context.getString(R.string.widget_cached_time, time)))
+        }
+        assertTrue(view.contentDescription.contains(context.getString(R.string.widget_stale_at, monitorTime(timestamp, locale))))
         val label = context.getString(R.string.monitors_health, context.getString(R.string.monitors_health_healthy))
         assertTrue(view.contentDescription.contains(label))
         assertTrue(view.contentDescription.contains(context.getString(R.string.widget_reset_at, "").trim()))
@@ -42,7 +54,7 @@ class SingleMonitorWidgetTest {
         val second = inflate(cached.copy(stale = false), configuration.copy(theme = ThemeMode.Dark, showResetTime = false))
         assertEquals(View.VISIBLE, first.findViewById<TextView>(R.id.widget_reset).visibility)
         assertEquals(View.GONE, second.findViewById<TextView>(R.id.widget_reset).visibility)
-        assertEquals(View.GONE, second.findViewById<TextView>(R.id.widget_updated).visibility)
+        assertEquals(View.VISIBLE, second.findViewById<TextView>(R.id.widget_updated).visibility)
         assertNotEquals(
             first.findViewById<TextView>(R.id.widget_title).currentTextColor,
             second.findViewById<TextView>(R.id.widget_title).currentTextColor,
@@ -53,7 +65,7 @@ class SingleMonitorWidgetTest {
     }
 
     @Test
-    fun resetTimeStaysAbsoluteAfterTheDeadline() {
+    fun resetTimeBecomesDueAtTheDeadline() {
         val before = inflate(cached.copy(stale = false), configuration)
         val expired = cached.copy(stale = false, rows = listOf(monitor.copy(remainingMillis = 0)))
         val after = inflate(expired, configuration)
@@ -61,11 +73,12 @@ class SingleMonitorWidgetTest {
         val locale = context.resources.configuration.locales[0]
         val reset = context.getString(R.string.widget_reset_at, monitorTime(requireNotNull(monitor.resetAt), locale))
         val due = context.getString(R.string.monitors_reset_due)
-        for (view in listOf(before, after, stale)) {
-            assertEquals(reset, view.findViewById<TextView>(R.id.widget_reset).text.toString())
+        assertEquals(reset, before.findViewById<TextView>(R.id.widget_reset).text.toString())
+        for (view in listOf(after, stale)) {
+            assertEquals(due, view.findViewById<TextView>(R.id.widget_reset).text.toString())
+            assertEquals(View.VISIBLE, view.findViewById<TextView>(R.id.widget_updated).visibility)
+            assertTrue(!view.contentDescription.contains(reset))
         }
-        assertEquals(View.GONE, before.findViewById<TextView>(R.id.widget_updated).visibility)
-        assertEquals(due, after.findViewById<TextView>(R.id.widget_updated).text.toString())
         assertTrue(stale.contentDescription.contains(due))
     }
 
