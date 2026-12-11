@@ -46,7 +46,10 @@ code, expiry and selected address are stored briefly in GSettings so the
 preferences and Shell processes can share them. The listener clears them
 after pairing, expiry or disable. Pairing returns a per-device bearer token.
 GSettings retains its SHA-256 digest and device metadata. Revoke a device in
-the Mobile tab to reject its next request.
+the Mobile tab to reject its next request. Disabling the server stops
+access and preserves the Device Store. **Forget server** on Android erases
+the local pairing, cached snapshot and widget associations. Revoke the
+device separately on the desktop to invalidate its Mobile Device Token.
 
 The Android Client saves the token encrypted in DataStore with an AES-GCM key
 held by Android Keystore. Pairing state, saved snapshots and widget
@@ -56,7 +59,9 @@ its private ranges, and scopes requests to the paired origin with redirects
 and proxies disabled.
 
 Authenticated phones can read the existing snapshots for Monitors shared
-with Mobile. They cannot change settings or trigger a Refresh. Access logs
+with Mobile. Review Monitor display names before sharing them. Provider
+text and diagnostics outside the reviewed values are replaced with
+`<redacted>`. Phones cannot change settings or trigger a Refresh. Access logs
 contain an allowlisted method, a route label, HTTP status and duration. They
 omit request headers, query strings, bodies and Monitor IDs.
 

@@ -27,23 +27,21 @@ This extension reads the local files and SQLite databases that providers already
 - Protect credentials: the extension reads tokens and cookies fresh on each update and discards them immediately.
 - Translate easily: the interface supports multiple languages.
 
-## Mobile app and Remote API (planned)
+## Mobile app and Remote API
 
-A companion Android app and home screen widgets are planned. The extension will
-expose a read-only HTTP API only as an extra opt-in: the server starts only
-after you grant permission in the new **Mobile** tab of the extension
-preferences. When the option is off, no server, pairing code or device
-credential exists.
+The experimental [Android Client](android/README.md) and widgets read Monitor
+snapshots from the extension. The Remote API defaults to off and loopback.
+**Local network** listens on all IPv4 interfaces over unencrypted HTTP.
+Use a trusted LAN or restrict access to a VPN. The QR address only controls
+where the phone connects.
 
-The default is off and loopback-only. Choosing the local network is a separate
-explicit step. The API never exposes provider credentials, cookies or raw
-payloads. The phone can only read the snapshot that the extension already
-refreshes; it cannot register providers, change configuration or trigger a
-provider refresh.
+Pair in the [Mobile tab](api/remote-monitoring.md) with a single-use QR valid
+for 120 seconds. Mobile Visibility applies to all paired devices. Turning off
+the server stops the listener and clears active pairing codes. Existing
+pairings survive. Revoke a device separately to remove its access.
 
-Pairing is QR-only. The Mobile tab generates a single-use code valid for 120
-seconds, and the app exchanges it for its own device token. You can revoke each
-device and choose which Monitors are visible to the phone in the same tab.
+The phone cannot change Monitor settings or trigger a Provider Refresh.
+Provider credentials stay on the desktop.
 
 Tracking: [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103).
 
