@@ -37,7 +37,7 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
       - name: Lint, unit tests and debug build
-        run: ./gradlew lintDebug testDebugUnitTest assembleDebug
+        run: bash ../scripts/ci-gradle.sh lintDebug testDebugUnitTest assembleDebug
       - name: Assemble and verify the signed release
         env:
           ANDROID_RELEASE_TAG: ${{ github.ref_name }}
@@ -55,7 +55,7 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           unset KEYSTORE_BASE64
 
-          ./gradlew --no-daemon assembleRelease
+          bash ../scripts/ci-gradle.sh --no-daemon assembleRelease
 
           apk="provider-limits-android-${ANDROID_RELEASE_TAG#android-v}.apk"
           mkdir -p release-assets
