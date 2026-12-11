@@ -93,7 +93,7 @@ private fun listViews(
     } else {
         setViewVisibility(R.id.widget_list_empty, View.GONE)
         showRows(context, widgetId, rows, height, palette) { monitor ->
-            listRow(context, snapshot.clockSkewMillis, monitor, model.configuration?.showResetTime != false,
+            listRow(context, snapshot, monitor, model.configuration?.showResetTime != false,
                 snapshot.stale || model.offline, palette)
         }
     }
@@ -188,13 +188,14 @@ private fun RemoteViews.attachCollection(
 
 private fun listRow(
     context: Context,
-    clockSkewMillis: Long,
+    snapshot: WidgetSnapshot.Monitors,
     monitor: WidgetMonitor,
     showReset: Boolean,
     stale: Boolean,
     palette: WidgetPalette,
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list_row).apply {
     val locale = context.resources.configuration.locales[0]
+    val clockSkewMillis = snapshot.clockSkewMillis
     val health = monitorHealthLabel(monitor.status, monitor.severity)
     val used = monitor.usedPercent
     val percentage = used?.let { context.getString(R.string.monitors_used_percent, monitorPercent(it, locale)) }
@@ -203,7 +204,7 @@ private fun listRow(
     val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
     val updated = monitor.lastUpdated?.minus(clockSkewMillis)
     val cached = stale || monitor.fromCache
-    val freshness = updated?.let { readingTime(context, it, cached) } ?: context.getString(R.string.widget_no_reading)
+    val freshness = updated?.let { readingTime(context, it, cached) } ?: missingReading(context, snapshot.fetchedAt, cached)
     widgetLine(R.id.widget_row_updated, freshness, if (cached) palette.accent else palette.muted)
     widgetLine(R.id.widget_title, monitor.displayName, palette.text)
     widgetLine(R.id.widget_percent, percentage, palette.text)
@@ -224,7 +225,7 @@ private fun listRow(
             resetAt?.let { context.getString(R.string.widget_reset_at, monitorTime(it, locale)) }, resetDue,
             updated?.let {
                 context.getString(if (cached) R.string.widget_stale_at else R.string.monitors_updated, monitorTime(it, locale))
-            } ?: freshness,
+            } ?: missingReading(context, snapshot.fetchedAt, cached, spoken = true),
         ).joinToString(", "),
     )
 }

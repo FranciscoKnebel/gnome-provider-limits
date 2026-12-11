@@ -404,6 +404,30 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun retryKeepsTheSavedDetailWarningUntilTheRequestSucceeds() = runTest {
+        val h = Harness(this)
+        val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        h.api.detailOverride = { ApiResult.Success(response, null) }
+        h.repository.setVisible(true)
+        runCurrent()
+        h.repository.selectMonitor(response.monitor.id)
+        runCurrent()
+        h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
+        h.repository.refresh()
+        runCurrent()
+        val pending = CompletableDeferred<ApiResult<MonitorResponse>>()
+        h.api.detailOverride = { pending.await() }
+        h.repository.refresh()
+        runCurrent()
+        assertEquals(true, h.state.detail?.refreshing)
+        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(SnapshotProblem.Unreachable, h.state.detail?.problem)
+        pending.complete(ApiResult.Success(response, null))
+        runCurrent()
+        assertNull(h.state.detail?.problem)
+    }
+
+    @Test
     fun detailRefreshKeepsDataAndReportsAnHttpConflict() = runTest {
         val h = Harness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())

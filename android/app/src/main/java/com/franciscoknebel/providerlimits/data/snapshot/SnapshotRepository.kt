@@ -309,7 +309,7 @@ class SnapshotRepository(
                 summary = summary,
                 monitor = previous?.monitor,
                 loading = previous?.monitor == null,
-                problem = if (hidden) SnapshotProblem.NotFound else null,
+                problem = previous?.problem,
                 clockSkewMillis = previous?.clockSkewMillis,
                 refreshing = true,
             ))

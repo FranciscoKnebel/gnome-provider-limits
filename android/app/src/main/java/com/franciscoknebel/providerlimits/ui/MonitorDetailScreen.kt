@@ -69,7 +69,7 @@ internal fun SnapshotDetail(
     }
     val primary = summary?.primary.usable().takeUnless { disabled }
     val cached = summary?.fromCache == true ||
-        (monitor == null && state.usage is UsageState.Stale) ||
+        state.usage is UsageState.Stale ||
         (monitor != null && detail.problemNeedsSavedData())
 
     PullToRefreshBox(
@@ -83,7 +83,7 @@ internal fun SnapshotDetail(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!hidden && summary != null) {
-                item { DetailHeader(summary, cached, snapshot?.fetchedAt) }
+                item { DetailHeader(summary, cached, snapshot?.fetchedAt, skew) }
             }
             item {
                 Button(onClick = onRefresh, enabled = !loading && !refreshing) {
@@ -152,7 +152,7 @@ private fun DetailPrimaryCard(primary: PrimaryField, clockSkewMillis: Long, nowM
 }
 
 @Composable
-private fun DetailHeader(summary: MonitorSummary, cached: Boolean, fetchedAt: Long?) {
+private fun DetailHeader(summary: MonitorSummary, cached: Boolean, fetchedAt: Long?, skew: Long) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             summary.displayName,
@@ -162,7 +162,7 @@ private fun DetailHeader(summary: MonitorSummary, cached: Boolean, fetchedAt: Lo
         MonitorMetadata(summary.displayName, summary.provider, summary.healthLabel(), cached)
         val updated = summary.lastUpdated
         val timestamp = when {
-            updated != null -> stringResource(R.string.monitors_updated, monitorTime(updated))
+            updated != null -> stringResource(R.string.monitors_updated, monitorTime(updated - skew))
             cached && fetchedAt != null -> stringResource(R.string.monitors_snapshot_time, monitorTime(fetchedAt))
             else -> null
         }

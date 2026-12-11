@@ -112,7 +112,7 @@ class MonitorListTest {
 
     @Test
     fun staleKeepsCachedRowsWithTimestampsAndRetry() {
-        val cached = monitor.copy(fromCache = true)
+        val cached = monitor.copy(fromCache = false)
         showList(UsageState.Stale(snapshot(cached), 31_000, SnapshotProblem.Unreachable))
         text(R.string.monitors_stale).assertIsDisplayed()
         text(R.string.pairing_unreachable).assertIsDisplayed()
@@ -124,6 +124,8 @@ class MonitorListTest {
         compose.onNodeWithText(strings.getString(R.string.monitors_snapshot_time, timestamp)).assertIsDisplayed()
         text(R.string.monitors_cached, unmerged = true).assertIsDisplayed()
         compose.onNodeWithText(cached.displayName).assertIsDisplayed()
+        val phoneTime = monitorTime(NOW - 10_000, strings.configuration.locales[0])
+        compose.onNodeWithText(strings.getString(R.string.monitors_updated, phoneTime), useUnmergedTree = true).assertIsDisplayed()
 
         text(R.string.monitors_retry).performClick()
         compose.runOnIdle {
