@@ -114,6 +114,38 @@ export function run() {
     }
   });
 
+  test("revocation overlapping order publication preserves the new pairing and all eight slots", () => {
+    const owner = new GSettingsDevices(settings, `${ROOT}/src`);
+    const second = createSettings();
+    const prefs = new GSettingsDevices(second, `${ROOT}/src`);
+    const shell = new DeviceStore(owner, credentialCrypto, () => GLib.uuid_string_random());
+    const register = () =>
+      shell.register({ deviceName: "Phone", platform: "android", appVersion: "1" }, NOW);
+    const first = register();
+    assert(typeof first === "object");
+    const stale = GLib.uuid_string_random();
+    settings.set_strv("mobile-device-order", [first.id, stale, first.id]);
+    const stop = owner.maintainOrder();
+    try {
+      assertDeepEqual(second.get_strv("mobile-device-order"), [first.id]);
+      const pending = second.get_strv("mobile-device-order");
+      const next = register();
+      assert(typeof next === "object");
+      assert(prefs.remove(pending));
+      assertEqual(shell.authenticate(first.token, NOW), null);
+      assertEqual(shell.authenticate(next.token, NOW), next.id);
+      assertDeepEqual(second.get_strv("mobile-device-order"), [next.id]);
+      for (let n = 1; n < 8; n++) assert(typeof register() === "object");
+      assertEqual(register(), "too_many_devices");
+      assert(prefs.remove([next.id]));
+      assert(typeof register() === "object");
+      assertEqual(owner.ids().length, 8);
+    } finally {
+      shell.revokeAll();
+      stop();
+    }
+  });
+
   test("Monitor Store defaults Mobile Visibility to true and preserves explicit changes", () => {
     settings.set_strv("monitor-order", []);
     const store = new MonitorStore(settings, `${ROOT}/src`);

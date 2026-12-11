@@ -25,8 +25,11 @@ unpadded base64url. The code expires after 120 seconds. The app sends the code,
 device name, `android` platform, and app version to `POST /api/v1/pair` as JSON
 with a nonzero `Content-Length` of at most 4096 bytes.
 A device name can contain up to 80 characters and an app version up to 40.
-The server trims surrounding whitespace and rejects empty values and control
-characters.
+The server counts Unicode code points before trimming surrounding ECMAScript
+whitespace. It accepts " Phone " as "Phone" and rejects whitespace alone,
+embedded controls such as a newline in a name, and unpaired surrogates.
+The Monitor detail path allows 1 to 1007 ASCII letters, digits, underscores
+or hyphens in the ID (1024 characters including the prefix).
 A successful exchange consumes the code and returns the server and device
 identities and a per-device token, also 32 random bytes in unpadded base64url.
 The server returns that token once. It stores only its SHA-256 hash alongside
@@ -85,7 +88,12 @@ For example, 42.5 used yields 42.5 used and 57.5 remaining, and 25 remaining
 yields 75 used and 25 remaining. If there is no qualifying percent, `primary`
 is null. A missing paired reset timestamp yields `resetAt: null`.
 
-Diagnostics are redacted before serialization. Responses exclude
+The Remote API allows only fixed plan names (for example `Plus`), known
+usage sources and two generic diagnostics (`Some fields are unavailable.`
+and `Usage is unavailable.`). Other Provider text, including unrecognized
+plans and extra usage reasons, becomes `<redacted>` in both the value and
+its display text. Health, Field Status and catalog labels remain available.
+Responses exclude
 `pathsTried`, provider credentials, cookies, raw provider payloads, account
 identifiers, email addresses and filesystem paths.
 
@@ -203,3 +211,12 @@ Create a Python virtual environment and activate it before validating locally:
 python -m pip install -r tests/server/api-contract-requirements.txt
 npm run test:api-contract
 ```
+
+## Device Store ownership
+
+GNOME Shell serializes pairing and owns the ordered index. Preferences
+revoke only the selected device records. Removing a digest invalidates
+access even when the listener is off. Shell compacts the index when the
+listener starts and when a digest disappears. Invalid records never count
+toward the eight-device limit. The session D-Bus follow-up (#172) should
+preserve this ownership boundary.

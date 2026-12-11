@@ -37,7 +37,32 @@ export class GSettingsDevices implements DevicePersistence {
   ids(): string[] {
     return [
       ...new Set(this._settings.get_strv(ORDER).filter((id) => GLib.uuid_string_is_valid(id))),
-    ];
+    ].filter((id) => this.read(id) !== null);
+  }
+
+  maintainOrder(): () => void {
+    const watches: Array<() => void> = [];
+    const clear = () => {
+      for (const stop of watches.splice(0)) stop();
+    };
+    const sync = () => {
+      clear();
+      const current = this._settings.get_strv(ORDER);
+      const ids = this.ids();
+      for (const id of ids) {
+        const device = this._open(id);
+        const signal = device.connect("changed::token-hash", sync);
+        device.get_string("token-hash");
+        watches.push(() => device.disconnect(signal));
+      }
+      if (current.length !== ids.length) this._settings.set_strv(ORDER, ids);
+    };
+    const orderSignal = this._settings.connect("changed::mobile-device-order", sync);
+    sync();
+    return () => {
+      this._settings.disconnect(orderSignal);
+      clear();
+    };
   }
 
   read(id: string): StoredDevice | null {
@@ -103,13 +128,7 @@ export class GSettingsDevices implements DevicePersistence {
     if (revoked.length === 0) return true;
     const devices = revoked.map((id) => this._open(id));
     if (devices.some((device) => DEVICE_KEYS.some((key) => !device.is_writable(key)))) return false;
-    if (
-      !this._settings.set_strv(
-        ORDER,
-        current.filter((id) => !revoked.includes(id)),
-      )
-    )
-      return false;
+    // Only Shell writes the shared order. Preferences invalidate individual records.
     for (const device of devices) this._reset(device);
     return true;
   }
