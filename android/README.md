@@ -52,9 +52,30 @@ device and the app version and is removed when the pairing changes or the
 server is forgotten. The Monitor list shows a saved summary while the detail
 request is in progress.
 
-## Versioning
+## Release and install
 
-The initial version is `0.1.0` with version code `1`. Both values are in
-[app/build.gradle.kts](app/build.gradle.kts). Increment `versionCode` for every
-published APK or bundle, and update `versionName` for the release. Local SDK
-paths and signing files belong outside version control.
+The first distribution channel is APK sideload through GitHub Releases.
+After end-to-end validation, tag a commit on `main` as
+`android-vMAJOR.MINOR.PATCH`. The tag provides the version shown in Settings
+and the version code `MAJOR * 1000000 + MINOR * 1000 + PATCH`.
+Use minor and patch values below 1000. The workflow runs debug checks,
+builds the optimized and signed APK, verifies the signature, and publishes
+the APK with its SHA-256 checksum.
+
+Keep a backup of the signing keystore so users can install updates over the
+existing release. Configure these repository Actions secrets:
+
+- `ANDROID_KEYSTORE_BASE64` contains the base64-encoded keystore file.
+- `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`
+  unlock the keystore and key.
+
+For a local signed build, set `ANDROID_KEYSTORE_PATH` to the keystore file,
+set the three signing variables above, and set `ANDROID_RELEASE_TAG` to the
+intended tag. Run `./gradlew assembleRelease` from this directory. Store
+signing files and credentials outside version control.
+
+Download the APK and its matching `.sha256` file to the same directory and
+run `sha256sum --check provider-limits-android-0.1.0.apk.sha256`, substituting
+the version you downloaded. Install the APK on the device or run
+`adb install -r provider-limits-android-0.1.0.apk`. Uninstall a debug build
+first if it uses a different key. Uninstalling clears the pairing.
