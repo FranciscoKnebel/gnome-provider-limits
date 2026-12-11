@@ -20,6 +20,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
 
 internal val apiJson = Json {
     ignoreUnknownKeys = true
@@ -77,7 +78,7 @@ class HttpProviderLimitsApi(
         authenticated: Boolean = true,
     ): ApiResult<T> {
         val request = requestFor(route)
-        if (etag != null) request.header("If-None-Match", etag)
+        etag?.takeIf(::usableETag)?.let { request.header("If-None-Match", it) }
         if (authenticated) {
             val token = try {
                 tokenSource.readToken()
@@ -133,12 +134,13 @@ class HttpProviderLimitsApi(
         response: Response,
         serializer: DeserializationStrategy<T>,
     ): ApiResult<T> {
-        val etag = response.header("ETag")
+        val etag = response.header("ETag")?.takeIf(::usableETag)
         return when {
             response.code == 304 && response.request.method == "GET" -> ApiResult.NotModified(etag)
             response.code != 200 -> ApiResult.Failure(response.toFailure())
             else -> {
-                val value = apiJson.decodeFromString(serializer, response.body.string())
+                val body = response.body.readBounded(MAX_RESPONSE_BYTES) ?: return ApiResult.Failure(ApiFailure.InvalidResponse)
+                val value = apiJson.decodeFromString(serializer, body)
                 if (value.apiVersion != 1) return ApiResult.Failure(ApiFailure.UnsupportedVersion)
                 if (value is MonitorsResponse) {
                     val ids = mutableSetOf<String>()
@@ -155,6 +157,21 @@ class HttpProviderLimitsApi(
         val jsonMediaType = "application/json".toMediaType()
         val monitorId = Regex("[A-Za-z0-9_-]{1,1007}")
     }
+}
+
+private const val MAX_RESPONSE_BYTES = 1_048_576L
+private const val MAX_ERROR_BYTES = 16_384L
+
+private fun ResponseBody.readBounded(limit: Long): String? {
+    if (contentLength() > limit || source().request(limit + 1)) return null
+    return string()
+}
+
+private fun usableETag(value: String): Boolean {
+    if (value.length > 1024) return false
+    val tag = value.removePrefix("W/")
+    return tag.length >= 2 && tag.first() == '"' && tag.last() == '"' &&
+        tag.substring(1, tag.lastIndex).all { it == '!' || it in '#'..'~' }
 }
 
 private class DeviceAuthorization(val token: String) {
@@ -193,7 +210,7 @@ private fun Response.toFailure(): ApiFailure.Http {
         else -> HttpFailureKind.UnexpectedStatus
     }
     val errorCode = try {
-        apiJson.decodeFromString(ErrorEnvelope.serializer(), body.string()).error.code
+        body.readBounded(MAX_ERROR_BYTES)?.let { apiJson.decodeFromString(ErrorEnvelope.serializer(), it).error.code }
     } catch (_: SerializationException) {
         null
     } catch (_: IOException) {
