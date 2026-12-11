@@ -22,7 +22,7 @@ on December 11, 2026. The implementation and the release gates are tracked in
 | App and widgets                      | The client keeps one pairing. Both widgets use the shared queue and cache, distinguish per-Monitor freshness from snapshot time, and route back to pairing after revocation. Android reads snapshots independently of the desktop's Provider Refresh schedule.                                           |
 | Install and review                   | The [extensions.gnome.org review note](gnome-release.md#extensionsgnomeorg-review-note) describes the packaged listener, no added runtime library, QR handoff, shutdown and schema compilation.                                                                                                          |
 
-ADR-0025 describes the token as stored in Android Keystore. In the app,
+The implementation clarifies the original storage decision. Android
 Keystore holds the AES-GCM key, while DataStore holds the encrypted token. The
 manifest permits cleartext at the app level, and the HTTP client applies the
 paired-origin restriction. These implementation details are in the public
@@ -85,14 +85,17 @@ production audit and static checks on Node 22, 24 and 26 after updating.
 ## Release status and follow-ups
 
 The December 11 inventory of the Provider Limits Mobile project (#2)
-contained 37 distinct, active issues, all marked Todo. The table records the
+contained 37 distinct, active issues, all marked Todo. The issue bodies
+contained 371 checklist lines, including tasks and repeated criteria.
+The review groups those lines by issue. The count is an inventory,
+not a count of passed tests. The table records the
 scope of the evidence for each item. It does not change GitHub issue state
 or imply that a branch has merged.
 
 | Issue | Evidence and remaining scope                                                                                                                                                                  |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #103  | Epic remains open for physical validation, release and final sign-off.                                                                                                                        |
-| #104  | ADR-0025 and the plan are in the separate documentation review.                                                                                                                               |
+| #104  | The original documentation review merged separately. The plan and ADR have a follow-up for implementation details.                                                                            |
 | #105  | OpenAPI, QR and shared examples are checked against the contract.                                                                                                                             |
 | #107  | Schema defaults, digest storage and eight valid device slots are tested.                                                                                                                      |
 | #108  | Packaged Shell lifecycle covers binding, stopping and restarting.                                                                                                                             |
@@ -111,7 +114,7 @@ or imply that a branch has merged.
 | #122  | Compose checks detail, missing data, reset timing and telemetry.                                                                                                                              |
 | #123  | Android 16 Setup and Settings inspected in dark mode at 200% font scale. TalkBack navigation remains open.                                                                                    |
 | #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
-| #125  | Single widget tested with cached, compact, revoked and setup states. See #184 for the design change.                                                                                          |
+| #125  | An earlier Android 16 host run covered compact and wide layouts, launcher restart, reboot, offline data, hidden Monitor and QR recovery. See #184 for the design change.                      |
 | #126  | Ordered list, refresh and row actions exercised in test hosts. Repeat on Samsung One UI.                                                                                                      |
 | #127  | [LG and isolated results](mobile-e2e.md) plus journal check below. Repeat with uninterrupted service, direct observations and a no-widget control. Physical VPN and real suspend remain open. |
 | #128  | R8, local signing, checksum and backup exclusions checked. Tag, production signing and GitHub Release remain pending.                                                                         |
@@ -127,11 +130,11 @@ or imply that a branch has merged.
 | #186  | Unit coverage includes Mobile helpers and QR. Knip follows the final entry points.                                                                                                            |
 | #187  | Markdown inventory, command and link checks include the API and Android trees.                                                                                                                |
 | #188  | Four development-only entries remain under upstream tracking above.                                                                                                                           |
-| #189  | Missing Ubuntu package indexes and transient Maven responses have bounded recovery. Confirm on hosted runners.                                                                                |
+| #189  | Missing Ubuntu package indexes and transient Maven responses have bounded recovery. All ten hosted checks passed on #190 at `bad722c`, including Ubuntu and Android provisioning.             |
 
 ### Follow-up validation
 
-The follow-up build passed 59 Android host tests. Android lint reported
+The #190 build passed 59 Android host tests. Android lint reported
 zero errors and 12 warnings. An Android 16 configuration change relaunched
 the first Compose test activity during emulator startup. Two complete runs
 passed after startup settled. The legacy widget test uses a 195 by 110 dp
@@ -152,6 +155,69 @@ a disabled fixture Monitor and a temporary pairing. Its journal contained
 Device Token, Bearer prefix, pairing URI and selected Provider path markers
 were absent. This verifies the exercised paths in isolation. The LG journal
 contained no Mobile request lines and cannot establish the same result.
+
+### Review of the implementation after #190
+
+The plan status for #103 is **implemented on stacked branches, validation
+in progress**. M0 to M3 have contract, desktop and Android evidence. M4
+still needs launcher and battery measurements. M5 remains open through
+#127, #128 and #129. The design proposal and ADR were recorded separately (#104). A follow-up
+updates the plan status, credential handling and widget design.
+
+Two decisions outside the active inventory apply throughout the review.
+The Android Client lives in this repository (#106) and uses the shared
+`api/examples` files. There is no Provider Refresh endpoint (#112).
+For #109 the limit allows five pairing attempts per address in a minute.
+The sixth gets 429. This follows the endpoint rule where the checklist
+wording about the fifth attempt is ambiguous.
+
+The following five issues came from reviewing the 37-item inventory.
+They are additional repository issues. This table does not claim project
+membership or change the status of any card.
+
+| Issue                                                                       | Change and evidence                                                                                                                                                                                               | Remaining validation                                              |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [#191](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/191) | One 1007-character Monitor ID limit for snapshots, routes and OpenAPI. Tests mix boundary and oversized IDs. A failed observer start releases the port and clears pairing before a retry.                         | Keep the length synchronized with the route prefix.               |
+| [#192](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/192) | MockWebServer covers bounded bodies, interrupted errors, 401 and 429 handling, invalid validators and unsolicited or mismatched 304 responses.                                                                    | Retest with the signed distribution artifact.                     |
+| [#193](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/193) | Tests cover independent list and detail freshness, pending retries, clock offsets and widgets that only have a snapshot timestamp.                                                                                | Check stale labels on physical launchers.                         |
+| [#194](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/194) | Both clients link the same revision of the [setup guide](remote-monitoring.md). It includes isolated desktop and Android screenshots. Compose tests cover confirmation, warning, cancellation and error messages. | Navigate with TalkBack on a physical device.                      |
+| [#195](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/195) | The [trial procedure](widget-trial.md) separates scheduled work, attempts, validated reads and widget submissions. Offline tests exercise both modes, log gaps at the boundaries and overlapping markers.         | Measure both 24-hour runs and observe the launcher independently. |
+
+The LG LM-K520 still has version 0.1.0 (version code 1000). Its installed
+signing certificate differs from the disposable local certificate. The
+local default build also has a lower version code. The installation,
+pairing, home screen and battery history were preserved. A compatible
+upgrade requires a matching signing identity and an acceptable version
+code. Keep the existing installation intact until then.
+
+### Validation of #191 through #195
+
+The December 11 run passed 64 Android host tests. Lint reported zero
+errors and 12 warnings. Each of the following x86_64 emulators passed
+the same 35 instrumented tests. Some assertions exercise different
+RemoteViews paths depending on the Android version.
+
+| Android           | API levels        | Widget list           |
+| ----------------- | ----------------- | --------------------- |
+| 8.0 and 11        | 26 and 30         | Paged rows            |
+| 12 and 12L        | 31 and 32         | Scrollable collection |
+| 13, 14, 15 and 16 | 33, 34, 35 and 36 | Scrollable collection |
+
+The Android 16 virtual camera read a synthetic pairing QR produced by the
+extension encoder. The locally signed, R8-optimized APK confirmed the
+destination, paired, fetched the usage list and opened the requested
+Monitor detail. A loopback HTTP/1.1 test server used the shared contract
+examples. The test scanned 64 app process log lines and found none of
+the test Pairing Code, Mobile Device Token, pairing URI prefix or Bearer
+header markers. The run used a disposable signing key. This checks the
+camera path and optimized app against fixtures. Physical network tests
+and the production-signed build remain separate gates.
+
+The extension passed 175 GJS tests without skips, including
+QR decoding. An isolated upgrade from v0.5.0 retained Monitor settings
+with the listener off. Pairing, authenticated usage, hidden detail,
+disable, re-enable and downgrade passed. The private journal reproduced
+the five-request result above.
 
 ### Deferred work
 
