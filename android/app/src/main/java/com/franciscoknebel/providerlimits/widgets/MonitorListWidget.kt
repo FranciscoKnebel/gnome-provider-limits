@@ -203,12 +203,7 @@ private fun listRow(
     val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
     val updated = monitor.lastUpdated?.minus(clockSkewMillis)
     val cached = stale || monitor.fromCache
-    val time = updated?.let { shortWidgetTime(context, it) }
-    val freshness = when {
-        time == null -> context.getString(R.string.widget_no_reading)
-        cached -> context.getString(R.string.widget_stale_at, time)
-        else -> time
-    }
+    val freshness = updated?.let { readingTime(context, it, cached) } ?: context.getString(R.string.widget_no_reading)
     widgetLine(R.id.widget_row_updated, freshness, if (cached) palette.accent else palette.muted)
     widgetLine(R.id.widget_title, monitor.displayName, palette.text)
     widgetLine(R.id.widget_percent, percentage, palette.text)

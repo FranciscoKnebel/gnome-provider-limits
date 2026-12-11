@@ -16,6 +16,7 @@ import com.franciscoknebel.providerlimits.ui.monitorHealthLabel
 import com.franciscoknebel.providerlimits.ui.monitorPercent
 import com.franciscoknebel.providerlimits.ui.monitorTime
 import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
 import kotlin.math.roundToInt
 
@@ -145,7 +146,7 @@ private class SingleWidgetText(
     private val updatedLabel = if (stale) R.string.widget_stale_at else R.string.monitors_updated
     private val updated = updatedAt?.let { context.getString(updatedLabel, monitorTime(it, locale)) }
         ?: context.getString(R.string.widget_no_reading)
-    val compactUpdated = updatedAt?.let { context.getString(updatedLabel, shortTime(it)) } ?: updated
+    val compactUpdated = updatedAt?.let { readingTime(context, it, stale) } ?: updated
     val description = listOfNotNull(
         monitor.displayName,
         context.getString(R.string.monitors_health, context.getString(healthId)),
@@ -153,11 +154,14 @@ private class SingleWidgetText(
     ).joinToString(", ")
 
     private fun resetTime(timestamp: Long): String =
-        if (DateUtils.isToday(timestamp)) shortTime(timestamp) else monitorTime(timestamp, locale)
+        if (DateUtils.isToday(timestamp)) DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(timestamp))
+        else monitorTime(timestamp, locale)
+}
 
-    private fun shortTime(timestamp: Long): String {
-        val formatter = if (DateUtils.isToday(timestamp)) DateFormat.getTimeInstance(DateFormat.SHORT, locale)
-            else DateFormat.getDateInstance(DateFormat.SHORT, locale)
-        return formatter.format(Date(timestamp))
-    }
+internal fun readingTime(context: Context, timestamp: Long, stale: Boolean): String {
+    val locale = context.resources.configuration.locales[0]
+    val date = android.text.format.DateFormat.getBestDateTimePattern(locale, "Md")
+    val pattern = if (DateUtils.isToday(timestamp)) "HH:mm" else "HH:mm $date"
+    val time = SimpleDateFormat(pattern, locale).format(Date(timestamp))
+    return if (stale) context.getString(R.string.widget_cached_time, time) else time
 }

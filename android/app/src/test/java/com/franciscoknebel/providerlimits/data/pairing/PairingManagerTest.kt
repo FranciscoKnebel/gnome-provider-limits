@@ -12,6 +12,7 @@ import com.franciscoknebel.providerlimits.data.remote.PairingUriResult
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
 import com.franciscoknebel.providerlimits.data.remote.parsePairingUri
+import java.io.IOException
 import java.net.InetAddress
 import java.net.URLEncoder
 import java.security.SecureRandom
@@ -67,6 +68,25 @@ class PairingManagerTest {
     }
 
     @Test
+    fun failedWidgetCleanupKeepsForgetAvailableForRetry() = runBlocking {
+        val store = MemoryPairingStore()
+        val server = PairedServer("existing", "http://127.0.0.1:47821", "old-device", "Desktop")
+        store.save(server, testCredential())
+        var storageAvailable = false
+        val manager = PairingManager(store, "Test phone", "1.0", this, forgetPairing = {
+            if (!storageAvailable) throw IOException()
+            store.clear()
+        })
+        manager.forget()
+        assertEquals(PairingProblem.StorageError, manager.notice.value)
+        assertEquals(server, store.server.value)
+        storageAvailable = true
+        manager.forget()
+        assertNull(store.server.value)
+        assertNull(manager.notice.value)
+    }
+
+    @Test
     fun failedRepairPreservesThePreviousCredentialAndSuccessReplacesIt() = runBlocking {
         val store = MemoryPairingStore()
         val previous = PairedServer("previous", "http://127.0.0.1:47821", "old-device", "Old")
@@ -75,7 +95,7 @@ class PairingManagerTest {
         val fake = FakeProviderLimitsApi()
         var forgotten = false
         val manager = PairingManager(store, "Test phone", "1.0", this, nowMillis = { 12_345L },
-            onForgotten = { forgotten = true }) { _, _, _ -> fake }
+            forgetPairing = { forgotten = true; store.clear() }) { _, _, _ -> fake }
         val payload = payload("http://127.0.0.1:47821")
 
         assertEquals(PairingProblem.Unreachable, manager.pair(payload))

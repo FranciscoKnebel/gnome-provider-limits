@@ -45,7 +45,7 @@ class PairingManager(
     private val appVersion: String,
     private val scope: CoroutineScope,
     private val nowMillis: () -> Long = System::currentTimeMillis,
-    private val onForgotten: suspend () -> Unit = {},
+    private val forgetPairing: suspend () -> Boolean = { store.clear() },
     private val createApi: (
         RemoteOrigin,
         suspend () -> Unit,
@@ -141,8 +141,8 @@ class PairingManager(
 
     private suspend fun clear(expected: PairedServer?, reason: PairingProblem?) = changes.withLock {
         try {
-            if (store.clear(expected, revoked = reason == PairingProblem.Revoked)) {
-                if (reason == null) onForgotten()
+            val cleared = if (expected == null) forgetPairing() else store.clear(expected, revoked = true)
+            if (cleared) {
                 clearPairingFailure()
                 mutableNotice.value = reason
             }
