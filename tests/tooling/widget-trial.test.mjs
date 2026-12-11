@@ -22,6 +22,8 @@ test("widget cadence counts reads separately from ticks and view submissions", (
     line(900, "tick"),
     line(901, "attempt"),
     line(902.5, "read"),
+    line(903, "single"),
+    line(904, "list"),
     line(2000, "attempt"),
     line(2001, "no_read"),
     line(2100, "attempt"),
@@ -33,8 +35,8 @@ test("widget cadence counts reads separately from ticks and view submissions", (
   assert.deepEqual(report.warnings, []);
   assert.equal(report.events.tick.count, 2);
   assert.equal(report.events.attempt.count, 5);
-  assert.equal(report.events.single.count, 1);
-  assert.equal(report.events.list.count, 1);
+  assert.equal(report.events.single.count, 2);
+  assert.equal(report.events.list.count, 2);
   assert.deepEqual(report.events.read, {
     count: 3,
     medianSeconds: 1050,
@@ -58,8 +60,26 @@ test("truncated trials and ambiguous worker outcomes cannot pass silently", () =
   const earlier = [line(-90000, "begin"), line(-100, "end"), log(line(5, "tick"))].join("\n");
   assert.deepEqual(widgetTrial(earlier, start).events.tick.offsetsSeconds, [5]);
   const report = widgetTrial(log(line(1, "attempt")), start);
-  assert.equal(report.warnings.length, 3);
+  assert.equal(report.warnings.length, 5);
   assert.equal(report.events.read.medianSeconds, null);
+});
+
+test("the control must be quiet and a widget run needs submissions from both kinds", () => {
+  assert.throws(() => widgetTrial(log(), start, "other"), /control/);
+  assert.deepEqual(widgetTrial(log(), start, "control").warnings, []);
+  const trace = log(
+    line(0, "tick"),
+    line(1, "attempt"),
+    line(2, "read"),
+    line(950, "tick"),
+    line(951, "attempt"),
+    line(952, "read"),
+  );
+  assert.match(widgetTrial(trace, start, "control").warnings[0], /Unexpected/);
+  const report = widgetTrial(trace, start);
+  assert.equal(report.warnings.length, 2);
+  assert.match(report.warnings[0], /single/);
+  assert.match(report.warnings[1], /list/);
 });
 
 test("the Android trial vocabulary matches the analyzer", () => {

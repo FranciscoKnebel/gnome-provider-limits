@@ -16,7 +16,8 @@ function intervals(timestamps) {
   return { medianSeconds: median / 1000, maximumSeconds: gaps.at(-1) / 1000 };
 }
 
-export function widgetTrial(log, startSeconds) {
+export function widgetTrial(log, startSeconds, mode = "widgets") {
+  if (mode !== "widgets" && mode !== "control") throw new Error("Expected widgets or control.");
   if (!Number.isSafeInteger(startSeconds) || startSeconds <= 0)
     throw new Error("Expected the disconnect time in Unix seconds.");
   const start = startSeconds * 1000;
@@ -64,14 +65,25 @@ export function widgetTrial(log, startSeconds) {
       "Missing start or end marker around the full 24-hour window. Check log retention.",
     );
   const warnings = [];
-  if (!records.get("tick").length)
-    warnings.push("No periodic tick observed. Check the trial configuration and log retention.");
+  if (mode === "control") {
+    if (events.some((event) => records.get(event).length > 0))
+      warnings.push("Unexpected widget activity in the no-widget control.");
+  } else {
+    if (!records.get("tick").length)
+      warnings.push("No periodic tick observed. Check the trial configuration and log retention.");
+    for (const kind of ["single", "list"]) {
+      if (records.get(kind).length < 2)
+        warnings.push("Too few " + kind + " widget submissions to estimate cadence.");
+    }
+    if (records.get("read").length < 2)
+      warnings.push("Too few validated reads to estimate cadence.");
+  }
   if (outstanding || ambiguous)
     warnings.push(
       "Unmatched worker attempts or outcomes. Check window boundaries and interruptions.",
     );
-  if (records.get("read").length < 2) warnings.push("Too few validated reads to estimate cadence.");
   return {
+    mode,
     windowSeconds: day,
     events: Object.fromEntries(
       [...records].map(([name, times]) => [
@@ -89,7 +101,7 @@ export function widgetTrial(log, startSeconds) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const report = widgetTrial(readFileSync(0, "utf8"), Number(process.argv[2]));
+    const report = widgetTrial(readFileSync(0, "utf8"), Number(process.argv[2]), process.argv[3]);
     console.log(JSON.stringify(report, null, 2));
   } catch (error) {
     console.error(error.message);

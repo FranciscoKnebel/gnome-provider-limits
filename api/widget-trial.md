@@ -48,7 +48,10 @@ adb -d logcat -d -v epoch -s PLWidgetTrial:D | node scripts/widget-trial.mjs "$d
 ```
 
 Set `disconnect_epoch` to the recorded disconnect time before running the
-analysis from the repository root. Read the battery history without a
+analysis from the repository root. For the no-widget run, append `control`
+after `"$disconnect_epoch"`. Control mode warns about any widget activity.
+The default mode checks for submissions from both widget kinds.
+Read the battery history without a
 reset to confirm both endpoints and any charging. The analyzer reads only
 the requested tag and reports offsets relative to disconnect. Keep raw
 logs private. No device identifier, address, credential, Monitor name or
