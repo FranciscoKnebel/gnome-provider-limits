@@ -54,6 +54,13 @@ token to read the Remote API. The extension stores its SHA-256 hash with the
 device record and invalidates the token when the device is revoked.
 _Avoid_: API key, provider credential.
 
+**Device Store**:
+The desktop's ordered set of up to eight valid paired device records.
+GNOME Shell writes the order. Revocation removes the selected records, and
+the listener compacts the order. Disabling the listener preserves pairings.
+Forgetting a server clears local Android state without revoking the record
+on the desktop.
+
 **Android Client**:
 The Android app that scans a pairing QR, holds its Mobile Device Token and
 reads Monitor snapshots from the Remote API. Configuration of Monitors and

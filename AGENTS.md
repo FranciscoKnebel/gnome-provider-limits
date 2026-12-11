@@ -74,6 +74,11 @@ Keep Monitor configuration and Provider Refresh in the extension. The
 [Remote API contract](api/README.md) permits snapshot reads and the QR pairing
 exchange. Android tests use local fixtures or test servers. Keep Pairing Codes
 and Mobile Device Tokens out of logs, backups, APK fixtures, and release notes.
+Keep Provider text allowlists and the shared request fixtures aligned with
+the Remote API contract. GNOME Shell owns the Device Store order. Preferences
+revoke individual records. Test both processes when changing this boundary.
+Use an emulator or isolated profile for destructive tests. Keep physical
+battery measurements separate from scheduling and rendering tests.
 
 ### Landing page (GitHub Pages)
 
