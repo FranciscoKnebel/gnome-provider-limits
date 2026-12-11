@@ -28,6 +28,9 @@ internal class SingleMonitorWidget : SnapshotWidgetProvider() {
 
 internal fun publishSingleMonitorWidget(context: Context, widgetId: Int, model: WidgetRenderState) {
     AppWidgetManager.getInstance(context).updateAppWidget(widgetId, singleMonitorViews(context, widgetId, model))
+    if (!model.updating && (model.snapshot as? WidgetSnapshot.Monitors)?.rows?.size == 1) {
+        WidgetTrial.Single.record()
+    }
 }
 
 internal fun singleMonitorViews(context: Context, widgetId: Int, model: WidgetRenderState): RemoteViews {
@@ -145,8 +148,9 @@ private class SingleWidgetText(
     }
     private val updatedLabel = if (stale) R.string.widget_stale_at else R.string.monitors_updated
     private val updated = updatedAt?.let { context.getString(updatedLabel, monitorTime(it, locale)) }
-        ?: context.getString(R.string.widget_no_reading)
-    val compactUpdated = updatedAt?.let { readingTime(context, it, stale) } ?: updated
+        ?: missingReading(context, snapshot.fetchedAt, stale, spoken = true)
+    val compactUpdated = updatedAt?.let { readingTime(context, it, stale) }
+        ?: missingReading(context, snapshot.fetchedAt, stale)
     val description = listOfNotNull(
         monitor.displayName,
         context.getString(R.string.monitors_health, context.getString(healthId)),
@@ -164,4 +168,16 @@ internal fun readingTime(context: Context, timestamp: Long, stale: Boolean): Str
     val pattern = if (DateUtils.isToday(timestamp)) "HH:mm" else "HH:mm $date"
     val time = SimpleDateFormat(pattern, locale).format(Date(timestamp))
     return if (stale) context.getString(R.string.widget_cached_time, time) else time
+}
+
+internal fun missingReading(context: Context, fetchedAt: Long, stale: Boolean, spoken: Boolean = false): String {
+    val absent = context.getString(R.string.widget_no_reading)
+    if (!stale) return absent
+    val locale = context.resources.configuration.locales[0]
+    if (!spoken) {
+        val clock = SimpleDateFormat("HH:mm", locale).format(Date(fetchedAt))
+        return context.getString(R.string.widget_stale_snapshot, clock)
+    }
+    val snapshot = context.getString(R.string.monitors_snapshot_time, monitorTime(fetchedAt, locale))
+    return context.getString(R.string.widget_stale_at, "$absent, $snapshot")
 }

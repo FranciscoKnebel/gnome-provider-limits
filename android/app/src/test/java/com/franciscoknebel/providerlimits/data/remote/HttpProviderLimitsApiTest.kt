@@ -127,6 +127,24 @@ class HttpProviderLimitsApiTest {
     }
 
     @Test
+    fun a304RequiresAConditionalRequestAndCannotReplaceTheCachedRepresentation() = runBlocking {
+        for (tag in listOf(null, "invalid", "bad\nvalue")) {
+            server.enqueue(MockResponse.Builder().code(304).build())
+            assertEquals(ApiFailure.InvalidResponse, failure(api.usage(tag)))
+            assertNull(assertRead("/api/v1/usage").headers["If-None-Match"])
+        }
+        val sent = "\"snapshot\""
+        for (other in listOf("\"different\"", "invalid")) {
+            server.enqueue(MockResponse.Builder().code(304).addHeader("ETag", other).build())
+            assertEquals(ApiFailure.InvalidResponse, failure(api.usage(sent)))
+        }
+        server.enqueue(MockResponse.Builder().code(304).build())
+        assertEquals(ApiResult.NotModified(null), api.usage(sent))
+        server.enqueue(MockResponse.Builder().code(304).addHeader("ETag", "W/$sent").build())
+        assertEquals(ApiResult.NotModified("W/$sent"), api.usage(sent))
+    }
+
+    @Test
     fun malformedPayloadsAndUnexpectedStatusesAreTypedFailures() = runBlocking {
         server.enqueue(MockResponse.Builder().body("{").build())
         assertEquals(ApiFailure.InvalidResponse, failure(api.health()))
@@ -194,6 +212,30 @@ class HttpProviderLimitsApiTest {
             val result = failure(api.usage()) as ApiFailure.Http
             assertEquals(if (code == 401) HttpFailureKind.RePair else HttpFailureKind.RateLimited, result.kind)
             assertEquals(if (code == 429) 25L else null, result.retryAfterSeconds)
+        }
+    }
+
+    @Test
+    fun oversizedFixedAndChunkedResponsesAreRejectedWithoutLosingHttpStatus() = runBlocking {
+        val json = ContractFixtures.read("usage") + " ".repeat(1_048_576)
+        server.enqueue(MockResponse.Builder().body(json).build())
+        server.enqueue(MockResponse.Builder().chunkedBody(json, 8192).build())
+        repeat(2) { assertEquals(ApiFailure.InvalidResponse, failure(api.usage())) }
+        for (status in listOf(401, 429)) {
+            server.enqueue(MockResponse.Builder().code(status).addHeader("Retry-After", "23")
+                .chunkedBody(" ".repeat(16385), 2048).build())
+            val http = failure(api.usage()) as ApiFailure.Http
+            assertEquals(if (status == 401) HttpFailureKind.RePair else HttpFailureKind.RateLimited, http.kind)
+            assertEquals(if (status == 429) 23L else null, http.retryAfterSeconds)
+        }
+    }
+
+    @Test
+    fun unusableEtagsDoNotBreakTheNextRefresh() = runBlocking {
+        for (invalid in listOf("unquoted", "*", "\"non ascii é\"", "bad\nvalue", "\"a\", \"b\"", "x".repeat(1025))) {
+            enqueue("usage", header = "ETag" to "unquoted")
+            assertNull((api.usage(invalid) as ApiResult.Success).etag)
+            assertNull(assertRead("/api/v1/usage").headers["If-None-Match"])
         }
     }
 

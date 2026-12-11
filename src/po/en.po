@@ -844,8 +844,8 @@ msgid "Enable Mobile server"
 msgstr "Enable Mobile server"
 
 #: src/ui/prefs/mobile-server-group.ts:50
-msgid "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL."
-msgstr "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL."
+msgid "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL. The Remote API never shares Provider credentials with phones."
+msgstr "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL. The Remote API never shares Provider credentials with phones."
 
 #: src/ui/prefs/mobile-server-group.ts:56
 msgid "Network scope"

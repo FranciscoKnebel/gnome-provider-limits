@@ -41,7 +41,7 @@ the server stops the listener and clears active pairing codes. Existing
 pairings survive. Revoke a device separately to remove its access.
 
 The phone cannot change Monitor settings or trigger a Provider Refresh.
-Provider credentials stay on the desktop.
+The Remote API never sends Provider credentials to the phone.
 
 Tracking: [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103).
 

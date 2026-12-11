@@ -181,9 +181,12 @@ with both widgets removed, their incremental cost remains unknown.
 
 ## Remaining validation
 
-Repeat the LG run with continuous server availability and a matched run
-without widgets. Record actual widget update times and compare battery use.
+Follow the [widget trial procedure](widget-trial.md) for a new run with
+continuous server availability and a matched run without widgets.
+Track validated reads, widget submissions and visible updates separately.
 Test a physical VPN connection, desktop suspend and wake, and Samsung One UI.
-Complete the desktop journal check during pairing and authenticated requests.
+The [isolated journal check](mobile-review.md#follow-up-validation) covered
+pairing and authenticated requests. Capture comparable evidence during
+the physical retest when Mobile request logging is available.
 Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 open and link the completed evidence from the epic.
