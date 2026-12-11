@@ -50,8 +50,9 @@ To install a debug build on a connected device or emulator:
 Run the Android Keystore test on a connected device or emulator with
 `./gradlew connectedDebugAndroidTest`.
 
-The Android GitHub Actions workflow runs the same checks after Android or API
-fixture changes and uploads the debug APK.
+After Android or API fixture changes, GitHub Actions runs lint and unit tests,
+builds the debug and optimized APKs, compiles the instrumentation tests and
+uploads the debug APK. Run the instrumentation suite on a device or emulator.
 
 The Remote API tests use the shared JSON examples under
 [api/examples](../api/examples) directly as test resources. MockWebServer
