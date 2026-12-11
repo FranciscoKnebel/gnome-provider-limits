@@ -41,8 +41,11 @@ transient pairing data after use, expiry, or when the listener is disabled.
 The Android Client reads at most 1 MiB of decoded JSON for a successful
 response and 16 KiB of error details. It preserves the HTTP status and
 Retry-After even if it discards the error body. Invalid ETags are ignored
-before storage and before a conditional GET. A rejected response keeps
-previously authorized readings visibly stale.
+before storage and before a conditional GET. A 304 can only revalidate a conditional
+request. If the response includes an ETag, it must match the requested
+validator under weak comparison. Invalid snapshot bodies and failed
+revalidation leave previous readings visibly stale. A 401 clears the
+matching pairing and cached readings.
 
 Clients send `Authorization: Bearer <device-token>` on every data request.
 Revocation in the Mobile tab invalidates the next request from that device.

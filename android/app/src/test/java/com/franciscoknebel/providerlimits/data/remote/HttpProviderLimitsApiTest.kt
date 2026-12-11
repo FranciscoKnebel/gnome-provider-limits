@@ -127,6 +127,24 @@ class HttpProviderLimitsApiTest {
     }
 
     @Test
+    fun a304RequiresAConditionalRequestAndCannotReplaceTheCachedRepresentation() = runBlocking {
+        for (tag in listOf(null, "invalid", "bad\nvalue")) {
+            server.enqueue(MockResponse.Builder().code(304).build())
+            assertEquals(ApiFailure.InvalidResponse, failure(api.usage(tag)))
+            assertNull(assertRead("/api/v1/usage").headers["If-None-Match"])
+        }
+        val sent = "\"snapshot\""
+        for (other in listOf("\"different\"", "invalid")) {
+            server.enqueue(MockResponse.Builder().code(304).addHeader("ETag", other).build())
+            assertEquals(ApiFailure.InvalidResponse, failure(api.usage(sent)))
+        }
+        server.enqueue(MockResponse.Builder().code(304).build())
+        assertEquals(ApiResult.NotModified(null), api.usage(sent))
+        server.enqueue(MockResponse.Builder().code(304).addHeader("ETag", "W/$sent").build())
+        assertEquals(ApiResult.NotModified("W/$sent"), api.usage(sent))
+    }
+
+    @Test
     fun malformedPayloadsAndUnexpectedStatusesAreTypedFailures() = runBlocking {
         server.enqueue(MockResponse.Builder().body("{").build())
         assertEquals(ApiFailure.InvalidResponse, failure(api.health()))
