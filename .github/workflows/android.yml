@@ -41,7 +41,7 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
       - name: Lint, unit tests and debug build
-        run: bash ../scripts/ci-gradle.sh lintDebug testDebugUnitTest assembleDebug
+        run: bash ../scripts/ci-gradle.sh lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - name: Build the optimized Android APK
         run: bash ../scripts/ci-gradle.sh assembleRelease
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v8.0.2
