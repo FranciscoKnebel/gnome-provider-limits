@@ -1,8 +1,8 @@
 # Mobile remote monitoring
 
 Provider Limits can share the latest usage snapshot from GNOME with an Android
-phone and its home-screen widgets. You choose which Monitors to share. Provider
-credentials and raw Provider responses stay on the desktop. The phone reads
+phone and its home-screen widgets. You choose which Monitors to share. The Remote
+API excludes Provider credentials and raw Provider responses. The phone reads
 results from the desktop's existing Refresh cycle. It cannot configure
 Monitors or start a Provider Refresh.
 
