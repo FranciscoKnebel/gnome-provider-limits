@@ -118,7 +118,7 @@ export async function run() {
       "trusted LAN",
       "VPN",
       "QR URL",
-      "Provider credentials stay on this computer.",
+      "The Remote API never shares Provider credentials with phones.",
     ])
       assert(enabled.subtitle.includes(text), "expected exposure warning");
     widgetNamed(page, Adw.PreferencesGroup, "Monitors shared with all paired devices");

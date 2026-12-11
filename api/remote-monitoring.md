@@ -47,6 +47,11 @@ receives its own token so you can revoke it individually. Generate a fresh QR
 for each phone. Use **Cancel** if you change your mind or **Regenerate** if you
 need a new code.
 
+![The unpaired Android Setup screen with the Scan QR code button](../pages/assets/images/mobile-android-setup.png)
+
+Check the desktop name and address on the confirmation screen before you
+select **Pair device**. Cancel if the address differs from the one you expect.
+
 Under **Paired devices**, verify that the phone appears. The list shows device
 metadata and last use. Select **Revoke** next to a device or **Revoke all** to
 clear the list. A revoked device is refused on its next request and needs a new
