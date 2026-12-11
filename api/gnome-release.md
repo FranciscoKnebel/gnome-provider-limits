@@ -10,7 +10,7 @@ snapshots and cannot trigger a Provider Refresh or change Monitor settings.
 
 The server is off by default and defaults to IPv4 loopback when enabled.
 For a phone, choose **Local network** explicitly and use a trusted LAN or VPN.
-The extension uses HTTP, and The Remote API never sends Provider credentials to the phone.
+The Remote API uses HTTP and never sends Provider credentials to the phone.
 See the [Mobile setup guide](remote-monitoring.md).
 
 ## extensions.gnome.org review note
