@@ -152,7 +152,7 @@ class MonitorDetailScreenTest {
             .copy(status = FieldStatus.NotApplicable)
         state.value = repositoryState(monitor.copy(fields = listOf(gated)))
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { content() }
+        restoration.setContent { Content() }
         compose.onNodeWithText(gated.label).assertDoesNotExist()
         text(R.string.detail_show_not_applicable).performClick()
         list.performScrollToNode(hasText(gated.label))
@@ -186,11 +186,11 @@ class MonitorDetailScreenTest {
 
     private fun showMonitor(value: MonitorDetail) {
         state.value = repositoryState(value)
-        compose.setContent { content() }
+        compose.setContent { Content() }
     }
 
     @androidx.compose.runtime.Composable
-    private fun content() {
+    private fun Content() {
         ProviderLimitsTheme(darkTheme = false) {
             SnapshotDetail(monitor.id, state.value, { refreshes++ }, nowMillis = { NOW })
         }

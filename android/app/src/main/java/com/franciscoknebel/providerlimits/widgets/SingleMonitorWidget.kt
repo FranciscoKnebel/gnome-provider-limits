@@ -47,7 +47,7 @@ internal fun singleMonitorViews(context: Context, widgetId: Int, model: WidgetRe
             if (monitor == null) widgetPlaceholder(
                 context, palette, R.string.snapshot_monitor_unavailable, R.string.widget_configure,
                 configureMonitorWidget(context, widgetId),
-            ) else monitorViews(context, widgetId, monitor, snapshot, palette, model.configuration?.showResetTime != false)
+            ) else monitorViews(context, widgetId, monitor, snapshot, palette, model.configuration?.showResetTime != false, model.offline)
         }
     }
 }
@@ -77,8 +77,9 @@ private fun monitorViews(
     snapshot: WidgetSnapshot.Monitors,
     palette: WidgetPalette,
     showReset: Boolean,
+    offline: Boolean,
 ): RemoteViews {
-    val text = SingleWidgetText(context, monitor, snapshot, showReset)
+    val text = SingleWidgetText(context, monitor, snapshot, showReset, offline)
     val action = openMonitorWidget(context, widgetId, detail = true)
     val compact = monitorLayout(context, monitor, palette, text, action, wide = false)
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return compact
@@ -107,11 +108,8 @@ private fun monitorLayout(
     setViewVisibility(R.id.widget_progress, if (used != null) View.VISIBLE else View.GONE)
     if (used != null) setProgressBar(R.id.widget_progress, 1_000, (used * 10).roundToInt(), false)
 
-    val reset = if (wide) listOfNotNull(text.resetShort, text.resetDue).joinToString(" · ").ifEmpty { null }
-        else text.resetShort ?: text.resetDue
-    val footer = if (wide) text.updated else text.staleCompact ?: text.resetDue.takeIf { text.resetShort != null }
-    widgetLine(R.id.widget_reset, reset, palette.muted)
-    widgetLine(R.id.widget_updated, footer, if (text.staleCompact != null) palette.accent else palette.muted)
+    widgetLine(R.id.widget_reset, text.resetDue ?: text.resetShort, palette.muted)
+    widgetLine(R.id.widget_updated, text.compactUpdated, if (text.stale) palette.accent else palette.muted)
     setContentDescription(android.R.id.background, text.description)
     setOnClickPendingIntent(android.R.id.background, action)
 }
@@ -127,10 +125,11 @@ private class SingleWidgetText(
     monitor: WidgetMonitor,
     snapshot: WidgetSnapshot.Monitors,
     showReset: Boolean,
+    offline: Boolean,
 ) {
     private val locale = context.resources.configuration.locales[0]
-    private val stale = snapshot.stale || monitor.fromCache
-    private val updatedAt = monitor.lastUpdated ?: snapshot.fetchedAt
+    val stale = snapshot.stale || monitor.fromCache || offline
+    private val updatedAt = monitor.lastUpdated?.minus(snapshot.clockSkewMillis)
 
     val healthId = monitorHealthLabel(monitor.status, monitor.severity)
     val used = monitor.usedPercent?.let { context.getString(R.string.monitors_used_percent, monitorPercent(it, locale)) }
@@ -138,15 +137,15 @@ private class SingleWidgetText(
         context.getString(R.string.widget_remaining_percent, monitorPercent(it, locale))
     }
     val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
-    private val resetTimestamp = monitor.resetAt?.takeIf { showReset }?.minus(snapshot.clockSkewMillis)
+    private val resetTimestamp = monitor.resetAt?.takeIf { showReset && resetDue == null }?.minus(snapshot.clockSkewMillis)
     val resetShort = resetTimestamp?.let { context.getString(R.string.widget_reset_at, resetTime(it)) }
     private val resetAt = resetTimestamp?.let {
         context.getString(R.string.widget_reset_at, monitorTime(it, locale))
     }
-    val updated = context.getString(
-        if (stale) R.string.widget_stale_at else R.string.monitors_updated, monitorTime(updatedAt, locale),
-    )
-    val staleCompact = if (stale) context.getString(R.string.widget_stale_at, shortTime(updatedAt)) else null
+    private val updatedLabel = if (stale) R.string.widget_stale_at else R.string.monitors_updated
+    private val updated = updatedAt?.let { context.getString(updatedLabel, monitorTime(it, locale)) }
+        ?: context.getString(R.string.widget_no_reading)
+    val compactUpdated = updatedAt?.let { context.getString(updatedLabel, shortTime(it)) } ?: updated
     val description = listOfNotNull(
         monitor.displayName,
         context.getString(R.string.monitors_health, context.getString(healthId)),

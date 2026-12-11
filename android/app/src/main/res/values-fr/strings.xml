@@ -127,4 +127,6 @@
     <string name="widget_list_missing">Certains moniteurs sélectionnés sont indisponibles.</string>
     <string name="widget_move_up">Monter %1$s</string>
     <string name="widget_move_down">Descendre %1$s</string>
+    <string name="widget_list_next">Suite</string>
+    <string name="widget_no_reading">Aucune donnée</string>
 </resources>

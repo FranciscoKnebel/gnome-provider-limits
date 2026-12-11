@@ -177,6 +177,26 @@ class HttpProviderLimitsApiTest {
         }
     }
 
+    @Test
+    fun invalidOrDuplicateMonitorIdsAreRejectedBeforeCaching() = runBlocking {
+        for (replacement in listOf("legacy-codex", "bad/id", "x".repeat(1008))) {
+            val json = ContractFixtures.read("usage").replace("legacy-claude", replacement)
+            server.enqueue(MockResponse.Builder().body(json).build())
+            assertEquals(ApiFailure.InvalidResponse, failure(api.usage()))
+        }
+    }
+
+    @Test
+    fun truncatedErrorBodiesPreserveRevocationAndBackoff() = runBlocking {
+        for (code in listOf(401, 429)) {
+            server.enqueue(MockResponse.Builder().code(code).body("{").setHeader("Content-Length", 100)
+                .addHeader("Retry-After", "25").addHeader("Connection", "close").build())
+            val result = failure(api.usage()) as ApiFailure.Http
+            assertEquals(if (code == 401) HttpFailureKind.RePair else HttpFailureKind.RateLimited, result.kind)
+            assertEquals(if (code == 429) 25L else null, result.retryAfterSeconds)
+        }
+    }
+
     private fun enqueue(fixture: String, status: Int = 200, header: Pair<String, String>? = null) {
         val response = MockResponse.Builder().code(status).body(ContractFixtures.read(fixture))
         header?.let { response.addHeader(it.first, it.second) }
