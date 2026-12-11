@@ -66,8 +66,9 @@ widget opens the corresponding Monitor detail on tap. On Android 8 through
 11, tap **Next** to cycle through the selected rows. On Android 12 and later,
 scroll to reach additional rows.
 
-Each Monitor shows its own last update. A warning symbol flags saved or
-offline readings. A stale row can belong to a recently
+Each Monitor shows its own last update in phone time. A warning symbol flags
+saved or offline readings. If a stale reading has no timestamp, the widget
+labels the snapshot time separately. A stale row can belong to a recently
 fetched snapshot. The list footer shows when the phone fetched that snapshot.
 If enabled, the reset time is a clock time. A widget shows **Reset due** on
 the first render at or after that time if the desktop still reports that
