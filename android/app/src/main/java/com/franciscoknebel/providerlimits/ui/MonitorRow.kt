@@ -46,21 +46,23 @@ import kotlinx.coroutines.delay
 internal fun MonitorRow(
     monitor: MonitorSummary,
     snapshot: UsageSnapshot,
+    stale: Boolean,
     onClick: () -> Unit,
     nowMillis: () -> Long,
 ) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(monitor.displayName, style = MaterialTheme.typography.titleMedium)
-            MonitorMetadata(monitor.displayName, monitor.provider, monitor.healthLabel(), monitor.fromCache)
+            val cached = stale || monitor.fromCache
+            MonitorMetadata(monitor.displayName, monitor.provider, monitor.healthLabel(), cached)
             monitor.primary.usable()?.let { PrimaryUsage(it, snapshot.clockSkewMillis, nowMillis) }
             if (monitor.status == MonitorStatus.Error || monitor.status == MonitorStatus.Unavailable) {
                 val diagnostic = monitor.lastError?.takeIf { it.isNotBlank() && it != "<redacted>" }
                     ?: stringResource(R.string.snapshot_monitor_unavailable)
                 Text(diagnostic, style = MaterialTheme.typography.bodyMedium)
             }
-            val stamp = monitor.lastUpdated?.let { stringResource(R.string.monitors_updated, monitorTime(it)) }
-                ?: if (monitor.fromCache) {
+            val stamp = monitor.lastUpdated?.let { stringResource(R.string.monitors_updated, monitorTime(it - snapshot.clockSkewMillis)) }
+                ?: if (cached) {
                     stringResource(R.string.monitors_snapshot_time, monitorTime(snapshot.fetchedAt))
                 } else {
                     null

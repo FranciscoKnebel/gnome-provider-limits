@@ -69,6 +69,8 @@ class MonitorDetailScreenTest {
         ))
 
         compose.onNodeWithText(monitor.displayName).assertIsDisplayed()
+        val phoneTime = monitorTime(NOW - 10_000, strings.configuration.locales[0])
+        compose.onNodeWithText(strings.getString(R.string.monitors_updated, phoneTime)).assertIsDisplayed()
         assertProgress(0.425f)
         val duration = MeasureFormat.getInstance(strings.configuration.locales[0], MeasureFormat.FormatWidth.SHORT)
             .formatMeasures(Measure(30, MeasureUnit.SECOND))
