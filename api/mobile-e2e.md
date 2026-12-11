@@ -36,7 +36,7 @@ used `4171123`, the head of the list widget implementation, on December 7, 2026.
 | QR contains no device token | The rendered Mobile tab QR decoded to the URL, short-lived Pairing Code, server identity, and version.                                                                                                     |
 | Monitor disabled or removed | A disabled Monitor was serialized as disabled. Removing all Monitors emptied the Shell response.                                                                                                           |
 | Monitor hidden from Mobile  | The installed Shell omitted it from `/monitors` and `/usage`, and the detail endpoint returned 404. The Android 16 widget host omitted a hidden row.                                                       |
-| Widget for 24 hours         | Pending. The emulated device verified manual throttling and the 15-minute periodic schedule in tests. Physical Android cadence and battery cost over 24 hours remain open.                                 |
+| Widget for 24 hours         | The LG run recorded 13 distinct authentication timestamps. Local health probes failed in two periods. Widget cadence and battery attribution remain open.                                                  |
 | Android 12 and 16           | All 26 instrumentation tests passed on both emulators. Pixel Launcher on Android 16 displayed the 4×2 widget, retained the configured order, and opened the selected Monitor. Samsung One UI remains open. |
 
 ## API and logs
@@ -59,8 +59,12 @@ counter did not advance.
 The isolated Shell's captured output contained none of the sampled Pairing
 Codes or Mobile Device Tokens. The GJS log probe captures requests with
 credentials and verifies the logs omit their headers and values. The snapshot
-redaction tests cover Provider paths. Desktop journal verification remains
-open. The handset log sample is recorded below.
+redaction tests cover Provider paths. The handset log sample is recorded below.
+
+The 24-hour LG window contained 911 GNOME Shell user journal entries. A scan
+found no Bearer header, pairing URI, 43-character credential pattern or
+common Provider state path. There were no Mobile request log entries in
+that sample, so it cannot verify redaction during pairing or request logging.
 
 ## Android pairing with the packaged Shell
 
@@ -109,6 +113,55 @@ desktop connection loss.
 The 153-line logcat sample for the app process contained no Bearer token or
 pairing URL pattern.
 
+## LG widget cadence and battery
+
+The same LG had both widgets installed. The 24-hour window started at USB
+disconnect on December 10, 2026 at 18:00:58 and ended on December 11 at
+18:00:58 (Brasilia time, UTC-03:00). The desktop ran the packaged extension
+from `dc0071c`. The existing pairing worked after the GNOME session restart.
+
+The collector read the LG's `last-seen-at` and probed `/api/v1/health` on
+loopback about once a minute. It started 101 seconds after disconnect.
+All 1,439 samples contained a timestamp. The final sample landed at the
+deadline, 23 h 58 min 19 s after the first. Consecutive samples were 60 or
+61 seconds apart. Only 508 probes (35.3%) returned the expected health
+response. The other 931 fell into two groups.
+
+| First and last failed probes (local time) | Failed probes |
+| ----------------------------------------- | ------------: |
+| Dec 10 19:06:40 to Dec 11 09:42:52        |           877 |
+| Dec 11 12:09:54 to 13:02:55               |            54 |
+
+After excluding the pre-disconnect value in the first seven samples, the
+collector observed 13 distinct authentication timestamps, from December 10
+at 18:09:04 to December 11 at 17:55:21. The 12 intervals ranged from 1 min
+4 s to 18 h 36 min 26 s, with a median of 22 min 57 s. Eleven exceeded
+15 minutes.
+
+The longest gap included both runs of failed probes. Even during the 146
+successful probes between them, the LG's timestamp did not advance.
+Loopback health alone cannot establish reachability from the phone.
+
+The Device Store records successful authentication at most once per minute.
+Manual and background requests share that timestamp. Android battery history
+recorded 18 app job starts within the window. Neither count identifies
+successful widget redraws. The emulator tests verified a 15-minute schedule
+and manual throttling. The LG run did not establish a steady 15-minute
+cadence.
+
+The phone showed 100% on external power at 17:49:28. Android battery
+history started a new discharge record at disconnect, also at 100%.
+It reached 94% after 23 h 51 min 23 s and stayed there through the 24-hour
+mark. USB charging resumed after 24 h 14 min 19 s. ADB read 94% at
+18:15:20, 14 min 22 s after the deadline, with USB charging active.
+
+The six percentage points cover the whole phone. Android estimated
+0.363 mAh for the app UID over the full discharge record, including the
+extra 14 min 19 s. The screen was off for 99.8% of that time. The initial
+UID sample predates the discharge record, so it cannot be subtracted from
+the final estimate. We preserved battery statistics. Without a matched run
+with both widgets removed, their incremental cost remains unknown.
+
 ## Checks
 
 - `npm run check:all`, `npm run test:api-contract`, and `npm run pack` passed.
@@ -122,12 +175,11 @@ pairing URL pattern.
   30 seconds. The host and Shell exercises completed without a crash or ANR.
   The isolated Shell restart was intentional.
 
-## Remaining device run
+## Remaining validation
 
-Repeat pairing over a VPN on a physical device. Suspend and wake the desktop
-while observing the app and widgets. Verify the widgets in Samsung One UI.
-The LG handset was charging at 7% at the end of the widget checks. The 24-hour
-run awaits an unplugged session with enough charge. Record Android battery
-statistics, battery percentage, and widget update times. A matching run with
-the widget removed gives a baseline for that phone. Add the results to #127
-and link the completed evidence from the epic.
+Repeat the LG run with continuous server availability and a matched run
+without widgets. Record actual widget update times and compare battery use.
+Test a physical VPN connection, desktop suspend and wake, and Samsung One UI.
+Complete the desktop journal check during pairing and authenticated requests.
+Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
+open and link the completed evidence from the epic.
