@@ -12,7 +12,21 @@ app is visible. Pull down to fetch the latest snapshot. A fetch reads the
 Remote API and does not start a Provider Refresh.
 
 Settings can switch between System, Light and Dark, re-pair, or forget the
-server. Android 12 and newer use the device's dynamic colors.
+server. Forgetting clears the local pairing, cached snapshot and widget
+associations. Existing widgets return to setup. Revoke the device separately
+in the desktop Mobile tab. Android 12 and newer use dynamic colors.
+
+## Home screen widgets
+
+The single and list widgets use XML RemoteViews. They share one WorkManager
+schedule and read the same Widget Snapshot. The list uses a scrolling
+collection on Android 12 and later. Older hosts page through the rows that fit at a
+time with **Next**. Paging updates the local view without a network request.
+Each row carries its own update time and cache state. The reset label uses
+an absolute time and changes to **Reset due** on the next render after the
+boundary. The detail screen provides the live countdown. This avoids adding
+a timer or changing the background schedule. See the
+[widget guide](../api/remote-monitoring.md#add-a-home-screen-widget).
 
 ## Build and test
 

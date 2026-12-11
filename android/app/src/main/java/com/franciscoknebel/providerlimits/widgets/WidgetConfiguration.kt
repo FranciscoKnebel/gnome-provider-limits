@@ -51,6 +51,10 @@ internal class WidgetConfigurationStore(private val preferences: DataStore<Prefe
         preferences.edit { it[key(widgetId)] = apiJson.encodeToString(WidgetConfiguration.serializer(), configuration) }
     }
 
+    suspend fun clear() {
+        preferences.edit { it.clear() }
+    }
+
     suspend fun remove(widgetIds: IntArray) {
         preferences.edit { saved ->
             for (widgetId in widgetIds) saved.remove(key(widgetId))

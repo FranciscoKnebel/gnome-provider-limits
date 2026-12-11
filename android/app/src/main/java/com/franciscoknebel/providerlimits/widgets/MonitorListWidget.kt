@@ -71,6 +71,7 @@ private fun listUnavailable(
 private fun RemoteViews.setListMessage(context: Context, widgetId: Int, title: Int, palette: WidgetPalette) {
     setViewVisibility(R.id.widget_list_rows, View.GONE)
     setViewVisibility(R.id.widget_list_legacy, View.GONE)
+    setViewVisibility(R.id.widget_list_next, View.GONE)
     setViewVisibility(R.id.widget_list_empty, View.VISIBLE)
     widgetLine(R.id.widget_title, context.getString(title), palette.text)
     widgetLine(R.id.widget_action, context.getString(R.string.widget_open_app), palette.accent)
@@ -91,8 +92,9 @@ private fun listViews(
         setListMessage(context, widgetId, R.string.monitors_empty, palette)
     } else {
         setViewVisibility(R.id.widget_list_empty, View.GONE)
-        showRows(context, widgetId, rows, height) { monitor ->
-            listRow(context, snapshot.clockSkewMillis, monitor, model.configuration?.showResetTime != false, palette)
+        showRows(context, widgetId, rows, height, palette) { monitor ->
+            listRow(context, snapshot.clockSkewMillis, monitor, model.configuration?.showResetTime != false,
+                snapshot.stale || model.offline, palette)
         }
     }
     showFooter(context, snapshot, model, palette)
@@ -104,23 +106,36 @@ private fun RemoteViews.showRows(
     widgetId: Int,
     rows: List<WidgetMonitor>,
     height: Int,
+    palette: WidgetPalette,
     renderRow: (WidgetMonitor) -> RemoteViews,
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         setViewVisibility(R.id.widget_list_rows, View.VISIBLE)
         attachCollection(context, widgetId, rows, renderRow)
     } else {
-        val count = ((height - 34) / 36).coerceIn(WidgetKind.List.selectionSize)
+        val rowHeight = maxOf(48, (40 * context.resources.configuration.fontScale).roundToInt())
+        val count = ((height - 54) / rowHeight).coerceIn(1, WidgetKind.List.selectionSize.last)
         removeAllViews(R.id.widget_list_legacy)
-        for (monitor in rows.take(count)) {
-            addView(R.id.widget_list_legacy, renderRow(monitor).apply {
-                setOnClickPendingIntent(R.id.widget_list_row, openListRow(context, widgetId, monitor.id))
-            })
+        for (page in rows.chunked(count)) {
+            val container = RemoteViews(context.packageName, R.layout.widget_monitor_page)
+            for (monitor in page) {
+                container.addView(R.id.widget_page_rows, renderRow(monitor).apply {
+                    setOnClickPendingIntent(R.id.widget_list_row, openListRow(context, widgetId, monitor.id))
+                })
+            }
+            addView(R.id.widget_list_legacy, container)
         }
+        val next = context.getString(R.string.widget_list_next).takeIf { rows.size > count }
+        widgetLine(R.id.widget_list_next, next, palette.accent)
+        setOnClickPendingIntent(R.id.widget_list_next, nextWidgetPage(context, widgetId))
         setViewVisibility(R.id.widget_list_rows, View.GONE)
         setViewVisibility(R.id.widget_list_legacy, View.VISIBLE)
     }
 }
+
+@Suppress("DEPRECATION") // Only used on API 26 to 30, before RemoteCollectionItems.
+internal fun nextPageViews(context: Context): RemoteViews =
+    RemoteViews(context.packageName, R.layout.widget_monitor_list).apply { showNext(R.id.widget_list_legacy) }
 
 private fun RemoteViews.showFooter(
     context: Context,
@@ -130,7 +145,7 @@ private fun RemoteViews.showFooter(
 ) {
     val stale = snapshot.stale || model.offline
     val timestamp = shortWidgetTime(context, snapshot.fetchedAt)
-    val freshness = context.getString(if (stale) R.string.widget_stale_at else R.string.monitors_updated, timestamp)
+    val freshness = context.getString(if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time, timestamp)
     val status = when {
         model.offline -> R.string.widget_offline
         model.updating -> R.string.widget_updating
@@ -141,7 +156,7 @@ private fun RemoteViews.showFooter(
         R.id.widget_updated,
         listOfNotNull(
             context.getString(
-                if (stale) R.string.widget_stale_at else R.string.monitors_updated,
+                if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time,
                 monitorTime(snapshot.fetchedAt, context.resources.configuration.locales[0]),
             ),
             status,
@@ -176,6 +191,7 @@ private fun listRow(
     clockSkewMillis: Long,
     monitor: WidgetMonitor,
     showReset: Boolean,
+    stale: Boolean,
     palette: WidgetPalette,
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list_row).apply {
     val locale = context.resources.configuration.locales[0]
@@ -183,8 +199,17 @@ private fun listRow(
     val used = monitor.usedPercent
     val percentage = used?.let { context.getString(R.string.monitors_used_percent, monitorPercent(it, locale)) }
         ?: monitor.remainingPercent?.let { context.getString(R.string.widget_remaining_percent, monitorPercent(it, locale)) }
-    val resetAt = monitor.resetAt?.takeIf { showReset }?.minus(clockSkewMillis)
+    val resetAt = monitor.resetAt?.takeIf { showReset && monitor.remainingMillis != 0L }?.minus(clockSkewMillis)
     val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
+    val updated = monitor.lastUpdated?.minus(clockSkewMillis)
+    val cached = stale || monitor.fromCache
+    val time = updated?.let { shortWidgetTime(context, it) }
+    val freshness = when {
+        time == null -> context.getString(R.string.widget_no_reading)
+        cached -> context.getString(R.string.widget_stale_at, time)
+        else -> time
+    }
+    widgetLine(R.id.widget_row_updated, freshness, if (cached) palette.accent else palette.muted)
     widgetLine(R.id.widget_title, monitor.displayName, palette.text)
     widgetLine(R.id.widget_percent, percentage, palette.text)
     widgetLine(
@@ -202,7 +227,9 @@ private fun listRow(
         listOfNotNull(
             monitor.displayName, context.getString(R.string.monitors_health, context.getString(health)), percentage,
             resetAt?.let { context.getString(R.string.widget_reset_at, monitorTime(it, locale)) }, resetDue,
-            context.getString(R.string.monitors_cached).takeIf { monitor.fromCache },
+            updated?.let {
+                context.getString(if (cached) R.string.widget_stale_at else R.string.monitors_updated, monitorTime(it, locale))
+            } ?: freshness,
         ).joinToString(", "),
     )
 }

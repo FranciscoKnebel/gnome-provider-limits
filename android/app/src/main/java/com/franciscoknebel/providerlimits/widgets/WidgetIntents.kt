@@ -13,6 +13,7 @@ import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 private const val OPEN_WIDGET_MONITOR = "com.franciscoknebel.providerlimits.OPEN_WIDGET_MONITOR"
 private const val OPEN_WIDGET_ROW = "com.franciscoknebel.providerlimits.OPEN_WIDGET_ROW"
 private const val REPAIR_WIDGET = "com.franciscoknebel.providerlimits.REPAIR_WIDGET"
+internal const val NEXT_WIDGET_PAGE = "com.franciscoknebel.providerlimits.NEXT_WIDGET_PAGE"
 internal const val REFRESH_LIST_WIDGET = "com.franciscoknebel.providerlimits.REFRESH_LIST_WIDGET"
 private const val MONITOR_ID = "com.franciscoknebel.providerlimits.WIDGET_MONITOR_ID"
 
@@ -84,6 +85,11 @@ internal fun repairMonitorWidget(context: Context, id: Int): PendingIntent = Pen
 )
 
 internal fun listRowIntent(monitorId: String): Intent = Intent().putExtra(MONITOR_ID, monitorId)
+
+internal fun nextWidgetPage(context: Context, id: Int): PendingIntent = PendingIntent.getBroadcast(
+    context, id, Intent(context, MonitorListWidget::class.java).setAction(NEXT_WIDGET_PAGE)
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), PendingIntent.FLAG_IMMUTABLE,
+)
 
 internal fun openListRow(context: Context, id: Int, monitorId: String? = null): PendingIntent {
     val intent = openProviderLimits(context).setAction(OPEN_WIDGET_ROW).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)

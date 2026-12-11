@@ -13,6 +13,7 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -217,6 +218,26 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun forgettingDuringWidgetRefreshPreventsLateDataFromReturning() = runTest {
+        val h = Harness(this)
+        runCurrent()
+        h.repository.refreshForWidget()
+        assertTrue(h.cache.entry != null)
+        val pending = CompletableDeferred<ApiResult<UsageResponse>>()
+        h.api.usageOverride = { pending.await() }
+        val refresh = async { h.repository.refreshForWidget() }
+        runCurrent()
+        assertTrue(h.state.refreshing)
+        h.servers.value = null
+        runCurrent()
+        pending.complete(ApiResult.Success(usage, firstTag))
+        refresh.await()
+        assertNull(h.state.server)
+        assertNull(h.cache.entry)
+        assertNull(h.state.usage.snapshot)
+    }
+
+    @Test
     fun replacingDeviceCancelsRequestsAndNeverShowsItsPreviousSnapshot() = runTest {
         val h = Harness(this)
         h.repository.setVisible(true)
@@ -327,12 +348,21 @@ class SnapshotRepositoryTest {
         assertEquals(detail.monitor, h.state.detail?.monitor)
         assertEquals(listOf(summary.id), h.api.requestedDetails)
 
+        h.api.result = ApiResult.Failure(ApiFailure.Network)
         h.api.detailOverride = {
             ApiResult.Failure(ApiFailure.Http(404, HttpFailureKind.NotFound, ApiErrorCode.NotFound, null))
         }
         h.repository.refresh()
         runCurrent()
         assertEquals(SnapshotProblem.NotFound, h.state.detail?.problem)
+        assertTrue(checkNotNull(h.state.usage.snapshot).response.monitors.none { it.id == summary.id })
+        val stored = checkNotNull(h.cache.entry).second
+        assertTrue(stored.response.monitors.none { it.id == summary.id })
+        assertNull(stored.etag)
+        h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
+        h.repository.refresh()
+        runCurrent()
+        assertNull(h.api.validators.last())
         assertNull(h.state.detail?.summary)
         assertNull(h.state.detail?.monitor)
         h.repository.selectMonitor(null)
@@ -350,6 +380,14 @@ class SnapshotRepositoryTest {
         h.repository.selectMonitor(response.monitor.id)
         runCurrent()
         assertEquals(response.monitor, h.state.detail?.monitor)
+
+        val disabled = usage.monitors.first().copy(enabled = false)
+        h.api.result = ApiResult.Success(usage.copy(monitors = listOf(disabled)), null)
+        h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
+        h.repository.refresh()
+        runCurrent()
+        assertNull(h.state.detail?.monitor)
+        assertEquals(disabled, h.state.detail?.summary)
 
         h.api.result = ApiResult.Success(usage.copy(monitors = emptyList()), null)
         h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
@@ -524,6 +562,12 @@ class SnapshotRepositoryTest {
         override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
             val previous = readState(identity)
             failure = identity to StoredUsage(problem = problem, retryUntil = retryUntil ?: previous.retryUntil)
+        }
+
+        override suspend fun removeMonitor(identity: SnapshotIdentity, id: String) {
+            val previous = load(identity) ?: return
+            val response = previous.response
+            entry = identity to previous.copy(response = response.copy(monitors = response.monitors.filterNot { it.id == id }), etag = null)
         }
 
         override suspend fun clear() {
