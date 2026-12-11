@@ -197,6 +197,30 @@ class HttpProviderLimitsApiTest {
         }
     }
 
+    @Test
+    fun oversizedFixedAndChunkedResponsesAreRejectedWithoutLosingHttpStatus() = runBlocking {
+        val json = ContractFixtures.read("usage") + " ".repeat(1_048_576)
+        server.enqueue(MockResponse.Builder().body(json).build())
+        server.enqueue(MockResponse.Builder().chunkedBody(json, 8192).build())
+        repeat(2) { assertEquals(ApiFailure.InvalidResponse, failure(api.usage())) }
+        for (status in listOf(401, 429)) {
+            server.enqueue(MockResponse.Builder().code(status).addHeader("Retry-After", "23")
+                .chunkedBody(" ".repeat(16385), 2048).build())
+            val http = failure(api.usage()) as ApiFailure.Http
+            assertEquals(if (status == 401) HttpFailureKind.RePair else HttpFailureKind.RateLimited, http.kind)
+            assertEquals(if (status == 429) 23L else null, http.retryAfterSeconds)
+        }
+    }
+
+    @Test
+    fun unusableEtagsDoNotBreakTheNextRefresh() = runBlocking {
+        for (invalid in listOf("unquoted", "*", "\"non ascii é\"", "bad\nvalue", "\"a\", \"b\"", "x".repeat(1025))) {
+            enqueue("usage", header = "ETag" to "unquoted")
+            assertNull((api.usage(invalid) as ApiResult.Success).etag)
+            assertNull(assertRead("/api/v1/usage").headers["If-None-Match"])
+        }
+    }
+
     private fun enqueue(fixture: String, status: Int = 200, header: Pair<String, String>? = null) {
         val response = MockResponse.Builder().code(status).body(ContractFixtures.read(fixture))
         header?.let { response.addHeader(it.first, it.second) }

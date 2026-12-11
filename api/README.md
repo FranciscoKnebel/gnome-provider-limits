@@ -29,12 +29,20 @@ The server counts Unicode code points before trimming surrounding ECMAScript
 whitespace. It accepts " Phone " as "Phone" and rejects whitespace alone,
 embedded controls such as a newline in a name, and unpaired surrogates.
 The Monitor detail path allows 1 to 1007 ASCII letters, digits, underscores
-or hyphens in the ID (1024 characters including the prefix).
+or hyphens in the ID (1024 characters including the prefix). Both list and
+usage omit any Monitor whose ID cannot fit the detail route. This leaves the
+desktop configuration and the order of all other Monitors intact.
 A successful exchange consumes the code and returns the server and device
 identities and a per-device token, also 32 random bytes in unpadded base64url.
 The server returns that token once. It stores only its SHA-256 hash alongside
 the device metadata, for at most eight devices. The listener clears the
 transient pairing data after use, expiry, or when the listener is disabled.
+
+The Android Client reads at most 1 MiB of decoded JSON for a successful
+response and 16 KiB of error details. It preserves the HTTP status and
+Retry-After even if it discards the error body. Invalid ETags are ignored
+before storage and before a conditional GET. A rejected response keeps
+previously authorized readings visibly stale.
 
 Clients send `Authorization: Bearer <device-token>` on every data request.
 Revocation in the Mobile tab invalidates the next request from that device.
