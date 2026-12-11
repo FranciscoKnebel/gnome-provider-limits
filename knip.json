@@ -2,11 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/extension.ts",
-    "src/qr/drawing-area.ts",
     "src/prefs.ts",
-    "src/server/gjs-credentials.ts",
-    "src/server/gsettings-devices.ts",
-    "src/server/mobile-settings.ts",
     "scripts/**/*.mjs",
     "tests/**/*.test.ts",
     "tests/**/*.test.mjs",
@@ -29,5 +25,8 @@
   "rules": {
     "duplicates": "off",
     "unresolved": "off"
+  },
+  "paths": {
+    "**/dist/*": ["src/*"]
   }
 }
