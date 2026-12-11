@@ -56,7 +56,7 @@ class SnapshotRepositoryTest {
         val h = Harness(this)
         runCurrent()
         assertEquals(0, h.api.validators.size)
-        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         assertEquals(usage, h.cache.entry?.second?.response)
         assertEquals(1, h.widgetRedraws)
 
@@ -68,9 +68,24 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun onlyAValidatedSnapshotCountsAsAWidgetRead() = runTest {
+        val h = Harness(this)
+        h.api.result = ApiResult.NotModified(null)
+        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        h.api.result = ApiResult.Success(usage, "etag")
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        h.api.result = ApiResult.NotModified("etag")
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        h.api.result = ApiResult.Failure(ApiFailure.InvalidResponse)
+        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        assertEquals(usage, h.cache.entry?.second?.response)
+        assertEquals(SnapshotProblem.InvalidResponse, h.cache.failure?.second?.problem)
+    }
+
+    @Test
     fun widgetRefreshStopsAfterUnauthorizedAndRedrawsWithTheCacheCleared() = runTest {
         val h = Harness(this)
-        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         h.api.result = ApiResult.Failure(ApiFailure.Http(401, HttpFailureKind.RePair, ApiErrorCode.Unauthorized, null))
         assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
         runCurrent()
@@ -95,7 +110,7 @@ class SnapshotRepositoryTest {
         assertEquals(0, reopened.api.validators.size)
 
         advanceTimeBy(1)
-        assertEquals(WidgetRefreshResult.Completed, reopened.repository.refreshForWidget())
+        assertEquals(WidgetRefreshResult.Read, reopened.repository.refreshForWidget())
         assertEquals(1, reopened.api.validators.size)
         assertNull(reopened.cache.failure)
     }
@@ -103,7 +118,7 @@ class SnapshotRepositoryTest {
     @Test
     fun widgetNetworkDeadlineKeepsThePreviousSnapshot() = runTest {
         val h = Harness(this)
-        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         h.api.usageOverride = { CompletableDeferred<ApiResult<UsageResponse>>().await() }
         val start = currentTime
         assertEquals(WidgetRefreshResult.Retry, h.repository.refreshForWidget())

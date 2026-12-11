@@ -28,6 +28,9 @@ boundary. The detail screen provides the live countdown. This avoids adding
 a timer or changing the background schedule. See the
 [widget guide](../api/remote-monitoring.md#add-a-home-screen-widget).
 
+For opt-in, device-side scheduling and submission evidence, see the
+[widget trial procedure](../api/widget-trial.md). It adds no timer or worker.
+
 ## Build and test
 
 Install JDK 21 and Android SDK Platform 36, Build Tools 36.0.0 and Platform
@@ -35,7 +38,7 @@ Tools. Accept the SDK licenses. Set `JAVA_HOME` to the JDK and `ANDROID_HOME` to
 the SDK directory. Run the Gradle Wrapper from this directory:
 
 ```sh
-./gradlew lintDebug testDebugUnitTest assembleDebug
+./gradlew lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest
 ```
 
 To install a debug build on a connected device or emulator:
