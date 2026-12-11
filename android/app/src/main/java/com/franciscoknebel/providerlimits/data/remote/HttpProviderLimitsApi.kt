@@ -136,7 +136,13 @@ class HttpProviderLimitsApi(
     ): ApiResult<T> {
         val etag = response.header("ETag")?.takeIf(::usableETag)
         return when {
-            response.code == 304 && response.request.method == "GET" -> ApiResult.NotModified(etag)
+            response.code == 304 -> {
+                val sent = response.request.header("If-None-Match")
+                if (sent == null || (response.header("ETag") != null && etag?.removePrefix("W/") != sent.removePrefix("W/"))) {
+                    return ApiResult.Failure(ApiFailure.InvalidResponse)
+                }
+                ApiResult.NotModified(etag)
+            }
             response.code != 200 -> ApiResult.Failure(response.toFailure())
             else -> {
                 val body = response.body.readBounded(MAX_RESPONSE_BYTES) ?: return ApiResult.Failure(ApiFailure.InvalidResponse)
