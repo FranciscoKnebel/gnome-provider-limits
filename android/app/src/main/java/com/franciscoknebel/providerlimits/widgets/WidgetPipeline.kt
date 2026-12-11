@@ -45,9 +45,11 @@ internal class WidgetPipeline(
         true
     }
 
-    suspend fun forgetConfigurations() {
-        rendering.withLock { configurations.clear() }
-        redraw()
+    suspend fun forgetPairing(): Boolean = rendering.withLock {
+        // Keep Forget available for retry until both dependent stores are clean.
+        configurations.clear()
+        cache.clear()
+        pairing.clear()
     }
 
     suspend fun canRefresh(): Boolean = installedWidgets().isNotEmpty() && pairing.server.first() != null

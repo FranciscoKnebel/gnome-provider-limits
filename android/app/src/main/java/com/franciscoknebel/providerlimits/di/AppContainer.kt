@@ -45,7 +45,7 @@ class AppContainer(context: Context) {
         deviceName = deviceName,
         appVersion = BuildConfig.VERSION_NAME,
         scope = appScope,
-        onForgotten = { widgets.forgetConfigurations() },
+        forgetPairing = { widgets.forgetPairing() },
     )
     private val snapshotCache = PreferencesSnapshotCache(context)
     internal val widgets = WidgetPipeline(context.applicationContext, pairingStore, snapshotCache, BuildConfig.VERSION_NAME)

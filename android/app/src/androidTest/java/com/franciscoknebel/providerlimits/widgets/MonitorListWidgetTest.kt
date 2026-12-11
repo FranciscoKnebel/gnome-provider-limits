@@ -11,7 +11,9 @@ import android.view.ViewGroup
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
+import com.franciscoknebel.providerlimits.MainActivity
 import com.franciscoknebel.providerlimits.R
+import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.Provider
@@ -82,16 +84,44 @@ class MonitorListWidgetTest {
             view.layout(0, 0, width, height)
             assertTrue(pages.height >= (48 * density).toInt())
             assertEquals(6, pages.childCount)
-            for (page in rows.chunked(1)) {
-                val group = pages.currentView as ViewGroup
-                page.forEachIndexed { index, monitor ->
-                    val row = group.getChildAt(index)
-                    assertEquals(monitor.displayName, row.findViewById<TextView>(R.id.widget_title).text.toString())
-                    assertTrue(row.findViewById<View>(R.id.widget_list_row).hasOnClickListeners())
-                }
+            for (monitor in rows) {
+                val row = pages.currentView
+                assertEquals(monitor.displayName, row.findViewById<TextView>(R.id.widget_title).text.toString())
+                assertTrue(row.findViewById<View>(R.id.widget_list_row).hasOnClickListeners())
                 nextPageViews(context).reapply(context, view)
             }
             assertEquals(0, pages.displayedChild)
+        }
+    }
+
+    @Test
+    fun legacyRowClicksLaunchTheConfiguredMonitor() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+        val server = PairedServer("server", "http://127.0.0.1:47821", "device", "Desktop")
+        lateinit var view: View
+        instrumentation.runOnMainSync { view = inflate() }
+        for (monitor in rows) {
+            val launches = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+            try {
+                instrumentation.runOnMainSync {
+                    val page = view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
+                    assertTrue(page.findViewById<View>(R.id.widget_list_row).performClick())
+                }
+                val activity = checkNotNull(launches.waitForActivityWithTimeout(5_000))
+                try {
+                    val launch = checkNotNull(widgetLaunch(activity.intent))
+                    assertEquals(512, launch.id)
+                    assertEquals(monitor.id, configuration.configuredMonitorFor(server, WidgetKind.List, launch.monitorId))
+                } finally {
+                    instrumentation.runOnMainSync {
+                        activity.finish()
+                        nextPageViews(context).reapply(context, view)
+                    }
+                    instrumentation.waitForIdleSync()
+                }
+            } finally {
+                instrumentation.removeMonitor(launches)
+            }
         }
     }
 
@@ -106,12 +136,12 @@ class MonitorListWidgetTest {
             } else {
                 (view.findViewById<ViewFlipper>(R.id.widget_list_legacy).getChildAt(index) as ViewGroup).getChildAt(0)
             }
-            val stale = context.getString(R.string.widget_stale_at, "").trim()
+            val stale = context.getString(R.string.widget_cached_time, "").trim()
             assertTrue(!row(0).findViewById<TextView>(R.id.widget_row_updated).text.contains(stale))
             val cached = row(1)
             assertTrue(cached.findViewById<TextView>(R.id.widget_row_updated).text.contains(stale))
             val description = cached.findViewById<View>(R.id.widget_list_row).contentDescription
-            assertTrue(description.contains(stale))
+            assertTrue(description.contains(context.getString(R.string.widget_stale_at, "").trim()))
             assertTrue(description.contains(context.getString(R.string.monitors_reset_due)))
             assertTrue(!description.contains(context.getString(R.string.widget_reset_at, "").trim()))
         }
