@@ -5,6 +5,7 @@ import { SCHEMA_ID } from "../../dist/constants.js";
 import { RemoteApiController } from "../../dist/server/controller.js";
 import { createCredential } from "../../dist/server/credentials.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
+import { GSettingsDevices } from "../../dist/server/gsettings-devices.js";
 import { GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
 import { RemoteApiServer } from "../../dist/server/server.js";
 import { assertDeepEqual, assertEqual } from "../helpers/assert.js";
@@ -72,6 +73,35 @@ export async function run() {
       resets();
     }
   };
+
+  await test("post-bind initialization failure stops listening and allows a clean restart", (controller, server) => {
+    prefs.set_boolean("mobile-server-enabled", true);
+    handoff.write({
+      code: createCredential(credentialCrypto),
+      expiresAt: Date.now() + 120000,
+      address: "http://192.0.2.7:47821",
+    });
+    const original = Object.getOwnPropertyDescriptor(GSettingsDevices.prototype, "ids");
+    let calls = 0;
+    try {
+      GSettingsDevices.prototype.ids = () => {
+        calls++;
+        throw new Error("Device order unavailable");
+      };
+      controller.start();
+      assertEqual(server.starts.length, 1);
+      assertEqual(server.port, null);
+      assertEqual(prefs.get_string("mobile-server-status"), "bind-failed");
+      assertEqual(handoff.read().code, "");
+      prefs.set_strv("mobile-device-order", [GLib.uuid_string_random()]);
+      assertEqual(calls, 1);
+    } finally {
+      Object.defineProperty(GSettingsDevices.prototype, "ids", original);
+    }
+    prefs.set_int("mobile-port", 47822);
+    assertEqual(server.port, 47822);
+    assertEqual(prefs.get_string("mobile-server-status"), "listening");
+  });
 
   await test("listener starts only on opt-in and restarts once per setting change", (controller, server) => {
     controller.start();
