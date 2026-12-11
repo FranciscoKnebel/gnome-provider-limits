@@ -27,6 +27,9 @@ internal fun publishMonitorListWidget(context: Context, widgetId: Int, model: Wi
     val manager = AppWidgetManager.getInstance(context)
     val height = manager.getAppWidgetOptions(widgetId).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
     manager.updateAppWidget(widgetId, monitorListViews(context, widgetId, model, height))
+    if (!model.updating && (model.snapshot as? WidgetSnapshot.Monitors)?.rows?.isNotEmpty() == true) {
+        WidgetTrial.ListRows.record()
+    }
 }
 
 internal fun monitorListViews(

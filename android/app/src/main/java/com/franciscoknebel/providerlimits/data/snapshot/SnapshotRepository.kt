@@ -215,6 +215,9 @@ class SnapshotRepository(
             } ?: return WidgetRefreshResult.Completed
             val stored = updateUsage(session, previous, result)
             if (forWidget && !stored) return WidgetRefreshResult.Retry
+            if (forWidget && (result is ApiResult.Success || (result is ApiResult.NotModified && previous != null))) {
+                return WidgetRefreshResult.Read
+            }
             return when ((result as? ApiResult.Failure)?.error?.toProblem()) {
                 SnapshotProblem.Unreachable, SnapshotProblem.TimedOut, SnapshotProblem.RateLimited,
                 SnapshotProblem.ServerError, SnapshotProblem.AlreadyRefreshing -> WidgetRefreshResult.Retry
@@ -450,7 +453,7 @@ class SnapshotRepository(
     }
 }
 
-internal enum class WidgetRefreshResult { Completed, Retry }
+internal enum class WidgetRefreshResult { Read, Completed, Retry }
 
 private const val widgetTimeoutMillis = 5_000L
 

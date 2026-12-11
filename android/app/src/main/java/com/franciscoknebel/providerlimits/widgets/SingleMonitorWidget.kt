@@ -28,6 +28,9 @@ internal class SingleMonitorWidget : SnapshotWidgetProvider() {
 
 internal fun publishSingleMonitorWidget(context: Context, widgetId: Int, model: WidgetRenderState) {
     AppWidgetManager.getInstance(context).updateAppWidget(widgetId, singleMonitorViews(context, widgetId, model))
+    if (!model.updating && (model.snapshot as? WidgetSnapshot.Monitors)?.rows?.size == 1) {
+        WidgetTrial.Single.record()
+    }
 }
 
 internal fun singleMonitorViews(context: Context, widgetId: Int, model: WidgetRenderState): RemoteViews {
