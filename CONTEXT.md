@@ -62,7 +62,9 @@ Provider Refresh remain on the desktop.
 **Widget Snapshot**:
 The cached projection of the latest Monitor data read by the Android Client
 for its home-screen widgets. It carries freshness information so widgets can
-distinguish a current snapshot from stale data.
+distinguish a current snapshot from stale data. Both widgets share the same
+snapshot cache and update queue. The list widget's Update action re-fetches
+the snapshot through that queue.
 
 **Reader**:
 Component of the extension that knows where and how to read a specific
