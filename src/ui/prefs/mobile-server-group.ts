@@ -48,7 +48,7 @@ export class MobileServerGroup {
     const enabled = new Adw.SwitchRow({
       title: _("Enable Mobile server"),
       subtitle: _(
-        "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL.",
+        "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL. Provider credentials stay on this computer.",
       ),
     });
     bindSetting(_settings, "mobile-server-enabled", enabled, "active", this._bindings);

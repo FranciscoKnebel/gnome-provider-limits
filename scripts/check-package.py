@@ -51,6 +51,9 @@ def check_mobile_schema(bundle):
 path = Path('dist/gnome-provider-limits@franciscoknebel.com.shell-extension.zip')
 with ZipFile(path) as bundle:
     entries = set(bundle.namelist())
+    description = json.loads(bundle.read('metadata.json'))['description']
+    for disclosure in ('off by default', 'IPv4 loopback', 'unencrypted HTTP', 'token digest'):
+        assert disclosure in description, f'Missing Mobile disclosure: {disclosure}'
     assert 'schemas/gschemas.compiled' not in entries
     assert 'ui/displayStatus.js' not in entries
     assert 'ui/gaugeTypes.js' not in entries
