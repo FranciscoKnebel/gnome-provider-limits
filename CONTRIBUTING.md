@@ -89,14 +89,12 @@ journalctl -f /usr/bin/gnome-shell
 `npm run check:docs` runs three checks that are also part of `npm run check:static`:
 
 - `npm run check:doc-commands` verifies every `npm run <name>` mentioned in
-  `AGENTS.md`, `CONTRIBUTING.md`, `README.md` and the other root Markdown
-  files exists in `package.json`. A documented command that does not exist
-  fails CI.
+  the shared Markdown inventory exists in `package.json`. This includes root
+  files, `.github/`, `pages/`, `api/`, `android/` and the optional `docs/` tree.
 - `npm run lint:markdown` runs `markdownlint-cli2` with a small rule set for
   headings, code fences and trailing spaces (`.markdownlint-cli2.mjs`).
 - `npm run check:links` checks local destinations and heading anchors in the
-  root Markdown files, `.github/`, and `pages/`. It also checks the private
-  `docs/` submodule when available in the checkout. Static CI uses the public
+  same inventory. Static CI uses the public
   checkout. The scheduled remote link job uses HEAD and retries with GET when
   needed. Confirmed 404 and 410 responses fail that job. Other errors are
   reported as warnings. The pending GNOME Extensions listing has an explicit

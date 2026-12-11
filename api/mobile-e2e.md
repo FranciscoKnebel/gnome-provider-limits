@@ -3,6 +3,10 @@
 Isolated validation for [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 used `4171123`, the head of the list widget implementation, on December 7, 2026. The physical LAN run used the stack at `a8d8ae7` on December 8, 2026.
 
+The [follow-up journal check](mobile-review.md#follow-up-validation) covers
+the isolated request logging item listed under remaining validation. The
+physical LG sample still lacks Mobile request lines.
+
 ## Test environment
 
 - Fedora desktop, GNOME Shell 51.1, with the packaged extension in an isolated

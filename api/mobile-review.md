@@ -84,7 +84,7 @@ production audit and static checks on Node 22, 24 and 26 after updating.
 
 ## Release status and follow-ups
 
-The December 11 inventory of [Project 2](https://github.com/users/FranciscoKnebel/projects/2)
+The December 11 inventory of the Provider Limits Mobile project (#2)
 contained 37 distinct, active issues, all marked Todo. The table records the
 scope of the evidence for each item. It does not change GitHub issue state
 or imply that a branch has merged.
@@ -123,13 +123,20 @@ or imply that a branch has merged.
 | #182  | Shared schema and GJS fixtures exercise accepted and rejected metadata and Monitor IDs.                                                                                                       |
 | #183  | Forget clears widget associations. Store and host tests cover setup and reconfiguration.                                                                                                      |
 | #184  | XML RemoteViews use per-row times and absolute resets. TalkBack and physical retesting remain open.                                                                                           |
-| #185  | API 30 tests page through six rows. API 31 and 36 use the scrollable collection. Other launcher versions require physical coverage.                                                           |
+| #185  | API 30 tests page through six rows and check each click against the requested Monitor ID. API 31 and 36 use the scrollable collection. Other launcher versions require physical coverage.     |
 | #186  | Unit coverage includes Mobile helpers and QR. Knip follows the final entry points.                                                                                                            |
 | #187  | Markdown inventory, command and link checks include the API and Android trees.                                                                                                                |
 | #188  | Four development-only entries remain under upstream tracking above.                                                                                                                           |
 | #189  | Missing Ubuntu package indexes and transient Maven responses have bounded recovery. Confirm on hosted runners.                                                                                |
 
 ### Follow-up validation
+
+The follow-up build passed 59 Android host tests. Android lint reported
+zero errors and 12 warnings. An Android 16 configuration change relaunched
+the first Compose test activity during emulator startup. Two complete runs
+passed after startup settled. The legacy widget test uses a 195 by 110 dp
+host and checks the launch destination for each of six Monitors. The
+single-widget test measures the visible clock text at 110 by 110 dp.
 
 The LG run predates these fixes. It measured 100% to 94% for the whole
 phone. Thirteen authentication timestamps and 18 job starts cannot establish
