@@ -110,6 +110,17 @@ export async function run() {
     const status = widgetNamed(page, Adw.ActionRow, "Server status");
     const generate = widgetNamed(page, Gtk.Button, "Generate pairing QR");
     assertEqual(enabled.active, false);
+    assertEqual(widgetNamed(page, Adw.ComboRow, "Network scope").selected, 0);
+    for (const text of [
+      "Monitor usage",
+      "unencrypted HTTP",
+      "all IPv4 interfaces",
+      "trusted LAN",
+      "VPN",
+      "QR URL",
+    ])
+      assert(enabled.subtitle.includes(text), "expected exposure warning");
+    widgetNamed(page, Adw.PreferencesGroup, "Monitors shared with all paired devices");
     assertEqual(generate.sensitive, false);
     assertEqual(status.subtitle, "Stopped");
     enabled.active = true;
