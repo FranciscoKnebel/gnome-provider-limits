@@ -6,6 +6,9 @@ export const root = fileURLToPath(new URL("../", import.meta.url));
 
 const ignoredEntries = new Set([
   ".git",
+  ".gradle",
+  ".kotlin",
+  "build",
   ".jekyll-cache",
   ".node-harness",
   ".worktrees",
@@ -38,12 +41,14 @@ function collect(base, recursive) {
   return files;
 }
 
-export function markdownFiles() {
+export function markdownFiles(base = root) {
   return [
-    ...collect(root, false),
-    ...collect(path.join(root, ".github"), true),
-    ...collect(path.join(root, "pages"), true),
-    ...collect(path.join(root, "docs"), true),
+    ...collect(base, false),
+    ...collect(path.join(base, "api"), true),
+    ...collect(path.join(base, "android"), true),
+    ...collect(path.join(base, ".github"), true),
+    ...collect(path.join(base, "pages"), true),
+    ...collect(path.join(base, "docs"), true),
   ];
 }
 

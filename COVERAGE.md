@@ -19,3 +19,12 @@ their real GJS paths and does not contribute V8 coverage.
 Review the gate each quarter. Add unit-testable modules as their tests land and
 raise a floor once the relevant report supports it. Explain any threshold
 reduction in the PR.
+
+The gate includes Mobile address selection, QR encoding, credentials,
+attempt limiting, the Device Store, pairing, pairing URIs, snapshot
+serialization and redaction. The GTK drawing area, GSettings persistence,
+GJS cryptography, listener, request handling, ETags and controller are
+exercised by the GJS suite. Knip resolves GJS imports from the built
+`dist/` tree back to TypeScript sources. The two production entry points
+are the extension and preferences. The standalone log probe runs in
+a separate GJS process.
