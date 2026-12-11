@@ -190,7 +190,7 @@ The suite is split between two runners:
   `npm run test:coverage` runs both suites with the same c8 coverage data.
 - **GJS** (`npm run test:gjs`): builds `dist/` and runs
   `tests/run-gjs-tests.mjs` against the specs in `tests/helpers`,
-  `tests/readers`, and `tests/ui`. Covers gi-dependent modules; CI runs it
+  `tests/readers`, `tests/ui`, `tests/server` and `tests/qr`. CI runs it
   with `gjs` and `gi://Soup`. The prefs UI test reports SKIP when the
   Gtk/Adw typelibs or a display are unavailable. `npm run check:all` runs
   `npm run check` followed by this suite, and `npm run test:gjs` skips
