@@ -136,13 +136,24 @@ private fun ConfirmPairing(payload: PairingPayload, onDismiss: () -> Unit, onCon
     val warning by produceState<Boolean?>(null, payload.origin) {
         value = requiresNetworkWarning(payload.origin)
     }
+    PairingConfirmation(payload.serverName, payload.origin.toString(), warning, onDismiss, onConfirm)
+}
+
+@Composable
+internal fun PairingConfirmation(
+    serverName: String,
+    address: String,
+    warning: Boolean?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.confirm_pairing)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (payload.serverName.isNotBlank()) Text(payload.serverName)
-                Text(payload.origin.toString())
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (serverName.isNotBlank()) Text(serverName)
+                Text(address)
                 when (warning) {
                     true -> Text(stringResource(R.string.pairing_network_warning))
                     null -> CircularProgressIndicator()

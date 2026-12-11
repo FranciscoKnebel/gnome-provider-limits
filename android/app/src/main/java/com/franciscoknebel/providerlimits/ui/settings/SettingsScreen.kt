@@ -38,7 +38,7 @@ import com.franciscoknebel.providerlimits.ui.pairing.PairedServerSettings
 import com.franciscoknebel.providerlimits.ui.pairing.PairingNotice
 
 private const val REPOSITORY = "https://github.com/FranciscoKnebel/gnome-provider-limits"
-private const val MOBILE_GUIDE = "$REPOSITORY/blob/1c20d7fe88d3b6a6174a338369f169ca9b21b0d8/api/remote-monitoring.md"
+private const val MOBILE_GUIDE = "$REPOSITORY/blob/c79b275ec35117bb579079a1e3efe30a1a79f285/api/remote-monitoring.md"
 
 @Composable
 internal fun SettingsScreen(state: RepositoryState, notice: PairingProblem?, onRepair: () -> Unit) {

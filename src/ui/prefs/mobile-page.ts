@@ -16,7 +16,7 @@ import {
 } from "./mobile-server-group.js";
 
 const GUIDE =
-  "https://github.com/FranciscoKnebel/gnome-provider-limits/blob/main/api/README.md#network-setup";
+  "https://github.com/FranciscoKnebel/gnome-provider-limits/blob/c79b275ec35117bb579079a1e3efe30a1a79f285/api/remote-monitoring.md";
 
 export const MobilePage = GObject.registerClass(
   { GTypeName: "ProviderLimitsMobilePage" },
