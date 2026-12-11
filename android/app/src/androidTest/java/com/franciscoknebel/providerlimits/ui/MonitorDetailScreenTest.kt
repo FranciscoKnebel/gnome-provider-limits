@@ -40,7 +40,10 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorVisibility
 import com.franciscoknebel.providerlimits.data.remote.PrimaryField
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.remote.SnapshotField
+import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import com.franciscoknebel.providerlimits.data.snapshot.DetailState
+import com.franciscoknebel.providerlimits.data.snapshot.UsageSnapshot
+import com.franciscoknebel.providerlimits.data.snapshot.UsageState
 import com.franciscoknebel.providerlimits.data.snapshot.RepositoryState
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import java.text.NumberFormat
@@ -80,6 +83,25 @@ class MonitorDetailScreenTest {
         compose.onAllNodes(hasText(countdown)).assertCountEquals(1)
         assertProgress(0.75f)
         compose.onNodeWithText(reset.label).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSuccessfulDetailReadClearsTheWarningEvenWhenTheListIsStillStale() {
+        val summary = monitor.asSummary()
+        val snapshot = UsageSnapshot(UsageResponse(1, NOW + SKEW, NOW, listOf(summary)), NOW, SKEW, null)
+        val stale = UsageState.Stale(snapshot, 30_000, SnapshotProblem.Unreachable)
+        state.value = RepositoryState(usage = stale, detail = DetailState(monitor.id, summary = summary))
+        compose.setContent { Content() }
+        text(R.string.monitors_cached).assertIsDisplayed()
+        compose.runOnIdle {
+            state.value = repositoryState(monitor).copy(usage = stale)
+        }
+        text(R.string.monitors_cached).assertDoesNotExist()
+        compose.runOnIdle {
+            val detail = checkNotNull(state.value.detail)
+            state.value = state.value.copy(detail = detail.copy(problem = SnapshotProblem.Unreachable, refreshing = true))
+        }
+        text(R.string.monitors_cached).assertIsDisplayed()
     }
 
     @Test

@@ -69,7 +69,7 @@ internal fun SnapshotDetail(
     }
     val primary = summary?.primary.usable().takeUnless { disabled }
     val cached = summary?.fromCache == true ||
-        state.usage is UsageState.Stale ||
+        (monitor == null && state.usage is UsageState.Stale) ||
         (monitor != null && detail.problemNeedsSavedData())
 
     PullToRefreshBox(
@@ -170,7 +170,7 @@ private fun DetailHeader(summary: MonitorSummary, cached: Boolean, fetchedAt: Lo
     }
 }
 
-private fun MonitorDetail.asSummary() = MonitorSummary(
+internal fun MonitorDetail.asSummary() = MonitorSummary(
     id = id,
     provider = provider,
     displayName = displayName,
