@@ -401,6 +401,28 @@ after the run. TalkBack and touch exploration were off. Both original
 widgets still belonged to 0.1.0. The test did not assess speech output,
 launcher navigation or an upgrade of the original package.
 
+### Widget updates on a reused host (#206)
+
+On Android 11 and 12, three regression checks reproduced the following
+behavior before the fix. Without a saved reading, the single widget showed
+the waiting state while offline. With a reading, the accessible description
+reported stale data but omitted the disconnection. After a six-row list
+became empty, the host displayed the empty message but retained all six
+hidden rows.
+
+The widget tests now reapply RemoteViews to the same host. They check
+that both widgets distinguish waiting, updating and offline states, that
+the offline description clears on reconnect, and that empty or unavailable
+lists discard old rows and can display new readings again.
+
+On Android 11, 12 and 16, instrumentation clicked each of six rows, then
+removed the first two readings and clicked the four remaining rows. The
+Android 11 test paged through the list. Android 12 and 16 scrolled the
+collection. Each launch carried the expected widget and Monitor IDs.
+These checks use fixture data and Android view hosts. They do not assess
+physical launcher gestures or speech. The changes add no fetch, timer or
+background work.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.

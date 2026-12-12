@@ -9,7 +9,6 @@ import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
-import com.franciscoknebel.providerlimits.ui.message
 import com.franciscoknebel.providerlimits.ui.monitorHealthLabel
 import com.franciscoknebel.providerlimits.ui.monitorPercent
 import com.franciscoknebel.providerlimits.ui.monitorTime
@@ -47,11 +46,8 @@ internal fun monitorListViews(
             context, palette, R.string.widget_revoked, R.string.widget_pair_again, repairMonitorWidget(context, widgetId),
         )
         is WidgetSnapshot.Unavailable -> listUnavailable(
-            context, palette, when {
-                model.offline -> R.string.widget_offline
-                model.updating -> R.string.widget_updating
-                else -> snapshot.problem?.message() ?: R.string.widget_waiting
-            }, widgetId, model.configuration != null,
+            context, palette, model.statusLabel(snapshot.problem) ?: R.string.widget_waiting,
+            widgetId, model.configuration != null,
         )
         is WidgetSnapshot.Monitors -> listViews(context, widgetId, snapshot, model, palette, height)
     }
@@ -67,11 +63,17 @@ private fun listUnavailable(
     palette.background(this)
     setListMessage(context, widgetId, title, palette)
     widgetLine(R.id.widget_updated, null, palette.muted)
+    setContentDescription(R.id.widget_updated, null)
     if (canUpdate) showUpdate(context, widgetId, palette)
     else setViewVisibility(R.id.widget_list_update, View.GONE)
 }
 
 private fun RemoteViews.setListMessage(context: Context, widgetId: Int, title: Int, palette: WidgetPalette) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        setRemoteAdapter(R.id.widget_list_rows, RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1).build())
+    } else {
+        removeAllViews(R.id.widget_list_legacy)
+    }
     setViewVisibility(R.id.widget_list_rows, View.GONE)
     setViewVisibility(R.id.widget_list_legacy, View.GONE)
     setViewVisibility(R.id.widget_list_next, View.GONE)
@@ -149,11 +151,7 @@ private fun RemoteViews.showFooter(
     val stale = snapshot.stale || model.offline
     val timestamp = shortWidgetTime(context, snapshot.fetchedAt)
     val freshness = context.getString(if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time, timestamp)
-    val status = when {
-        model.offline -> R.string.widget_offline
-        model.updating -> R.string.widget_updating
-        else -> snapshot.problem?.message()
-    }?.let(context::getString)
+    val status = model.statusLabel(snapshot.problem)?.let(context::getString)
     widgetLine(R.id.widget_updated, listOfNotNull(freshness, status).joinToString("\n"), palette.muted)
     setContentDescription(
         R.id.widget_updated,
