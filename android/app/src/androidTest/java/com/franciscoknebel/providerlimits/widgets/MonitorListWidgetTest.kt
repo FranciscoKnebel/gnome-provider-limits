@@ -1,5 +1,6 @@
 package com.franciscoknebel.providerlimits.widgets
 
+import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -123,28 +124,95 @@ class MonitorListWidgetTest {
     }
 
     @Test
-    fun legacyPagesExposeEveryRowAtMinimumHeightAndWrap() {
+    fun legacyPagesReachEverySelectionAtMinimumSizeAndWrap() {
         assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
-        instrumentation.runOnMainSync {
-            val view = inflate()
-            val pages = view.findViewById<ViewFlipper>(R.id.widget_list_legacy)
-            assertTrue(view.findViewById<View>(R.id.widget_list_next).hasOnClickListeners())
-            val density = context.resources.displayMetrics.density
-            val width = (195 * density).toInt()
-            val height = (110 * density).toInt()
-            view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-            view.layout(0, 0, width, height)
-            assertTrue(pages.height >= (48 * density).toInt())
-            assertEquals(6, pages.childCount)
-            for (monitor in rows) {
-                val row = pages.currentView
-                assertEquals(monitor.displayName, row.findViewById<TextView>(R.id.widget_title).text.toString())
-                assertTrue(row.findViewById<View>(R.id.widget_list_row).hasOnClickListeners())
-                nextPageViews(context).reapply(context, view)
+        for (size in 2..6) {
+            val selected = rows.take(size)
+            val config = configuration.copy(monitorIds = selected.map { it.id })
+            lateinit var view: View
+            instrumentation.runOnMainSync {
+                view = inflate(snapshot.copy(rows = selected), config)
+                layoutAtMinimumSize(view)
+                val pages = view.findViewById<ViewFlipper>(R.id.widget_list_legacy)
+                val next = view.findViewById<View>(R.id.widget_list_next)
+                val target = (48 * context.resources.displayMetrics.density).toInt()
+                assertTrue(pages.height >= target)
+                assertEquals(size, pages.childCount)
+                assertEquals(View.VISIBLE, next.visibility)
+                assertTrue(next.width >= target && next.height >= target)
+                assertTrue(next.hasOnClickListeners())
             }
-            assertEquals(0, pages.displayedChild)
+            assertRowLaunches(view, selected, config)
+            instrumentation.runOnMainSync {
+                val pages = view.findViewById<ViewFlipper>(R.id.widget_list_legacy)
+                assertEquals(0, pages.displayedChild)
+            }
         }
+    }
+
+    @Test
+    fun legacyNextAdvancesThroughTheWidgetService() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+        assumeTrue(InstrumentationRegistry.getArguments().getString("widgetHost") == "true")
+        val manager = AppWidgetManager.getInstance(context)
+        val provider = ComponentName(context, MonitorListWidget::class.java)
+        lateinit var host: AppWidgetHost
+        lateinit var view: AppWidgetHostView
+        instrumentation.runOnMainSync { host = AppWidgetHost(context, 185) }
+        val id = host.allocateAppWidgetId()
+        try {
+            check(manager.bindAppWidgetIdIfAllowed(id, provider)) { "Grant widget binding on a disposable emulator first" }
+            instrumentation.runOnMainSync {
+                host.startListening()
+                view = host.createView(context, id, manager.getAppWidgetInfo(id))
+                view.setPadding(0, 0, 0, 0)
+            }
+            awaitHost("initial setup") {
+                view.findViewById<View>(R.id.widget_list_legacy) == null &&
+                    view.findViewById<TextView>(R.id.widget_action)?.text == context.getString(R.string.widget_configure)
+            }
+            for (size in 2..6) {
+                val selected = rows.take(size)
+                val config = configuration.copy(monitorIds = selected.map { it.id })
+                val model = WidgetRenderState(snapshot.copy(rows = selected), config)
+                manager.updateAppWidget(id, monitorListViews(context, id, model, height = 110))
+                for (step in 0..size) {
+                    val index = step % size
+                    awaitHost("page ${index + 1} of $size") {
+                        val pages = view.findViewById<ViewFlipper>(R.id.widget_list_legacy)
+                        pages?.childCount == size && pages.displayedChild == index
+                    }
+                    instrumentation.runOnMainSync {
+                        layoutAtMinimumSize(view)
+                        val page = view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
+                        assertEquals(selected[index].displayName, page.findViewById<TextView>(R.id.widget_title).text.toString())
+                        if (step < size) assertTrue(view.findViewById<View>(R.id.widget_list_next).performClick())
+                    }
+                }
+            }
+        } finally {
+            host.stopListening()
+            host.deleteHost()
+        }
+    }
+
+    private fun awaitHost(expected: String, ready: () -> Boolean) {
+        repeat(100) {
+            var reached = false
+            instrumentation.runOnMainSync { reached = ready() }
+            if (reached) return
+            Thread.sleep(50)
+        }
+        error("Widget host did not reach $expected")
+    }
+
+    private fun layoutAtMinimumSize(view: View) {
+        val density = context.resources.displayMetrics.density
+        val width = (195 * density).toInt()
+        val height = (110 * density).toInt()
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, width, height)
     }
 
     @Test
@@ -181,7 +249,11 @@ class MonitorListWidgetTest {
         }
     }
 
-    private fun assertRowLaunches(view: View, expected: List<WidgetMonitor>) {
+    private fun assertRowLaunches(
+        view: View,
+        expected: List<WidgetMonitor>,
+        config: WidgetConfiguration = configuration,
+    ) {
         val server = PairedServer("server", "http://127.0.0.1:47821", "device", "Desktop")
         for ((index, monitor) in expected.withIndex()) {
             val launches = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
@@ -195,11 +267,13 @@ class MonitorListWidgetTest {
                 try {
                     val launch = checkNotNull(widgetLaunch(activity.intent))
                     assertEquals(512, launch.id)
-                    assertEquals(monitor.id, configuration.configuredMonitorFor(server, WidgetKind.List, launch.monitorId))
+                    assertEquals(monitor.id, config.configuredMonitorFor(server, WidgetKind.List, launch.monitorId))
                 } finally {
                     instrumentation.runOnMainSync {
                         activity.finish()
-                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) nextPageViews(context).reapply(context, view)
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                            pageViews(context, 512, (index + 1) % expected.size, expected.size).reapply(context, view)
+                        }
                     }
                     instrumentation.waitForIdleSync()
                 }
