@@ -40,10 +40,17 @@ jobs:
         run: |
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
       - name: Lint, unit tests and debug build
         run: bash ../scripts/ci-gradle.sh lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest
-      - name: Build the optimized Android APK
+      - name: Build the optimized Android APK with a test version
+        env:
+          ANDROID_RELEASE_TAG: android-v0.1.0
         run: bash ../scripts/ci-gradle.sh assembleRelease
+      - name: Exercise release checks with disposable signing keys
+        env:
+          TEST_RELEASE_APK: app/build/outputs/apk/release/app-release-unsigned.apk
+        run: python3 -B tools/test_check_apk.py -v
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v8.0.2
         with:
           name: provider-limits-android-debug

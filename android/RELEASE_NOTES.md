@@ -7,5 +7,8 @@ desktop. Each paired device has a revocable credential stored with Android
 Keystore protection.
 
 Download the APK and its matching SHA-256 checksum from this release. Verify
-the download before sideloading it. A debug installation uses a different
-signing key and must be removed before installing this release.
+the download before sideloading it. For an existing installation,
+compare the signing certificate and version code before upgrading.
+If the signing keys differ or the version code is lower, keep the existing
+app and obtain a compatible build. Uninstalling erases pairing, cached
+readings and widget associations.
