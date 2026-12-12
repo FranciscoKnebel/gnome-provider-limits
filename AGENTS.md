@@ -141,13 +141,13 @@ src/
 ├── icons/                 # symbolic SVG
 └── stylesheet.css         # St styling + usage color thresholds
 pages/                     # GitHub Pages site (kept separate from app code)
-├── index.md               # splash landing page
-├── _config.yml            # Jekyll config (minimal-mistakes theme)
+├── index.html             # static landing page
+├── _config.yml            # GitHub Pages configuration
 ├── Gemfile                # github-pages gem + Ruby 4.0 stdlib shims
 ├── ruby_compat.rb         # re-adds Object#tainted? no-op for jekyll 3.9 on Ruby 3.2+
 ├── bin/                   # serve, build wrappers (preload ruby_compat.rb)
 ├── CNAME                  # custom domain
-└── assets/images/         # demo screenshots / placeholders
+└── assets/                # stylesheet, fonts, icons, engravings and screenshots
 ```
 
 ## Adding a new provider
