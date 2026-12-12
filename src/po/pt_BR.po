@@ -1256,8 +1256,8 @@ msgid "Seconds"
 msgstr "Segundos"
 
 #: android/app/src/main/res/values/strings.xml:103
-msgid "%1$d to %2$d seconds"
-msgstr "%1$d a %2$d segundos"
+msgid "%1$d to %2$d"
+msgstr "%1$d a %2$d"
 
 #: android/app/src/main/res/values/strings.xml:104
 msgid "Apply"
@@ -1362,3 +1362,19 @@ msgstr "Mover %1$s para cima"
 #: android/app/src/main/res/values/strings.xml:129
 msgid "Move %1$s down"
 msgstr "Mover %1$s para baixo"
+
+#: android/app/src/main/res/values/strings.xml:130
+msgid "Next"
+msgstr "Mais"
+
+#: android/app/src/main/res/values/strings.xml:131
+msgid "⚠ %1$s"
+msgstr "⚠ %1$s"
+
+#: android/app/src/main/res/values/strings.xml:132
+msgid "⚠ Snapshot %1$s"
+msgstr "⚠ Captura %1$s"
+
+#: android/app/src/main/res/values/strings.xml:133
+msgid "No reading"
+msgstr "Sem dados"

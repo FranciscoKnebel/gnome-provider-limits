@@ -32,13 +32,14 @@ paired-origin restriction. These implementation details are in the public
 
 - The full npm audit initially reported six entries. Compatible lockfile
   updates removed the high and critical entries. Four moderate entries
-  remain in the development-only coverage chain headed by `c8`, tracked in
+  remained in the development-only coverage chain headed by `c8`, tracked in
   [#170](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/170).
   The rebase audit on December 10, 2026 reported four moderate entries in
   the coverage chain and four low entries in the Markdown lint chain.
   The production-only npm audit reported zero on both runs.
 - OSV returned zero advisories for the 131 resolved Maven coordinates in
-  Android's `releaseRuntimeClasspath`. This result covers that configuration
+  Android's `releaseRuntimeClasspath`. A fresh query after #199 on December 11
+  also returned zero for all 131 coordinates. This result covers that configuration
   and the catalog available when queried. [OSV API](https://google.github.io/osv.dev/api/)
 - The locally signed APK was built with R8, and `apksigner` and SHA-256 checks
   passed. The packaged manifest refers to backup and transfer exclusions.
@@ -49,22 +50,33 @@ paired-origin restriction. These implementation details are in the public
 
 ### Development dependency disposition
 
-The December 11 audit still reported zero production entries. Four moderate
-entries (`c8`, `test-exclude`, `glob`, `minimatch`) remain with the maintainers
-in #170. The maintainers own the following four low entries under #188.
-They reach the same [KaTeX advisory](https://github.com/advisories/GHSA-238p-pmpm-9mq7)
-through documentation checks. Treat Markdown input as untrusted in CI.
+The December 11 baseline at `532d996` had four moderate entries in the
+coverage chain (#170) and four low entries in the Markdown chain
+([#188](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/188)).
+The production audit was clean. The follow-up uses scoped npm overrides
+because the direct tools still constrain these transitive versions.
 
-| Package                  | Disposition                                                                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| katex                    | 0.16.47 is the latest compatible patch. The fix requires 0.18.2.                                                                                                                 |
-| micromark-extension-math | 3.1.0 requires KaTeX ^0.16.0. Track [upstream releases](https://github.com/micromark/micromark-extension-math/releases) for a compatible range.                                  |
-| markdownlint             | Inherits the math extension constraint. Recheck the [parser dependencies](https://github.com/DavidAnson/markdownlint/blob/main/package.json) before upgrading.                   |
-| markdownlint-cli2        | The current CLI brings in markdownlint. Track the [CLI releases](https://github.com/DavidAnson/markdownlint-cli2/releases) and retest its configuration when the parser changes. |
+- `test-exclude` 8.0.0 uses `glob` 15.0.3 and `minimatch` 11.0.12.
+  Jasmine also uses `glob` 15.0.3. This keeps `c8` 12 and Jasmine 7.
+- `micromark-extension-math` 3.1.0 uses KaTeX 0.19.1 for the
+  [KaTeX advisory](https://github.com/advisories/GHSA-238p-pmpm-9mq7).
+  This covers the dependency inherited by `markdownlint` and `markdownlint-cli2`.
 
-No lockfile change was available within those ranges. A forced downgrade
-or an untested override could change lint behavior. Re-run the full audit,
-production audit and static checks on Node 22, 24 and 26 after updating.
+These pins exceed the ranges declared by the consumers. Maintainers should
+remove each override when the [coverage filter](https://github.com/istanbuljs/test-exclude),
+[Jasmine](https://github.com/jasmine/jasmine-npm) or
+[math extension](https://github.com/micromark/micromark-extension-math/releases)
+accepts a patched version. Repeat the following checks when updating the lockfile.
+
+- Clean installs on Node 22.23.5, 24.16.0 and 26.13.0 passed `npm ls --all`.
+  Both `npm audit` and `npm audit --omit=dev` reported zero findings on each.
+- `npm run check` passed on each version, including the Markdown checks,
+  98 Node tests and 474 Jasmine specs. All 51 files from the previous unit
+  report remained in scope, with 6,046 of 6,079 lines covered (99.45%).
+  A separate micromark smoke test rendered inline and display math and
+  handled an unknown command with error throwing disabled.
+- Node 26 also passed all 175 GJS tests with the reference QR decoder and
+  packaged the extension with five translation catalogs.
 
 ## Accepted v1 risks
 
@@ -112,7 +124,7 @@ or imply that a branch has merged.
 | #120  | Repository tests cover stale data, 404 removal, ETag invalidation and disabled Monitors.                                                                                                      |
 | #121  | Compose checks list states, refresh and large text.                                                                                                                                           |
 | #122  | Compose checks detail, missing data, reset timing and telemetry.                                                                                                                              |
-| #123  | Android 16 Setup and Settings inspected in dark mode at 200% font scale. TalkBack navigation remains open.                                                                                    |
+| #123  | Android 16 Setup and Settings inspected in dark mode at 200% font scale. See the TalkBack focus checks below.                                                                                 |
 | #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
 | #125  | An earlier Android 16 host run covered compact and wide layouts, launcher restart, reboot, offline data, hidden Monitor and QR recovery. See #184 for the design change.                      |
 | #126  | Ordered list, refresh and row actions exercised in test hosts. Repeat on Samsung One UI.                                                                                                      |
@@ -125,11 +137,11 @@ or imply that a branch has merged.
 | #181  | Shell owns order. Preferences reset selected records. Tests interleave revocation and pairing, including invalid slots. Keep the same boundary when revisiting #172.                          |
 | #182  | Shared schema and GJS fixtures exercise accepted and rejected metadata and Monitor IDs.                                                                                                       |
 | #183  | Forget clears widget associations. Store and host tests cover setup and reconfiguration.                                                                                                      |
-| #184  | XML RemoteViews use per-row times and absolute resets. TalkBack and physical retesting remain open.                                                                                           |
+| #184  | XML RemoteViews use per-row times and absolute resets. Emulator focus checks passed. Repeat on a physical launcher.                                                                           |
 | #185  | API 30 tests page through six rows and check each click against the requested Monitor ID. API 31 and 36 use the scrollable collection. Other launcher versions require physical coverage.     |
 | #186  | Unit coverage includes Mobile helpers and QR. Knip follows the final entry points.                                                                                                            |
 | #187  | Markdown inventory, command and link checks include the API and Android trees.                                                                                                                |
-| #188  | Four development-only entries remain under upstream tracking above.                                                                                                                           |
+| #188  | The scoped KaTeX override cleared the four entries. See the dependency checks above.                                                                                                          |
 | #189  | Missing Ubuntu package indexes and transient Maven responses have bounded recovery. All ten hosted checks passed on #190 at `bad722c`, including Ubuntu and Android provisioning.             |
 
 ### Follow-up validation
@@ -246,6 +258,78 @@ All 64 host tests passed. The updated 38-test instrumentation suite passed
 on each of API 26, 30, 31 and 36. It includes icon rendering, widget metadata,
 both row action paths and localized polling bounds. The earlier eight-version
 matrix above covered the previous build.
+
+A follow-up run of the same suite on API 27, 28, 29, 32, 33, 34 and 35
+completed the matrix for the Android sources at `532d996`. The Android 9
+emulator used the Google APIs image. All eleven API levels from 26 through
+36 reported `OK (38 tests)`. Some tests are SDK-specific. The paged list
+runs below API 31 and the collection runs on API 31 and later. Emulator
+coverage does not establish physical launcher behavior.
+
+### Acceptance review after #199
+
+On December 11, 2026, the 37 issues from the project inventory and the
+seven follow-ups (#191 through #195, #197 and #198) contained 392 unchecked
+lines. The 21 additional lines include three criteria per follow-up. The
+groups below assign each issue to its next review step. Counts include
+implementation tasks and repeated criteria. They do not measure completion.
+The five deferred proposals below and the supporting tooling issue #170
+are tracked separately.
+
+| Next step                                                                                       | Issues                                                                                                                                                           | Checklist lines |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------: |
+| Review the implementation and tests on the stack                                                | #105, #107, #108, #109, #110, #111, #114, #115, #117, #118, #119, #120, #121, #122, #137, #179, #180, #181, #182, #183, #186, #187, #188, #189, #191, #192, #198 |             223 |
+| Reconcile the separate ADR and plan review, and the explicit #137 closure prerequisite for #113 | #104, #113                                                                                                                                                       |              45 |
+| Recheck physical devices, launcher behavior and network or battery evidence                     | #123, #124, #125, #126, #127, #184, #185, #193, #194, #195                                                                                                       |              61 |
+| Validate distribution artifacts, upgrade compatibility and authorized publication               | #116, #128, #197                                                                                                                                                 |              28 |
+| Confirm project membership, review the remaining evidence and sign off                          | #103, #129                                                                                                                                                       |              35 |
+
+The inventory does not establish current GitHub Projects membership for
+the seven follow-ups. This review leaves issue state unchanged.
+The [E2E tasks](mobile-e2e.md#remaining-validation) still include a physical VPN,
+suspend and wake, Samsung One UI, and matched 24-hour trials. Check installation,
+pairing and upgrade with a compatible production signature before claiming
+release readiness. The local rehearsal cannot substitute for a production
+checksum, an authorized tag or a published artifact.
+
+### Inline reviews and CI
+
+- #155 included all 13 original labels. A later comparison found five
+  changed or missing labels. The catalog check now compares all 131 Android
+  labels with the template and each active language. A test changes a
+  translation and a template entry to verify that both errors are reported.
+- #158 and #159 have host tests for a confirmed exchange after the screen
+  closes and for retrying a selected Monitor after disconnection or a 429.
+- The original #165 head truncates the legacy list. Include #190
+  (`2d77357`) in the integration sequence. The minimum-height tests page
+  through six Monitors, wrap and check each row's destination.
+- For #189, a [hosted update failure](https://github.com/FranciscoKnebel/gnome-provider-limits/actions/runs/48916588207/job/150444989543)
+  returned HTTP 403 from a third-party repository before the gettext check.
+  A failed index update now selects the same signed Ubuntu archives as a
+  missing gettext index. Stub tests cover a cached index, isolated update
+  and install, temporary file cleanup and a persistent failure.
+  A rootless Ubuntu 26.04 container with `ca-certificates` installed and
+  only an unreachable package source recovered through the signed archives
+  and installed gettext 0.23.2. With no usable CA trust store, the fallback
+  rejected the HTTPS connection and stopped before installation.
+
+### TalkBack focus checks
+
+On an isolated Android 16 Google Play emulator with TalkBack
+16.0.0.738667889 enabled, a temporary test harness used the Android sources
+from `532d996`. A loopback fixture server provided the shared examples.
+The test used emulated touchscreen gestures and tracked the TalkBack
+focus rectangle. No production credential or live Provider was involved.
+
+| Surface                        | Observed behavior                                                                                                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Monitor list and detail (#123) | Swiping moved focus across the first three rows. Returning to Codex and double-tapping opened its detail. The fixture server received the matching detail request. Focus reached the name, health, timestamp, refresh action, usage label, progress bar and reset. |
+| Pairing confirmation (#194)    | At 200% font scale in dark mode, focus reached the desktop name, address, network warning, Pair device and Cancel. Double-tapping Cancel dismissed the dialog.                                                                                                     |
+| Widgets (#184)                 | A temporary AppWidgetHostView displayed the single Monitor and a list with fresh, cached and missing readings. Focus reached the single widget, all three list rows, the timestamp and Update. The same path worked with the stale and offline indicators visible. |
+
+The fixture activity and pairing seed were confined to the disposable build.
+The checks establish focus movement and activation. Speech output, the
+physical launcher and One UI still need separate evaluation.
 
 ### Deferred work
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -53,12 +53,18 @@ test("only transient Gradle dependency failures receive bounded retries", (t) =>
   assert.equal(run("ci-gradle.sh", {}).status, 0);
 });
 
-test("Ubuntu provisioning falls back only when the runner has no gettext index", (t) => {
+test("Ubuntu provisioning isolates missing indexes and failed runner sources", (t) => {
   const { stub, run } = sandbox(t);
   stub("apt-cache", 'if [[ $INDEX == yes ]]; then echo "Package: gettext"; fi');
   stub(
     "sudo",
-    'echo "$@"\nfor arg in "$@"; do case "$arg" in Dir::Etc::sourcelist=*) cat "${arg#*=}";; esac; done\nif [[ $* == *install* ]]; then exit "$RESULT"; fi',
+    `echo "$@"
+for arg in "$@"; do
+  case "$arg" in Dir::Etc::sourcelist=*) cat "\${arg#*=}" || exit 1;; esac
+done
+if [[ $* == *install* ]]; then exit "$RESULT"; fi
+if [[ $* == *sourcelist* ]]; then exit "\${ARCHIVE_STATUS:-0}"; fi
+exit "\${RUNNER_STATUS:-0}"`,
   );
   const normal = run("ci-install-ubuntu.sh", { INDEX: "yes", RESULT: "0" });
   assert.equal(normal.status, 0, normal.stderr + normal.stdout);
@@ -68,4 +74,21 @@ test("Ubuntu provisioning falls back only when the runner has no gettext index",
   assert.match(missing.stdout, /signed-by=.*ubuntu-archive-keyring.gpg/);
   assert.match(missing.stdout, /resolute-security main universe/);
   assert.match(missing.stdout, /install -y gettext/);
+
+  const blocked = { INDEX: "yes", RUNNER_STATUS: "100", RESULT: "0" };
+  const recovered = run("ci-install-ubuntu.sh", blocked);
+  assert.equal(recovered.status, 0, recovered.stderr);
+  const commands = recovered.stdout.split("\n").filter((line) => line.startsWith("apt-get "));
+  assert.equal(commands.length, 3);
+  assert.match(commands[0], /update --error-on=any$/);
+  assert.match(commands[1], /sourceparts=- update --error-on=any$/);
+  assert.match(commands[2], /sourceparts=- install -y gettext$/);
+  const list = commands[1].match(/sourcelist=(\S+)/)[1];
+  assert.ok(commands[2].includes("sourcelist=" + list));
+  assert.equal(existsSync(list), false);
+
+  const failed = run("ci-install-ubuntu.sh", { ...blocked, ARCHIVE_STATUS: "100" });
+  assert.equal(failed.status, 100);
+  assert.doesNotMatch(failed.stdout, /install -y/);
+  assert.equal(existsSync(failed.stdout.match(/sourcelist=(\S+)/)[1]), false);
 });
