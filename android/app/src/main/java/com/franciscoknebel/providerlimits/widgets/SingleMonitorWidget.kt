@@ -9,8 +9,10 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.StringRes
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.ui.message
 import com.franciscoknebel.providerlimits.ui.monitorHealthLabel
 import com.franciscoknebel.providerlimits.ui.monitorPercent
@@ -43,7 +45,7 @@ internal fun singleMonitorViews(context: Context, widgetId: Int, model: WidgetRe
             context, palette, R.string.widget_revoked, R.string.widget_pair_again, repairMonitorWidget(context, widgetId),
         )
         is WidgetSnapshot.Unavailable -> widgetPlaceholder(
-            context, palette, snapshot.problem?.message() ?: R.string.widget_waiting, R.string.widget_open_app,
+            context, palette, model.statusLabel(snapshot.problem) ?: R.string.widget_waiting, R.string.widget_open_app,
             openMonitorWidget(context, widgetId),
         )
         is WidgetSnapshot.Monitors -> {
@@ -54,6 +56,13 @@ internal fun singleMonitorViews(context: Context, widgetId: Int, model: WidgetRe
             ) else monitorViews(context, widgetId, monitor, snapshot, palette, model.configuration?.showResetTime != false, model.offline)
         }
     }
+}
+
+@StringRes
+internal fun WidgetRenderState.statusLabel(problem: SnapshotProblem?): Int? = when {
+    offline -> R.string.widget_offline
+    updating -> R.string.widget_updating
+    else -> problem?.message()
 }
 
 internal fun widgetPlaceholder(
@@ -155,6 +164,7 @@ private class SingleWidgetText(
         monitor.displayName,
         context.getString(R.string.monitors_health, context.getString(healthId)),
         used, remaining, resetDue, resetAt, updated,
+        if (offline) context.getString(R.string.widget_offline) else null,
     ).joinToString(", ")
 
     private fun resetTime(timestamp: Long): String =
