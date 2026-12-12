@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -125,24 +126,26 @@ private fun HealthLabel(@StringRes label: Int) {
 
 @Composable
 internal fun PrimaryUsage(primary: PrimaryField, clockSkewMillis: Long, nowMillis: () -> Long) {
-    UsageProgress(primary.usedPercent)
+    UsageProgress(primary.usedPercent, gap = 8.dp)
     primary.resetAt?.let { ResetCountdown(it, clockSkewMillis, nowMillis) }
 }
 
 @Composable
-internal fun UsageProgress(usedPercent: Double, displayValue: String? = null) {
+internal fun UsageProgress(usedPercent: Double, gap: Dp, displayValue: String? = null) {
     val locale = LocalConfiguration.current.locales[0]
     val ratio = (usedPercent / 100.0).coerceIn(0.0, 1.0)
     val percent = monitorPercent(usedPercent, locale)
     val used = stringResource(R.string.monitors_used_percent, percent)
-    Text(displayValue ?: used, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium)
-    LinearProgressIndicator(
-        progress = { ratio.toFloat() },
+    Column(
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
             contentDescription = used
             progressBarRangeInfo = ProgressBarRangeInfo(ratio.toFloat(), 0f..1f)
         },
-    )
+        verticalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        Text(displayValue ?: used, style = MaterialTheme.typography.bodyMedium)
+        LinearProgressIndicator(progress = { ratio.toFloat() }, modifier = Modifier.fillMaxWidth())
+    }
 }
 
 @Composable
