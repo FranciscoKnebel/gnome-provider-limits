@@ -361,8 +361,20 @@ An isolated Android 16 build rendered the detail fixture with TalkBack
 the second reading occupied 53 pixels. Each had one accessibility node.
 Forward and reverse swipes moved the outline between the primary label,
 the combined value and bar, and the separate reset countdown. The second
-reading also showed an outline around both elements. Repeat the check
-on the LG with a corrected test build before closing the physical check.
+reading also showed an outline around both elements.
+
+On the same LG, Provider Limits Test 0.1.2 (code 1002, Android sources
+from `04cc192`) replaced only the separately signed test package. The
+existing pairing still worked. Four visible rows exposed usage readings.
+With TalkBack 17.2 enabled, a double tap on the first focused row opened
+its detail. Swiping forward from the field label and back from the reset
+focused the same 61-pixel-high reading in both directions. The outline
+covered the value and bar. The reset remained a separate stop.
+
+All seven monitored accessibility settings matched their initial values
+after the run. TalkBack and touch exploration were off. Both original
+widgets still belonged to 0.1.0. The test did not assess speech output,
+launcher navigation or an upgrade of the original package.
 
 ### Deferred work
 
