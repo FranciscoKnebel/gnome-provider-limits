@@ -121,7 +121,8 @@ private fun RemoteViews.showRows(
         val rowHeight = maxOf(48, (40 * context.resources.configuration.fontScale).roundToInt())
         val count = ((height - 54) / rowHeight).coerceIn(1, WidgetKind.List.selectionSize.last)
         removeAllViews(R.id.widget_list_legacy)
-        for (page in rows.chunked(count)) {
+        val pages = rows.chunked(count)
+        for (page in pages) {
             val container = RemoteViews(context.packageName, R.layout.widget_monitor_page)
             for (monitor in page) {
                 container.addView(R.id.widget_page_rows, renderRow(monitor).apply {
@@ -130,17 +131,25 @@ private fun RemoteViews.showRows(
             }
             addView(R.id.widget_list_legacy, container)
         }
-        val next = context.getString(R.string.widget_list_next).takeIf { rows.size > count }
+        val next = context.getString(R.string.widget_list_next).takeIf { pages.size > 1 }
         widgetLine(R.id.widget_list_next, next, palette.accent)
-        setOnClickPendingIntent(R.id.widget_list_next, nextWidgetPage(context, widgetId))
+        showPage(context, widgetId, 0, pages.size)
         setViewVisibility(R.id.widget_list_rows, View.GONE)
         setViewVisibility(R.id.widget_list_legacy, View.VISIBLE)
     }
 }
 
-@Suppress("DEPRECATION") // Only used on API 26 to 30, before RemoteCollectionItems.
-internal fun nextPageViews(context: Context): RemoteViews =
-    RemoteViews(context.packageName, R.layout.widget_monitor_list).apply { showNext(R.id.widget_list_legacy) }
+// The widget service merges partial updates into the full view. A relative showNext can be lost.
+private fun RemoteViews.showPage(context: Context, widgetId: Int, page: Int, count: Int) {
+    setDisplayedChild(R.id.widget_list_legacy, page)
+    val next = if (count > 1) nextWidgetPage(context, widgetId, (page + 1) % count, count) else null
+    setOnClickPendingIntent(R.id.widget_list_next, next)
+}
+
+internal fun pageViews(context: Context, widgetId: Int, page: Int, count: Int): RemoteViews =
+    RemoteViews(context.packageName, R.layout.widget_monitor_list).apply {
+        showPage(context, widgetId, page, count)
+    }
 
 private fun RemoteViews.showFooter(
     context: Context,
