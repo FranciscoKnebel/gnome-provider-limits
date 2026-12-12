@@ -6,8 +6,9 @@ these diagnostics. Device authentication timestamps include manual requests.
 
 ## Prepare the two runs
 
-Use a build that includes these diagnostics. Verify its signing certificate
-and version code match the device upgrade path before installation. Keep
+Use a build that includes these diagnostics. Follow the
+[read-only USB comparison](../android/README.md#verify-a-download-or-upgrade)
+to check its signing certificate and version code before installation. Keep
 the current installation if the certificates differ. Uninstalling would
 remove pairing and widget data.
 
