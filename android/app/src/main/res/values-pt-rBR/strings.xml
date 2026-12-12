@@ -100,7 +100,7 @@
     <string name="settings_share">Compartilhar</string>
     <string name="settings_open_error">Nenhum app conseguiu abrir esta ação.</string>
     <string name="settings_save_error">Não foi possível salvar as configurações.</string>
-    <string name="settings_poll_bounds">%1$d a %2$d segundos</string>
+    <string name="settings_poll_bounds">%1$d a %2$d</string>
     <string name="settings_apply">Aplicar</string>
     <string name="widget_monitor">Widget de monitor</string>
     <string name="widget_monitor_description">Uso, estado e horário de reinício de um monitor.</string>
