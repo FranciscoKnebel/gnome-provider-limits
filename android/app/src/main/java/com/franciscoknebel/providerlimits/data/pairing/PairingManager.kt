@@ -2,13 +2,9 @@ package com.franciscoknebel.providerlimits.data.pairing
 
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.ApiResult
-import com.franciscoknebel.providerlimits.data.remote.DeviceTokenSource
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
-import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
-import com.franciscoknebel.providerlimits.data.remote.PairRequest
+import com.franciscoknebel.providerlimits.data.remote.PairResponse
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
-import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
-import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
 import com.franciscoknebel.providerlimits.data.settings.retryPreferenceReads
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -42,15 +38,10 @@ sealed interface PairingAttempt {
 class PairingManager(
     private val store: PairingStore,
     private val deviceName: String,
-    private val appVersion: String,
     private val scope: CoroutineScope,
+    private val exchange: suspend (PairingPayload) -> ApiResult<PairResponse>,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val forgetPairing: suspend () -> Boolean = { store.clear() },
-    private val createApi: (
-        RemoteOrigin,
-        suspend () -> Unit,
-        DeviceTokenSource,
-    ) -> ProviderLimitsApi = ::HttpProviderLimitsApi,
 ) {
     private val changes = Mutex()
     private val mutableNotice = MutableStateFlow<PairingProblem?>(null)
@@ -84,8 +75,7 @@ class PairingManager(
     }
 
     internal suspend fun pair(payload: PairingPayload): PairingProblem? = changes.withLock {
-        val api = createApi(payload.origin, {}, DeviceTokenSource { null })
-        val result = api.pair(PairRequest(payload.code, deviceName, appVersion))
+        val result = exchange(payload)
         if (result !is ApiResult.Success) return@withLock pairingProblem(result)
         val response = result.value
         if (response.serverId != payload.serverId) return@withLock PairingProblem.InvalidQr
@@ -125,18 +115,6 @@ class PairingManager(
 
     suspend fun revoke(server: PairedServer) {
         clear(server, PairingProblem.Revoked)
-    }
-
-    fun apiFor(
-        server: PairedServer,
-        onRevoked: suspend () -> Unit = { revoke(server) },
-    ): ProviderLimitsApi? {
-        val origin = RemoteOrigin.parse(server.baseUrl) ?: return null
-        return createApi(
-            origin,
-            onRevoked,
-            DeviceTokenSource { store.readToken(server) },
-        )
     }
 
     private suspend fun clear(expected: PairedServer?, reason: PairingProblem?) = changes.withLock {
