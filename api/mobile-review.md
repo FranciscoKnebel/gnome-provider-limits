@@ -219,6 +219,34 @@ with the listener off. Pairing, authenticated usage, hidden detail,
 disable, re-enable and downgrade passed. The private journal reproduced
 the five-request result above.
 
+### Android upgrade and widget checks after #196
+
+The December 11 follow-ups used the installed LG build as a read-only
+comparison. [#197](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/197)
+adds the [APK verification procedure](../android/README.md#verify-a-download-or-upgrade).
+The comparison read the Android API level and the installed base APK.
+It did not install a build or access the pairing data.
+
+| Candidate                                        | Result                                                                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Copy of the installed 0.1.0 APK, code 1000       | Matching certificate and version accepted.                                                                  |
+| Local default APK, code 1, disposable key        | Both the downgrade and the different certificate were reported.                                             |
+| Local 0.1.1 rehearsal, code 1001, disposable key | The checksum, signature and expected version passed. The USB comparison rejected the different certificate. |
+| Debug APK                                        | Rejected as debuggable.                                                                                     |
+
+The release rehearsal passed a version to Gradle without creating a Git tag.
+Seven Python tests covered package identity, tag and checksum validation,
+USB handling, unsigned artifacts and disposable signatures. These checks
+do not prove production signing or a successful physical upgrade.
+
+[#198](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/198)
+adds adaptive and themed icons and separates widget provider metadata for
+API 26, 28 and 31. Lint went from 12 warnings to zero, with zero errors.
+All 64 host tests passed. The updated 38-test instrumentation suite passed
+on each of API 26, 30, 31 and 36. It includes icon rendering, widget metadata,
+both row action paths and localized polling bounds. The earlier eight-version
+matrix above covered the previous build.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.
