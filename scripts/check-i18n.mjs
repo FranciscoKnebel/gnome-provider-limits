@@ -194,11 +194,38 @@ function checkPoAgainstSource(poPath, label, { requireComplete, isTemplate }) {
 
 const linguas = readLinguas();
 
+function readAndroidLabels() {
+  const result = spawnSync(
+    "python3",
+    [join(SRC_DIR, "../scripts/android-strings.py"), ...linguas],
+    {
+      encoding: "utf8",
+    },
+  );
+  if (result.status !== 0) throw result.error ?? new Error(result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+const android = readAndroidLabels();
+
+function checkAndroidLabels(entries, code) {
+  if (!entries) return;
+  for (const [name, label] of Object.entries(android.en)) {
+    if (!entries.has(label) || (code && entries.get(label) !== android[code][name])) {
+      console.error(
+        `Android string "${name}" is missing or inconsistent in ${code ? code + ".po" : "the template"}`,
+      );
+      exitCode = 1;
+    }
+  }
+}
+
 if (existsSync(POT_PATH)) {
   const potEntries = checkPoAgainstSource(POT_PATH, "gnome-provider-limits.pot", {
     requireComplete: false,
     isTemplate: true,
   });
+  checkAndroidLabels(potEntries);
   if (potEntries) {
     const missing = sourceMap.filter((s) => !potEntries.has(s.normalized));
     if (missing.length > 0) {
@@ -217,7 +244,10 @@ if (existsSync(POT_PATH)) {
 }
 
 for (const code of linguas) {
-  checkPoAgainstSource(join(PO_DIR, `${code}.po`), `${code}.po`, { requireComplete: true });
+  const entries = checkPoAgainstSource(join(PO_DIR, `${code}.po`), `${code}.po`, {
+    requireComplete: true,
+  });
+  checkAndroidLabels(entries, code);
 }
 
 const poFiles = readdirSync(PO_DIR).filter((f) => f.endsWith(".po"));
