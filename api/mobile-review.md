@@ -440,6 +440,26 @@ and checks the Monitor ID received by the activity. The widget service
 test requires an explicit argument and a temporary binding grant. The
 ordinary test suite does not request that grant.
 
+### Independent list and detail refreshes (#193)
+
+On Android 12 and 16, two Compose tests reproduced incorrect freshness
+indicators on the Android sources from `dd2e5fd`. A list read ten minutes
+after the detail changed the displayed snapshot time when the Monitor
+had no update time. A network failure followed by HTTP 409 removed the
+cached label while the same reading was still on screen.
+
+The Android Client now keeps the detail, its local receipt time and its
+desktop clock offset together in memory. A summary uses the list times
+until a detail arrives. A conflict leaves both the cached label and the
+refresh message visible. A successful detail response replaces the saved
+reading independently of list freshness.
+
+The repository test for #192 also reproduced a dropped detail when the
+response had a different Monitor ID. The repository rejects a mismatch
+or an unexpected 304 and keeps the previous reading marked as cached.
+A 404, removal or disabled Monitor still clears the detail. The disk
+cache, polling schedule and widget work are unchanged.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.

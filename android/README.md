@@ -78,8 +78,11 @@ transfer. A 401 clears the matching pairing and returns to Setup.
 The most recent usage snapshot is saved locally for offline viewing, up to
 512 KiB. It is marked stale until revalidated. The cache is tied to the paired
 device and the app version and is removed when the pairing changes or the
-server is forgotten. The Monitor list shows a saved summary while the detail
-request is in progress.
+server is forgotten. When opening a Monitor, the detail screen can show
+the saved list summary until the detail arrives. Each reading uses the clock
+offset from its own response. If the desktop omits the update time, a cached
+reading shows when the phone received it. A failed detail refresh, including
+HTTP 409, keeps that reading marked as cached even if the list has refreshed.
 
 ### Test the Next button through the Android widget service
 
