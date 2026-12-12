@@ -175,6 +175,9 @@ class MonitorListWidgetTest {
                 assertEquals(425, row.findViewById<ProgressBar>(R.id.widget_progress).progress)
                 val target = row.findViewById<View>(R.id.widget_list_row)
                 val label = target.contentDescription
+                val item = row.findViewById<View>(R.id.widget_list_item)
+                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, item.importantForAccessibility)
+                assertTrue(target.parent === item)
                 assertTrue(target.hasOnClickListeners())
                 assertTrue(label.contains(context.getString(R.string.monitors_health_healthy)))
                 assertTrue(label.contains(context.getString(R.string.widget_reset_at, "").trim()))

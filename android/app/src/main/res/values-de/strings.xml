@@ -100,7 +100,7 @@
     <string name="settings_share">Teilen</string>
     <string name="settings_open_error">Keine App konnte diese Aktion öffnen.</string>
     <string name="settings_save_error">Die Einstellungen konnten nicht gespeichert werden.</string>
-    <string name="settings_poll_bounds">%1$d bis %2$d Sekunden</string>
+    <string name="settings_poll_bounds">%1$d bis %2$d</string>
     <string name="settings_apply">Anwenden</string>
     <string name="widget_monitor">Monitor-Widget</string>
     <string name="widget_monitor_description">Nutzung, Zustand und Zurücksetzungszeit für einen Monitor.</string>

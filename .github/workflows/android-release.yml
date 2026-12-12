@@ -36,6 +36,7 @@ jobs:
         run: |
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
       - name: Lint, unit tests and debug build
         run: bash ../scripts/ci-gradle.sh lintDebug testDebugUnitTest assembleDebug
       - name: Assemble and verify the signed release
@@ -60,9 +61,13 @@ jobs:
           apk="provider-limits-android-${ANDROID_RELEASE_TAG#android-v}.apk"
           mkdir -p release-assets
           cp app/build/outputs/apk/release/app-release.apk "release-assets/$apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "release-assets/$apk"
-          cd release-assets
-          sha256sum "$apk" > "$apk.sha256"
+          (cd release-assets && sha256sum "$apk" > "$apk.sha256")
+      - name: Verify release APK identity, signature, version and checksum
+        env:
+          ANDROID_RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          apk="provider-limits-android-${ANDROID_RELEASE_TAG#android-v}.apk"
+          python3 -B tools/check_apk.py "release-assets/$apk" --tag "$ANDROID_RELEASE_TAG"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v8.0.2
         with:
           name: android-release
