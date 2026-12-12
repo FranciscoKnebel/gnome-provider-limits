@@ -8,6 +8,8 @@ import com.franciscoknebel.providerlimits.BuildConfig
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.pairing.PairingManager
 import com.franciscoknebel.providerlimits.data.pairing.PreferencesPairingStore
+import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
+import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
 import com.franciscoknebel.providerlimits.data.settings.AppSettings
 import com.franciscoknebel.providerlimits.data.settings.AppSettingsStore
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
@@ -43,8 +45,8 @@ class AppContainer(context: Context) {
     val pairing = PairingManager(
         store = pairingStore,
         deviceName = deviceName,
-        appVersion = BuildConfig.VERSION_NAME,
         scope = appScope,
+        exchange = { SnapshotRepository.exchangePairingCode(it, deviceName, BuildConfig.VERSION_NAME) },
         forgetPairing = { widgets.forgetPairing() },
     )
     private val snapshotCache = PreferencesSnapshotCache(context)
@@ -53,7 +55,11 @@ class AppContainer(context: Context) {
     val snapshots = SnapshotRepository(
         scope = appScope,
         servers = pairing.server,
-        apiFor = { pairing.apiFor(it, onRevoked = {}) },
+        apiFor = { server ->
+            RemoteOrigin.parse(server.baseUrl)?.let { origin ->
+                HttpProviderLimitsApi(origin) { pairingStore.readToken(server) }
+            }
+        },
         revoke = pairing::revoke,
         cache = snapshotCache,
         onUsageChanged = widgets::redraw,

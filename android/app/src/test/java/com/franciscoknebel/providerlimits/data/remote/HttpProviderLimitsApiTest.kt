@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -110,6 +111,43 @@ class HttpProviderLimitsApiTest {
             assertEquals(ApiFailure.Http(status, kind, error.code, if (status == 429) 25L else null), failure(result))
         }
         assertEquals(cases.size, server.requestCount)
+    }
+
+    @Test
+    fun aLostPairingResponseDoesNotReplayTheCode() = runBlocking {
+        val request = ContractFixtures.decode("pair-request", PairRequest.serializer())
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build())
+        enqueue("pair-response")
+        assertEquals(ApiFailure.Network, failure(api.pair(request)))
+        assertEquals(1, server.requestCount)
+        assertEquals(0, tokenReads)
+    }
+
+    @Test
+    fun aClosedListConnectionDoesNotLoseTheNextDetailRead() = runBlocking {
+        server.enqueue(MockResponse.Builder()
+            .body(ContractFixtures.read("usage"))
+            .onResponseEnd(SocketEffect.CloseSocket())
+            .build())
+        enqueue("monitor")
+        success(api.usage())
+        val list = assertRead("/api/v1/usage")
+        val result = api.monitor("legacy-codex")
+        assertTrue(result is ApiResult.Success && result.value.monitor.id == "legacy-codex")
+        val read = assertRead("/api/v1/monitors/legacy-codex")
+        assertTrue(read.connectionIndex != list.connectionIndex)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun missingOrInvalidStoredCredentialsStopAuthenticatedReadsBeforeDispatch() = runBlocking {
+        for (unusable in listOf(null, "", "invalid")) {
+            token = unusable
+            server.enqueue(MockResponse.Builder().code(401).build())
+            assertEquals(ApiFailure.CredentialUnavailable, failure(api.usage()))
+        }
+        assertEquals(3, tokenReads)
+        assertEquals(0, server.requestCount)
     }
 
     @Test

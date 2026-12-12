@@ -14,6 +14,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -29,7 +30,6 @@ internal val apiJson = Json {
 
 class HttpProviderLimitsApi(
     private val origin: RemoteOrigin,
-    private val onRevoked: suspend () -> Unit = {},
     private val tokenSource: DeviceTokenSource,
 ) : ProviderLimitsApi {
     private val client = OkHttpClient.Builder()
@@ -37,6 +37,8 @@ class HttpProviderLimitsApi(
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)
+        // The desktop may close an idle socket between polls. Do not replay a Pairing Code.
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)
@@ -89,16 +91,10 @@ class HttpProviderLimitsApi(
             } catch (_: ProviderException) {
                 return ApiResult.Failure(ApiFailure.CredentialUnavailable)
             }
-            token?.takeIf(::isCredential)?.let {
-                request.tag(DeviceAuthorization::class.java, DeviceAuthorization(token))
-            }
+            if (token == null || !isCredential(token)) return ApiResult.Failure(ApiFailure.CredentialUnavailable)
+            request.tag(DeviceAuthorization::class.java, DeviceAuthorization(token))
         }
-        val result = send(request.build(), serializer)
-        val error = (result as? ApiResult.Failure)?.error
-        if (authenticated && error is ApiFailure.Http && error.kind == HttpFailureKind.RePair) {
-            onRevoked()
-        }
-        return result
+        return send(request.build(), serializer)
     }
 
     private fun requestFor(route: String): Request.Builder = Request.Builder()
