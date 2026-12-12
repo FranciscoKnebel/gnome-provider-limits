@@ -68,9 +68,19 @@ input to Gradle. This command does not create a Git tag or publish an APK.
 The Remote API tests use the shared JSON examples under
 [api/examples](../api/examples) directly as test resources. MockWebServer
 exercises the six operations without contacting a desktop or Provider.
-The client sends requests to the origin selected during pairing. It disables
-HTTP redirects, HTTP proxies and automatic connection retries. A device
-token is read per authenticated request through the token source interface.
+
+`SnapshotRepository` makes all Remote API calls. After confirmation,
+`PairingManager` asks the repository to exchange the Pairing Code at the
+scanned origin. The exchange has no access to a saved Mobile Device Token.
+The manager checks the returned server ID before replacing the pairing.
+Each authenticated read obtains the token for that paired server. A
+missing or malformed token stops the request locally.
+
+The client disables HTTP redirects, HTTP proxies and automatic connection
+retries. It closes idle connections so a socket closed by the desktop
+between polls cannot break the next read. This adds connection setup to
+sequential reads and leaves the polling interval unchanged.
+
 The app stores the token as an AES-GCM blob in DataStore, with the key held in
 Android Keystore. The pairing record is excluded from cloud backup and device
 transfer. A 401 clears the matching pairing and returns to Setup.

@@ -4,7 +4,11 @@ import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
+import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
+import com.franciscoknebel.providerlimits.data.remote.PairRequest
+import com.franciscoknebel.providerlimits.data.remote.PairResponse
+import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import java.io.IOException
@@ -47,6 +51,17 @@ class SnapshotRepository(
     private val clock: SnapshotClock,
     private val onUsageChanged: () -> Unit = {},
 ) {
+    companion object {
+        internal suspend fun exchangePairingCode(
+            payload: PairingPayload,
+            deviceName: String,
+            appVersion: String,
+        ): ApiResult<PairResponse> {
+            val client = HttpProviderLimitsApi(payload.origin) { null }
+            return client.pair(PairRequest(payload.code, deviceName, appVersion))
+        }
+    }
+
     private val mutableState = MutableStateFlow(RepositoryState())
     val state = mutableState.asStateFlow()
 
