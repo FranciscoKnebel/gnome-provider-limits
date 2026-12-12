@@ -24,6 +24,22 @@ class SingleMonitorWidgetTest {
     private val context = instrumentation.targetContext
 
     @Test
+    fun offlineReadingAnnouncesDisconnectionAndClearsItOnReconnect() {
+        val snapshot = cached.copy(stale = false)
+        val state = WidgetRenderState(snapshot, configuration, offline = true)
+        val view = inflate(state)
+        val offline = context.getString(R.string.widget_offline)
+        val stale = context.getString(R.string.widget_stale_at, "").trim()
+        assertTrue(view.contentDescription.contains(offline))
+        assertTrue(view.contentDescription.contains(stale))
+        instrumentation.runOnMainSync {
+            singleMonitorViews(context, 512, state.copy(offline = false)).reapply(context, view)
+        }
+        assertTrue(!view.contentDescription.contains(offline))
+        assertTrue(!view.contentDescription.contains(stale))
+    }
+
+    @Test
     fun cachedWidgetInflatesWithItsProgressTimestampAndAccessibleHealth() {
         val view = inflate(cached, configuration)
         assertEquals(monitor.displayName, view.findViewById<TextView>(R.id.widget_title).text.toString())
@@ -106,10 +122,13 @@ class SingleMonitorWidgetTest {
         )
     }
 
-    private fun inflate(snapshot: WidgetSnapshot, configuration: WidgetConfiguration?): View {
+    private fun inflate(snapshot: WidgetSnapshot, configuration: WidgetConfiguration?): View =
+        inflate(WidgetRenderState(snapshot, configuration))
+
+    private fun inflate(state: WidgetRenderState): View {
         lateinit var result: View
         instrumentation.runOnMainSync {
-            val views = singleMonitorViews(context, 512, WidgetRenderState(snapshot, configuration))
+            val views = singleMonitorViews(context, 512, state)
             result = views.apply(context, FrameLayout(context))
         }
         return result
