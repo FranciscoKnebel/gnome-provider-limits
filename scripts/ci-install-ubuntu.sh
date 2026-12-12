@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Some hosted images expose only the Microsoft repository on first boot.
+# A hosted image can have a broken third-party source or no Ubuntu index.
 options=(-o Acquire::Retries=3)
-sudo apt-get "${options[@]}" update
-if ! apt-cache show gettext 2>/dev/null | grep '^Package: gettext$' >/dev/null; then
+if ! sudo apt-get "${options[@]}" update --error-on=any ||
+   ! apt-cache show gettext 2>/dev/null | grep '^Package: gettext$' >/dev/null; then
   source /etc/os-release
   [[ "$ID" == ubuntu && "$VERSION_CODENAME" =~ ^[a-z]+$ ]]
   list=$(mktemp --suffix=.list)
