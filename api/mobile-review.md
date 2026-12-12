@@ -284,8 +284,10 @@ are tracked separately.
 | Validate distribution artifacts, upgrade compatibility and authorized publication               | #116, #128, #197                                                                                                                                                 |              28 |
 | Confirm project membership, review the remaining evidence and sign off                          | #103, #129                                                                                                                                                       |              35 |
 
-The inventory does not establish current GitHub Projects membership for
-the seven follow-ups. This review leaves issue state unchanged.
+On December 12, GitHub Projects #2 contained all 44 issues in this
+inventory, including the seven follow-ups. The later focus report
+[#203](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/203)
+is outside this count. Project membership does not establish acceptance.
 The [E2E tasks](mobile-e2e.md#remaining-validation) still include a physical VPN,
 suspend and wake, Samsung One UI, and matched 24-hour trials. Check installation,
 pairing and upgrade with a compatible production signature before claiming
@@ -330,6 +332,49 @@ focus rectangle. No production credential or live Provider was involved.
 The fixture activity and pairing seed were confined to the disposable build.
 The checks establish focus movement and activation. Speech output, the
 physical launcher and One UI still need separate evaluation.
+
+### Physical TalkBack check on December 12
+
+On the LG LM-K520 (Android 12, TalkBack 17.2, Brazilian Portuguese),
+Provider Limits Test 0.1.1 used a separate package and pairing from the
+installed 0.1.0 app. The two home screen widgets belonged to 0.1.0. This
+test covered the list and detail in the test app built from `dead036`.
+
+Swipes reached Settings and four visible Monitor rows. A double tap opened
+the selected Monitor. Focus reached the name, health, update time, refresh
+action and field labels. Between a usage label and its reset countdown,
+the focus outline disappeared in both directions. The usage description
+covered only the 7-pixel-high indicator (4 dp). TalkBack and touch
+exploration were off again after the test. Speech was not evaluated.
+
+### Usage focus regression check (#203)
+
+Both Compose checks failed on Android 12 before the change. The usage
+node measured 4 dp in the list and detail. After grouping the visible
+value and bar, all 38 instrumented tests passed on each of Android 12
+and Android 16. The tests check the localized description, range and a
+minimum height of 24 dp for the reading. The list row remains the action
+target.
+
+An isolated Android 16 build rendered the detail fixture with TalkBack
+16.0.0.738667889 at 280 dpi. The primary reading occupied 56 pixels and
+the second reading occupied 53 pixels. Each had one accessibility node.
+Forward and reverse swipes moved the outline between the primary label,
+the combined value and bar, and the separate reset countdown. The second
+reading also showed an outline around both elements.
+
+On the same LG, Provider Limits Test 0.1.2 (code 1002, Android sources
+from `04cc192`) replaced only the separately signed test package. The
+existing pairing still worked. Four visible rows exposed usage readings.
+With TalkBack 17.2 enabled, a double tap on the first focused row opened
+its detail. Swiping forward from the field label and back from the reset
+focused the same 61-pixel-high reading in both directions. The outline
+covered the value and bar. The reset remained a separate stop.
+
+All seven monitored accessibility settings matched their initial values
+after the run. TalkBack and touch exploration were off. Both original
+widgets still belonged to 0.1.0. The test did not assess speech output,
+launcher navigation or an upgrade of the original package.
 
 ### Deferred work
 

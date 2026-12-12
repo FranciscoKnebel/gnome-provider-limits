@@ -209,7 +209,7 @@ private fun LazyListScope.fieldSection(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(field.label, style = MaterialTheme.typography.labelLarge)
                 if (row.usedPercent != null) {
-                    UsageProgress(row.usedPercent, field.displayValue)
+                    UsageProgress(row.usedPercent, gap = 6.dp, displayValue = field.displayValue)
                     row.resetAt?.let { ResetCountdown(it, clockSkewMillis, nowMillis) }
                 } else {
                     val value = when (field.status) {
