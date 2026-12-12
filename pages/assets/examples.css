@@ -1,0 +1,161 @@
+figure {
+  font-size: clamp(0.85rem, 1.15vw, 1rem);
+  line-height: 1.4;
+}
+
+figcaption {
+  margin-top: 1rem;
+  font: italic 1.1rem/1.4 var(--serif);
+  text-align: center;
+  color: var(--muted);
+}
+
+.screen,
+.phone {
+  background: #ebe9e3 url("images/alps.webp") center / cover;
+}
+
+.screen {
+  min-height: 23em;
+  width: 100%;
+  aspect-ratio: 1.6;
+  border-radius: 0.85em;
+  overflow: hidden;
+}
+
+.screen summary {
+  background: #151516;
+  color: white;
+  font-size: 0.88em;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1em;
+  padding: 0.55em 1.2em;
+}
+
+.screen summary:focus-visible {
+  outline-offset: -3px;
+  outline-color: white;
+}
+
+.screen summary span {
+  margin-right: auto;
+}
+
+.screen b {
+  border-radius: 2em;
+  padding: 0.2em 0.7em;
+  background: #393939;
+  font-weight: 550;
+}
+
+.screen summary:hover b {
+  background: #555;
+}
+
+.screen b::before,
+.widget strong::before {
+  content: "";
+  display: inline-block;
+  border-radius: 50%;
+  width: 0.47em;
+  height: 0.47em;
+  margin: 0 0.5em 0.06em 0;
+  background: var(--health, #4cc886);
+}
+
+.warning {
+  --health: #edac44;
+}
+
+.panel,
+.widget {
+  border-radius: 1.3em;
+  padding: 1.4em;
+  box-shadow: 0 0.35em 2em #12152630;
+}
+
+.panel {
+  background: #29292b;
+  color: white;
+  width: min(92%, 19em);
+  margin: 0.6em 0.7em 0 auto;
+}
+
+.panel > div,
+.widget > div,
+.widget small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+}
+
+figure small {
+  display: block;
+  opacity: 0.85;
+}
+
+figure small + div {
+  margin-top: 1.4em;
+}
+
+progress {
+  accent-color: var(--health, #4cc886);
+  width: 100%;
+  display: block;
+  height: 0.9em;
+  margin: 0.5em 0;
+}
+
+.phone {
+  position: relative;
+  max-width: 23em;
+  margin-inline: auto;
+  min-height: 27em;
+  border: 0.5em solid var(--ink);
+  border-radius: 2.6em 2.6em 0 0;
+  border-bottom: 0;
+  padding: 3.5em 1em 1em;
+  background-position: left;
+}
+
+.phone::before {
+  position: absolute;
+  content: "";
+  top: 0.85em;
+  left: calc(50% - 0.42em);
+  width: 0.84em;
+  height: 0.84em;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.widget {
+  padding: 1.3em;
+  font-size: 0.92em;
+  background: #f5f4fc;
+  --health: #495d92;
+}
+
+.widget small {
+  margin-top: 0.2em;
+  font-size: 0.85em;
+}
+
+.widget progress {
+  accent-color: #495d92;
+  flex: 1;
+  width: 0;
+}
+
+.widget small:last-child {
+  margin-top: 1.5em;
+}
+
+@media (max-width: 57rem) {
+  .screen {
+    aspect-ratio: auto;
+  }
+}
