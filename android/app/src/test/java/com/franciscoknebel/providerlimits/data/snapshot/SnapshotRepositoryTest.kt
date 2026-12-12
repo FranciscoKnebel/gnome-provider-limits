@@ -360,7 +360,7 @@ class SnapshotRepositoryTest {
         val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         pending.complete(ApiResult.Success(detail, null))
         runCurrent()
-        assertEquals(detail.monitor, h.state.detail?.monitor)
+        assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
         assertEquals(listOf(summary.id), h.api.requestedDetails)
 
         h.api.result = ApiResult.Failure(ApiFailure.Network)
@@ -379,7 +379,7 @@ class SnapshotRepositoryTest {
         runCurrent()
         assertNull(h.api.validators.last())
         assertNull(h.state.detail?.summary)
-        assertNull(h.state.detail?.monitor)
+        assertNull(h.state.detail?.snapshot)
         h.repository.selectMonitor(null)
         runCurrent()
         assertNull(h.state.detail)
@@ -394,28 +394,28 @@ class SnapshotRepositoryTest {
         runCurrent()
         h.repository.selectMonitor(response.monitor.id)
         runCurrent()
-        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(response.monitor, h.state.detail?.snapshot?.monitor)
 
         val disabled = usage.monitors.first().copy(enabled = false)
         h.api.result = ApiResult.Success(usage.copy(monitors = listOf(disabled)), null)
         h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
         h.repository.refresh()
         runCurrent()
-        assertNull(h.state.detail?.monitor)
+        assertNull(h.state.detail?.snapshot)
         assertEquals(disabled, h.state.detail?.summary)
 
         h.api.result = ApiResult.Success(usage.copy(monitors = emptyList()), null)
         h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
         h.repository.refresh()
         runCurrent()
-        assertNull(h.state.detail?.monitor)
+        assertNull(h.state.detail?.snapshot)
         assertNull(h.state.detail?.summary)
 
         h.api.result = ApiResult.Success(usage, firstTag)
         h.api.detailOverride = { ApiResult.Success(response, null) }
         h.repository.refresh()
         runCurrent()
-        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(response.monitor, h.state.detail?.snapshot?.monitor)
     }
 
     @Test
@@ -435,7 +435,7 @@ class SnapshotRepositoryTest {
         h.repository.refresh()
         runCurrent()
         assertEquals(true, h.state.detail?.refreshing)
-        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(response.monitor, h.state.detail?.snapshot?.monitor)
         assertEquals(SnapshotProblem.Unreachable, h.state.detail?.problem)
         pending.complete(ApiResult.Success(response, null))
         runCurrent()
@@ -443,7 +443,7 @@ class SnapshotRepositoryTest {
     }
 
     @Test
-    fun detailRefreshKeepsDataAndReportsAnHttpConflict() = runTest {
+    fun invalidRepliesAndAnHttpConflictKeepTheLastValidDetailUntilRecovery() = runTest {
         val h = Harness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         h.api.detailOverride = { ApiResult.Success(response, null) }
@@ -451,20 +451,41 @@ class SnapshotRepositoryTest {
         runCurrent()
         h.repository.selectMonitor(response.monitor.id)
         runCurrent()
-        assertEquals(response.serverTime - h.clock.wallTime(), h.state.detail?.clockSkewMillis)
+        val saved = checkNotNull(h.state.detail?.snapshot)
+        assertEquals(h.clock.wallTime(), saved.fetchedAt)
+        assertEquals(response.serverTime - saved.fetchedAt, saved.clockSkewMillis)
 
+        val other = response.copy(monitor = response.monitor.copy(id = "other"))
+        for (invalid in listOf(ApiResult.Success(other, null), ApiResult.NotModified(null))) {
+            h.api.detailOverride = { invalid }
+            h.repository.refresh()
+            runCurrent()
+            assertEquals(SnapshotProblem.InvalidResponse, h.state.detail?.problem)
+            assertEquals(saved, h.state.detail?.snapshot)
+        }
+
+        advanceTimeBy(10_000)
         val pending = CompletableDeferred<ApiResult<MonitorResponse>>()
         h.api.detailOverride = { pending.await() }
         h.repository.refresh()
         runCurrent()
-        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(response.monitor, h.state.detail?.snapshot?.monitor)
         assertEquals(true, h.state.detail?.refreshing)
 
         pending.complete(ApiResult.Failure(ApiFailure.Http(409, HttpFailureKind.DeviceLimit, null, null)))
         runCurrent()
         assertEquals(SnapshotProblem.AlreadyRefreshing, h.state.detail?.problem)
-        assertEquals(response.monitor, h.state.detail?.monitor)
+        assertEquals(saved, h.state.detail?.snapshot)
+        assertEquals(h.clock.wallTime(), h.state.usage.snapshot?.fetchedAt)
         assertEquals(false, h.state.detail?.refreshing)
+
+        h.api.detailOverride = { ApiResult.Success(response, null) }
+        h.repository.refresh()
+        runCurrent()
+        val refreshed = checkNotNull(h.state.detail?.snapshot)
+        assertEquals(h.clock.wallTime(), refreshed.fetchedAt)
+        assertEquals(response.serverTime - refreshed.fetchedAt, refreshed.clockSkewMillis)
+        assertNull(h.state.detail?.problem)
     }
 
     @Test
@@ -487,7 +508,7 @@ class SnapshotRepositoryTest {
         advanceTimeBy(1)
         runCurrent()
         assertEquals(listOf(id, id), h.api.requestedDetails)
-        assertEquals(detail.monitor, h.state.detail?.monitor)
+        assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
         assertNull(h.state.detail?.problem)
 
         h.repository.selectMonitor(null)
@@ -521,7 +542,7 @@ class SnapshotRepositoryTest {
         runCurrent()
         assertEquals(listOf(id, id), h.api.requestedDetails)
         assertEquals(2, h.api.validators.size)
-        assertEquals(detail.monitor, h.state.detail?.monitor)
+        assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
         assertNull(h.state.detail?.problem)
     }
 

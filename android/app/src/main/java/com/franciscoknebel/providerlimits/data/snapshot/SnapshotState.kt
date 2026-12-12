@@ -49,13 +49,18 @@ enum class SnapshotProblem {
     AlreadyRefreshing,
 }
 
+data class DetailSnapshot(
+    val monitor: MonitorDetail,
+    val fetchedAt: Long,
+    val clockSkewMillis: Long,
+)
+
 data class DetailState(
     val monitorId: String,
     val summary: MonitorSummary? = null,
-    val monitor: MonitorDetail? = null,
+    val snapshot: DetailSnapshot? = null,
     val loading: Boolean = true,
     val problem: SnapshotProblem? = null,
-    val clockSkewMillis: Long? = null,
     val refreshing: Boolean = false,
 )
 

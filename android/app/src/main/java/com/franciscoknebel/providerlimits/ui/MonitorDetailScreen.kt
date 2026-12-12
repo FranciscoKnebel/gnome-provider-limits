@@ -41,7 +41,6 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorDetail
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
 import com.franciscoknebel.providerlimits.data.remote.PrimaryField
-import com.franciscoknebel.providerlimits.data.snapshot.DetailState
 import com.franciscoknebel.providerlimits.data.snapshot.RepositoryState
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.data.snapshot.UsageState
@@ -55,10 +54,12 @@ internal fun SnapshotDetail(
     nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     val detail = state.detail?.takeIf { it.monitorId == id }
-    val monitor = detail?.monitor
+    val reading = detail?.snapshot
+    val monitor = reading?.monitor
     val summary = monitor?.asSummary() ?: detail?.summary
-    val snapshot = state.usage.snapshot
-    val skew = detail?.clockSkewMillis ?: snapshot?.clockSkewMillis ?: 0L
+    val list = state.usage.snapshot
+    val skew = reading?.clockSkewMillis ?: list?.clockSkewMillis ?: 0L
+    val fetchedAt = reading?.fetchedAt ?: list?.fetchedAt
     val hidden = detail?.problem == SnapshotProblem.NotFound
     val disabled = summary?.let { !it.enabled || it.status == MonitorStatus.Disabled } == true
     val loading = detail == null || detail.loading
@@ -70,7 +71,7 @@ internal fun SnapshotDetail(
     val primary = summary?.primary.usable().takeUnless { disabled }
     val cached = summary?.fromCache == true ||
         (monitor == null && state.usage is UsageState.Stale) ||
-        (monitor != null && detail.problemNeedsSavedData())
+        (monitor != null && detail.problem != null)
 
     PullToRefreshBox(
         isRefreshing = refreshing && !loading,
@@ -83,7 +84,7 @@ internal fun SnapshotDetail(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!hidden && summary != null) {
-                item { DetailHeader(summary, cached, snapshot?.fetchedAt, skew) }
+                item { DetailHeader(summary, cached, fetchedAt, skew) }
             }
             item {
                 Button(onClick = onRefresh, enabled = !loading && !refreshing) {
@@ -238,9 +239,6 @@ private fun monitorNotice(displayStatus: DisplayStatus?, status: MonitorStatus?)
         }
     }
 }
-
-private fun DetailState?.problemNeedsSavedData(): Boolean =
-    this?.problem != null && problem != SnapshotProblem.AlreadyRefreshing
 
 @Composable
 private fun DetailNotice(message: String) {

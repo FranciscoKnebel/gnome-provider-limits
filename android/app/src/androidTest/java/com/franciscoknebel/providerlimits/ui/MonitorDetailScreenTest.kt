@@ -43,6 +43,7 @@ import com.franciscoknebel.providerlimits.data.remote.PrimaryField
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.remote.SnapshotField
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
+import com.franciscoknebel.providerlimits.data.snapshot.DetailSnapshot
 import com.franciscoknebel.providerlimits.data.snapshot.DetailState
 import com.franciscoknebel.providerlimits.data.snapshot.UsageSnapshot
 import com.franciscoknebel.providerlimits.data.snapshot.UsageState
@@ -107,6 +108,63 @@ class MonitorDetailScreenTest {
     }
 
     @Test
+    fun aConflictDoesNotMakeAnOfflineReadingCurrent() {
+        showMonitor(monitor)
+        fun report(problem: SnapshotProblem?) {
+            compose.runOnIdle {
+                val detail = checkNotNull(state.value.detail)
+                state.value = state.value.copy(detail = detail.copy(problem = problem))
+            }
+        }
+        report(SnapshotProblem.Unreachable)
+        text(R.string.monitors_cached).assertIsDisplayed()
+        report(SnapshotProblem.AlreadyRefreshing)
+        text(R.string.detail_already_refreshing).assertIsDisplayed()
+        text(R.string.monitors_cached).assertIsDisplayed()
+        report(null)
+        text(R.string.monitors_cached).assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewerListCannotChangeTheSavedDetailTime() {
+        val cached = monitor.copy(lastUpdated = null, fromCache = true)
+        val later = NOW + 600_000
+        val summary = cached.asSummary()
+        val snapshot = UsageSnapshot(UsageResponse(1, later, later, listOf(summary)), later, 0, null)
+        val usage = UsageState.Ready(snapshot)
+        state.value = repositoryState(cached).copy(usage = usage)
+        compose.setContent { Content() }
+        fun time(millis: Long) = compose.onNodeWithText(
+            strings.getString(R.string.monitors_snapshot_time, monitorTime(millis, strings.configuration.locales[0])),
+        )
+        time(later).assertDoesNotExist()
+        time(NOW).assertIsDisplayed()
+        compose.runOnIdle {
+            state.value = RepositoryState(usage = usage, detail = DetailState(monitor.id, summary = summary))
+        }
+        time(later).assertIsDisplayed()
+        time(NOW).assertDoesNotExist()
+    }
+
+    @Test
+    fun summaryAndDetailUseTheirOwnDesktopClockOffsets() {
+        val updated = NOW - 2 * SKEW
+        val reading = monitor.copy(lastUpdated = updated)
+        val summary = reading.asSummary()
+        val snapshot = UsageSnapshot(UsageResponse(1, NOW - SKEW, updated, listOf(summary)), NOW, -SKEW, null)
+        val usage = UsageState.Ready(snapshot)
+        state.value = RepositoryState(usage = usage, detail = DetailState(monitor.id, summary = summary))
+        compose.setContent { Content() }
+        fun stamp(time: Long) = compose.onNodeWithText(
+            strings.getString(R.string.monitors_updated, monitorTime(time, strings.configuration.locales[0])),
+        )
+        stamp(updated + SKEW).assertIsDisplayed()
+        compose.runOnIdle { state.value = repositoryState(reading).copy(usage = usage) }
+        stamp(updated - SKEW).assertIsDisplayed()
+        stamp(updated + SKEW).assertDoesNotExist()
+    }
+
+    @Test
     fun telemetryShowsFormattedValuesForAllScalarTypes() {
         val fields = listOf(
             field("count", "Requests", FieldType.Count, FieldValue.Number(6.0), "6 requests"),
@@ -137,7 +195,7 @@ class MonitorDetailScreenTest {
         compose.onNodeWithText(diagnostic).assertIsDisplayed()
 
         compose.runOnIdle {
-            val partial = checkNotNull(state.value.detail?.monitor)
+            val partial = checkNotNull(state.value.detail?.snapshot?.monitor)
             state.value = repositoryState(partial.copy(fromCache = true))
         }
         text(R.string.monitors_cached).assertIsDisplayed()
@@ -265,7 +323,7 @@ class MonitorDetailScreenTest {
         )
 
         fun repositoryState(monitor: MonitorDetail) = RepositoryState(
-            detail = DetailState(monitor.id, monitor = monitor, loading = false, clockSkewMillis = SKEW),
+            detail = DetailState(monitor.id, snapshot = DetailSnapshot(monitor, NOW, SKEW), loading = false),
         )
 
         fun limit(name: String, label: String, percent: Double) =
