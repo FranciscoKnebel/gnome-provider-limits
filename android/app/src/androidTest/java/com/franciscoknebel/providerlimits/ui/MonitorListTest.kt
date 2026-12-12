@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.remote.DisplayStatus
@@ -82,6 +84,7 @@ class MonitorListTest {
         val used = strings.getString(R.string.monitors_used_percent, percent)
         compose.onNodeWithContentDescription(used, useUnmergedTree = true)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0.425f, 0f..1f)))
+            .assertHeightIsAtLeast(24.dp)
             .assertIsDisplayed()
 
         val duration = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT)
