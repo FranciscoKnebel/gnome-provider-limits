@@ -47,6 +47,7 @@ enum class SnapshotProblem {
     RateLimited,
     NotFound,
     AlreadyRefreshing,
+    SnapshotTooLarge,
 }
 
 data class DetailSnapshot(

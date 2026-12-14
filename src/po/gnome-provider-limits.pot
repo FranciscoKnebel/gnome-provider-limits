@@ -1373,3 +1373,7 @@ msgstr ""
 #: android/app/src/main/res/values/strings.xml:133
 msgid "No reading"
 msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:134
+msgid "Snapshot too large. Share fewer Monitors."
+msgstr ""

@@ -35,11 +35,12 @@ data class StoredUsage(
     val retryUntil: Long? = null,
 )
 
+enum class SnapshotSaveResult { Stored, TooLarge }
+
 interface SnapshotCache {
     suspend fun loadState(identity: SnapshotIdentity): StoredUsage
     suspend fun readState(identity: SnapshotIdentity): StoredUsage
-    suspend fun load(identity: SnapshotIdentity): UsageSnapshot? = loadState(identity).snapshot
-    suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot)
+    suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot): SnapshotSaveResult
     suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long? = null)
     suspend fun removeMonitor(identity: SnapshotIdentity, id: String)
     suspend fun clear()
@@ -74,19 +75,26 @@ internal class PreferencesSnapshotCache(private val dataStore: DataStore<Prefere
     override suspend fun readState(identity: SnapshotIdentity): StoredUsage =
         withContext(Dispatchers.IO) { dataStore.data.first().storedUsage(identity) }
 
-    override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot) {
+    override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot): SnapshotSaveResult =
         withContext(Dispatchers.IO) {
             val encoded = apiJson.encodeToString(CacheEntry.serializer(), CacheEntry(identity, snapshot))
-            dataStore.edit { preferences ->
-                preferences.remove(failureKey)
-                if (encoded.toByteArray(Charsets.UTF_8).size <= maxCacheBytes) {
-                    preferences[entryKey] = encoded
-                } else {
-                    preferences.remove(entryKey)
+            if (encoded.toByteArray(Charsets.UTF_8).size > maxCacheBytes) {
+                dataStore.edit {
+                    it.remove(entryKey)
+                    it[failureKey] = apiJson.encodeToString(
+                        CacheFailure.serializer(),
+                        CacheFailure(identity, SnapshotProblem.SnapshotTooLarge, null),
+                    )
                 }
+                SnapshotSaveResult.TooLarge
+            } else {
+                dataStore.edit {
+                    it.remove(failureKey)
+                    it[entryKey] = encoded
+                }
+                SnapshotSaveResult.Stored
             }
         }
-    }
 
     override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
         dataStore.edit {
