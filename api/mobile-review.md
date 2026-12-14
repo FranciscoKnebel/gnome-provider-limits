@@ -504,6 +504,40 @@ of Forget server, and access to the pairing destination and network
 warning. These checks used fixture data. They did not exercise physical
 TalkBack navigation of the updated dialogs or Samsung One UI.
 
+### Remote API and package verification on December 14
+
+The review used the stack through `0997082` with the contract corrections
+in this change. The original schema accepted a trailing newline after the
+Pairing Code or Mobile Device Token under the pinned Python validator.
+It also accepted primary percentages below 0 or above 100. The corrected
+schema enforces the 43-character encoding and the inclusive percentage
+range already used by the extension. Six failing cases now pass. The
+Android Client and the server runtime are unchanged.
+
+With in-memory GSettings, a loopback listener and synthetic Monitor data,
+curl exchanged a disposable Pairing Code and fetched all five GET routes.
+The response bodies passed validation against the corresponding OpenAPI
+operations. All five conditional GETs returned 304 with an empty body.
+The hidden Monitor was absent from both collections and returned 404 on
+detail. The GJS suite also simulated failure to publish a new device in
+the ordered index. The new record was cleared, the previous pairing still
+worked and a retry succeeded.
+
+The extension package check validated the bundled server, QR encoder,
+schema defaults and five catalogs. A clean Android build passed lint and
+68 host tests. The optimized APK passed seven checks using disposable
+signing keys. Its compiled backup and transfer rules exclude the pairing,
+usage snapshot and widget configuration stores. The full and production
+npm audits reported zero findings. The OSV batch query returned no
+advisories for the 131 resolved Maven coordinates on the release runtime
+classpath. These results apply to the dependency versions and advisory
+data checked on December 14, 2026.
+
+The separate ADR clarification still needs integration. The physical
+checks in [Remaining validation](mobile-e2e.md#remaining-validation)
+and the production signature, upgrade, publication and checksum checks
+remain open. No release artifact was published during this review.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.
