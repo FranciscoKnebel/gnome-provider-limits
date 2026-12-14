@@ -42,6 +42,7 @@ describe("Mobile credential primitives", () => {
     const encoded = createCredential({ ...testCredentialCrypto(), randomBytes: () => bytes });
     expect(isCredential(encoded)).toBeTrue();
     expect(Buffer.from(encoded, "base64url").equals(bytes)).toBeTrue();
+    expect(isCredential(encoded + "\n")).toBeFalse();
     expect(isCredential(encoded + "=")).toBeFalse();
     expect(isCredential(encoded.slice(0, -1) + "B")).toBeFalse();
     expect(() =>
