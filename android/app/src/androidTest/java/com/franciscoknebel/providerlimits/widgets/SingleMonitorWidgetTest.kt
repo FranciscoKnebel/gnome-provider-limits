@@ -41,6 +41,16 @@ class SingleMonitorWidgetTest {
     }
 
     @Test
+    fun aRemainingOnlyReadingKeepsItsLabelAndUsesTheComplementForProgress() {
+        val remaining = monitor.copy(usedPercent = null, remainingPercent = 25.0)
+        val view = inflate(cached.copy(rows = listOf(remaining)), configuration)
+        val percentage = view.findViewById<TextView>(R.id.widget_percent)
+        assertEquals(View.VISIBLE, percentage.visibility)
+        assertTrue(percentage.text.contains(context.getString(R.string.widget_remaining_percent, "").trim()))
+        assertEquals(750, view.findViewById<ProgressBar>(R.id.widget_progress).progress)
+    }
+
+    @Test
     fun cachedWidgetInflatesWithItsProgressTimestampAndAccessibleHealth() {
         val view = inflate(cached, configuration)
         assertEquals(monitor.displayName, view.findViewById<TextView>(R.id.widget_title).text.toString())

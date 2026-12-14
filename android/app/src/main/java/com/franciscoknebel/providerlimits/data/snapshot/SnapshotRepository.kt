@@ -103,13 +103,7 @@ class SnapshotRepository(
         if (visible.value) refreshes.tryEmit(Unit)
     }
 
-    internal suspend fun refreshForWidget(): WidgetRefreshResult = try {
-        refreshBackgroundUsage()
-    } finally {
-        onUsageChanged()
-    }
-
-    private suspend fun refreshBackgroundUsage(): WidgetRefreshResult {
+    internal suspend fun refreshForWidget(): WidgetRefreshResult {
         val connection = withTimeoutOrNull(widgetTimeoutMillis) { widgetConnection.filterNotNull().first() }
             ?: return WidgetRefreshResult.Retry
         val session = connection.session ?: return WidgetRefreshResult.Completed

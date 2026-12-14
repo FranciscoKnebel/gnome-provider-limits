@@ -39,6 +39,7 @@ class SnapshotRepositoryTest {
         h.repository.setVisible(true)
         runCurrent()
         val ready = h.state.usage as UsageState.Ready
+        assertEquals(1, h.widgetRedraws)
         assertEquals(usage.monitors, ready.snapshot.response.monitors)
         assertEquals(2_000L, ready.snapshot.clockSkewMillis)
         assertEquals(8_000L, ready.snapshot.untilReset(usage.serverTime + 10_000L, h.clock.wallTime() + 2_000L))
@@ -58,13 +59,13 @@ class SnapshotRepositoryTest {
         assertEquals(0, h.api.validators.size)
         assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         assertEquals(usage, h.cache.entry?.second?.response)
-        assertEquals(1, h.widgetRedraws)
+        assertEquals(0, h.widgetRedraws)
 
         h.api.result = ApiResult.Failure(ApiFailure.Network)
         assertEquals(WidgetRefreshResult.Retry, h.repository.refreshForWidget())
         assertEquals(usage, h.cache.entry?.second?.response)
         assertEquals(SnapshotProblem.Unreachable, h.cache.failure?.second?.problem)
-        assertEquals(2, h.widgetRedraws)
+        assertEquals(0, h.widgetRedraws)
     }
 
     @Test
@@ -83,7 +84,7 @@ class SnapshotRepositoryTest {
     }
 
     @Test
-    fun widgetRefreshStopsAfterUnauthorizedAndRedrawsWithTheCacheCleared() = runTest {
+    fun widgetRefreshStopsAfterUnauthorizedWithTheCacheCleared() = runTest {
         val h = Harness(this)
         assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         h.api.result = ApiResult.Failure(ApiFailure.Http(401, HttpFailureKind.RePair, ApiErrorCode.Unauthorized, null))
@@ -92,7 +93,7 @@ class SnapshotRepositoryTest {
         assertEquals(UsageState.Unauthorized, h.state.usage)
         assertEquals(listOf(firstServer), h.revoked)
         assertNull(h.cache.entry)
-        assertEquals(2, h.widgetRedraws)
+        assertEquals(0, h.widgetRedraws)
         assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
         assertEquals(2, h.api.validators.size)
     }
