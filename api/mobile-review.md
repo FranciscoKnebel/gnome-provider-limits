@@ -5,6 +5,9 @@ Reviewed the stack through `dc0071c` and its follow-up changes for
 on December 11, 2026. The implementation and the release gates are tracked in
 [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103).
 
+See the [integration and rollback procedure](mobile-integration.md) before
+retargeting or combining branches.
+
 ## ADR-0025 implementation checks
 
 | Decision or check                    | Evidence                                                                                                                                                                                                                                                                                                 |
@@ -552,6 +555,53 @@ remain open. No release artifact was published during this review.
   records the Pixel result and the canceled check. The physical VPN,
   suspend and wake, logging, offline widget and accessibility checks remain
   open. The matched battery comparison is deferred.
+
+### Pre-merge review on December 14
+
+The Project #2 inventory now covers 46 classified items, including #203
+and #206. The recorded statuses were 45 in Todo and #137 in Done.
+The earlier counts describe the inventory on their respective dates.
+The 41 public pull requests through #216 had 350 successful checks, 41
+skipped Pages jobs and no unresolved review threads at the time of review.
+Drafts and the private ADR review still need separate decisions.
+
+A local merge-tree simulation started with `main` and the integration
+branch at `c40f5ea`. Processing the reviewed heads in
+[dependency order](mobile-integration.md#integration-order) yielded the
+tree of #216, including the LG evidence and the landing page. There was
+no update to either branch.
+
+The review covered the listener, throttles, pairing and revocation,
+snapshot filtering and diagnostic redaction, Android origin restrictions,
+response limits, token storage, backup exclusions and widget cache handling.
+The npm audits returned no findings. OSV returned no matches for the 131
+resolved release runtime Maven coordinates. The optimized APK passed seven
+artifact tests using disposable keys. No new security blocker was identified
+in this scope. Plain HTTP still requires a trusted network, and the physical
+journal check and release provenance remain open.
+
+The earlier five-second failure on the list request before a detail read
+did not recur in 120 local repetitions or 120 more during emulator startup.
+The slowest successful cycles took 51 ms and 99 ms respectively. These
+runs do not establish the cause of the timeout. The host test now reports
+the failure category without printing requests or response contents.
+No retry, production deadline or pairing behavior changed.
+
+At 200% font scale, Android 12 and 16 clipped the cached clock in a
+110 by 110 dp widget and could not advance reliably through the list in
+a 52 dp viewport. Rows could exceed the viewport. The updated layouts
+reserve space for each line and fit text within it. The accessible
+description keeps the full reading. The new clock test failed on the
+previous layout and passed on the revised one. The list test checks
+the rendered title before opening each Monitor. These changes do not
+schedule work or change refresh cadence.
+
+The clean Android build passed lint and 68 host tests. The 54-test
+instrumentation suite passed at 200% font scale in dark mode on Android
+11, 12 and 16, including Brazilian Portuguese on Android 16. The separate
+Android 11 widget service run passed with a temporary binding grant.
+These are emulator checks. See the [LG retest](mobile-e2e.md#lg-retest-on-december-14)
+for the physical device results.
 
 ### Deferred work
 
