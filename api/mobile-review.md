@@ -152,7 +152,7 @@ or imply that a branch has merged.
 | #123  | Android 16 Setup and Settings inspected in dark mode at 200% font scale. See the TalkBack focus checks below.                                                                                 |
 | #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
 | #125  | An earlier Android 16 host run covered compact and wide layouts, launcher restart, reboot, offline data, hidden Monitor and QR recovery. See #184 for the design change.                      |
-| #126  | Ordered list, refresh and row actions exercised in test hosts. Repeat on Samsung One UI.                                                                                                      |
+| #126  | Pixel Launcher preserved order and opened the selected Monitor. See [launcher scope](mobile-e2e.md#launcher-scope).                                                                           |
 | #127  | [LG and isolated results](mobile-e2e.md) plus journal check below. Repeat with uninterrupted service, direct observations and a no-widget control. Physical VPN and real suspend remain open. |
 | #128  | R8, local signing, checksum and backup exclusions checked. Tag, production signing and GitHub Release remain pending.                                                                         |
 | #129  | Implementation reviewed against ADR-0025. Final approval depends on #127 and #128.                                                                                                            |
@@ -314,7 +314,7 @@ inventory, including the seven follow-ups. The later focus report
 [#203](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/203)
 is outside this count. Project membership does not establish acceptance.
 The [E2E tasks](mobile-e2e.md#remaining-validation) still include a physical VPN,
-suspend and wake, Samsung One UI, and matched 24-hour trials. Check installation,
+suspend and wake, and matched 24-hour trials. Check installation,
 pairing and upgrade with a compatible production signature before claiming
 release readiness. The local rehearsal cannot substitute for a production
 checksum, an authorized tag or a published artifact.
@@ -355,8 +355,8 @@ focus rectangle. No production credential or live Provider was involved.
 | Widgets (#184)                 | A temporary AppWidgetHostView displayed the single Monitor and a list with fresh, cached and missing readings. Focus reached the single widget, all three list rows, the timestamp and Update. The same path worked with the stale and offline indicators visible. |
 
 The fixture activity and pairing seed were confined to the disposable build.
-The checks establish focus movement and activation. Speech output, the
-physical launcher and One UI still need separate evaluation.
+The checks establish focus movement and activation. Speech output and
+physical launcher navigation still need separate evaluation.
 
 ### Physical TalkBack check on December 12
 
@@ -502,7 +502,7 @@ At the same scale and landscape height, Compose tests on both emulators
 checked the exact four-line paired report, cancellation and confirmation
 of Forget server, and access to the pairing destination and network
 warning. These checks used fixture data. They did not exercise physical
-TalkBack navigation of the updated dialogs or Samsung One UI.
+TalkBack navigation of the updated dialogs.
 
 ### Remote API and package verification on December 14
 
@@ -537,6 +537,21 @@ The separate ADR clarification still needs integration. The physical
 checks in [Remaining validation](mobile-e2e.md#remaining-validation)
 and the production signature, upgrade, publication and checksum checks
 remain open. No release artifact was published during this review.
+
+### Acceptance criteria on December 14
+
+- For #109 and #114, the sixth pairing attempt from one address in 60
+  seconds receives 429. Only a successful pairing returns a new Mobile
+  Device Token. The server must never echo the submitted Pairing Code.
+  The authentication tests check issuance, replay, reads and revocation.
+- For #110 and #180, the Panel and Mobile share the Monitor health
+  calculation. The [Remote API](README.md#monitor-snapshots)
+  limits diagnostic text to reviewed messages. A private diagnostic must
+  be redacted even when it is visible on the desktop.
+- For #125, #126 and #127, the [launcher scope](mobile-e2e.md#launcher-scope)
+  records the Pixel result and the canceled check. The physical VPN,
+  suspend and wake, logging, offline widget and accessibility checks remain
+  open. The matched battery comparison is deferred.
 
 ### Deferred work
 

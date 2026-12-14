@@ -117,16 +117,27 @@ export async function run() {
     );
     const paired = await pair(code, { ...IDENTITY, deviceName: " Example phone " });
     assertEqual(paired.status, 200);
-    const { deviceId, deviceToken, serverId, apiVersion } = paired.body;
+    const { deviceToken, ...metadata } = paired.body;
+    const { deviceId, serverId, apiVersion } = metadata;
     assertEqual(apiVersion, 1);
+    assert(!JSON.stringify(paired.body).includes(code), "pairing echoed the submitted code");
+    assert(!JSON.stringify(metadata).includes(deviceToken), "pairing repeated the issued token");
     assert(isCredential(deviceToken), "expected a canonical device token");
     assertEqual(serverId, settings.get_string("mobile-server-id"));
     assertEqual(devices.list()[0].deviceName, IDENTITY.deviceName);
     assertEqual(handoff.read().code.length, 0);
     assertEqual(handoff.read().expiresAt, 0);
     assertEqual(handoff.read().address, "");
-    assertError(await pair(code), 400, "invalid_pairing_code");
+    const replay = await pair(code);
+    assertError(replay, 400, "invalid_pairing_code");
+    assertNoCredentials(replay);
     assertEqual(devices.list().length, 1);
+
+    function assertNoCredentials(reply) {
+      const body = JSON.stringify(reply.body);
+      assert(!body.includes(code), "response echoed the submitted code");
+      assert(!body.includes(deviceToken), "response disclosed the issued token");
+    }
 
     assertUnauthorized(await http({ path: INFO }));
     assertUnauthorized(await http({ path: INFO, headers: { Authorization: "Bearer malformed" } }));
@@ -148,13 +159,16 @@ export async function run() {
     ]) {
       const response = await http({ path, headers });
       assertEqual(response.status, path.endsWith("/legacy-codex") ? 404 : 200);
+      assertNoCredentials(response);
     }
     const lastSeen = devices.list()[0].lastSeenAt;
     assert(lastSeen > 0, "authenticated reads must record last seen");
     await http({ path: INFO, headers });
     assertEqual(devices.list()[0].lastSeenAt, lastSeen);
     assert(devices.revoke(deviceId), "expected revocation to succeed");
-    assertUnauthorized(await http({ path: INFO, headers }));
+    const revoked = await http({ path: INFO, headers });
+    assertUnauthorized(revoked);
+    assertNoCredentials(revoked);
   });
 
   await test("pairing distinguishes expiry, invalid metadata, and a full device store", async ({

@@ -343,6 +343,27 @@ describe("Remote API snapshot", () => {
     }
   });
 
+  it("keeps reviewed diagnostics and redacts extra Provider text without changing health", () => {
+    const cfg = monitor("codex", { statusFields: ["used_percent_primary"] });
+    for (const message of ["Some fields are unavailable.", "Usage is unavailable."]) {
+      const reading = (text: string) =>
+        detail(
+          cfg,
+          result("codex", [field("used_percent_primary", null, FieldStatus.ERROR, text)], {
+            status: ReaderStatus.ERROR,
+            lastError: text,
+          }),
+        );
+      const reviewed = reading(message);
+      expect(reviewed?.lastError).toBe(message);
+      expect(reviewed?.fields[0].error).toBe(message);
+      const extra = reading(message + " Private detail");
+      expect(extra?.health).toEqual(reviewed?.health);
+      expect(extra?.lastError).toBe("<redacted>");
+      expect(extra?.fields[0].error).toBe("<redacted>");
+    }
+  });
+
   it("allows only reviewed Provider text in usage, list and detail", () => {
     const cfg = monitor("codex", { statusFields: ["plan_type"] });
     const example = readJson("tests/fixtures/server/unreviewed-text.json");
