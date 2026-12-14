@@ -4,7 +4,6 @@ import type { FieldDef } from "../readers/fieldTypes.js";
 import type { DisplayStatus } from "./displayStatus.js";
 import type { FieldTone } from "./fieldRows.js";
 import { fieldTone } from "./fieldRows.js";
-import type { FieldView } from "./fieldViews.js";
 import type { HealthTone, StatusAttention } from "./tone.js";
 
 export type ProviderState = "idle" | "ok" | "partial" | "cached" | "error" | "unavailable";
@@ -228,31 +227,43 @@ export function deriveSeverity(
 function resolveDisplayStatus(
   status: ReaderStatus,
   fromCache: boolean,
-  views: readonly FieldView[],
+  views: readonly FieldHealth[],
 ): DisplayStatus {
   if (status === ReaderStatus.DISABLED) return ReaderStatus.UNAVAILABLE;
   if (status !== ReaderStatus.PARTIAL || fromCache) return status;
   return views.some((view) => fieldStatusDegrades(view.status)) ? status : ReaderStatus.OK;
 }
 
-/** The single health contract: all data is required, no injection knobs. */
-export interface ProviderHealthData {
+export interface FieldHealth {
+  readonly status: FieldStatus;
+  readonly hasValue: boolean;
+  readonly tone?: FieldTone;
+}
+
+export function fieldHealth(
+  def: FieldDef,
+  field: FieldResult | undefined,
+  limitReached: boolean,
+): FieldHealth {
+  const status = field?.status ?? FieldStatus.UNAVAILABLE;
+  const tone =
+    limitReached && (def.name === "limit_reached" || def.type === "percent")
+      ? "critical"
+      : def.type === "percent"
+        ? fieldTone(def.valueKind, field?.value ?? null)
+        : undefined;
+  return { status, hasValue: status === FieldStatus.OK, ...(tone ? { tone } : {}) };
+}
+
+interface HealthInput {
   readonly fields: readonly FieldResult[];
   readonly fromCache: boolean;
   readonly status: ReaderStatus;
-  readonly views: readonly FieldView[];
+  readonly views: readonly FieldHealth[];
   readonly fieldDefs: readonly FieldDef[];
-  readonly t: (s: string) => string;
 }
 
-export function deriveProviderHealth({
-  fields,
-  fromCache,
-  status,
-  views,
-  fieldDefs,
-  t: tr,
-}: ProviderHealthData): ProviderHealth {
+export function deriveHealthFacts({ fields, fromCache, status, views, fieldDefs }: HealthInput) {
   const displayStatus = resolveDisplayStatus(status, fromCache, views);
   const worstTone = worstFieldTone(collectFieldTones(views, fields, fieldDefs));
   const hasUsableField = views.some((view) => view.hasValue);
@@ -262,18 +273,27 @@ export function deriveProviderHealth({
     hasUsableField,
     isLastKnownGood(displayStatus, fromCache),
   );
-  const { presentation, state, tone, attention } = HEALTH_BY_SEVERITY[severity];
-  const { pillTag, pillAccessibleText } = presentation;
-
   return {
     displayStatus,
     severity,
-    state,
+    state: HEALTH_BY_SEVERITY[severity].state,
+    worstTone,
+    hasUsableField,
+  };
+}
+
+export function deriveProviderHealth(
+  input: HealthInput & { readonly t: (s: string) => string },
+): ProviderHealth {
+  const facts = deriveHealthFacts(input);
+  const { presentation, tone, attention } = HEALTH_BY_SEVERITY[facts.severity];
+  const { pillTag, pillAccessibleText } = presentation;
+  const tr = input.t;
+  return {
+    ...facts,
     tone,
     attention,
     presentation,
-    worstTone,
-    hasUsableField,
     stateTag: pillTag === null || pillTag === PILL_PARTIAL_MARKER ? pillTag : tr(pillTag),
     stateAccessibleText: pillAccessibleText === null ? null : tr(pillAccessibleText),
   };

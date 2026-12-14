@@ -1,7 +1,5 @@
 import GLib from "gi://GLib";
 
-import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
-import { publishPairingCode } from "../../dist/server/pairing.js";
 import { assert, assertEqual } from "../helpers/assert.js";
 import { remoteFixture } from "./remote-fixture.js";
 
@@ -16,12 +14,7 @@ const fixture = remoteFixture();
 let code;
 let token;
 try {
-  code = publishPairingCode(
-    fixture.handoff,
-    credentialCrypto,
-    "http://192.0.2.5:47821",
-    Date.now(),
-  ).code;
+  code = fixture.issueQr();
   const paired = await fixture.http({
     method: "POST",
     path: "/api/v1/pair",

@@ -8,7 +8,7 @@ import { DeviceStore } from "../../dist/server/device-store.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
 import { DEVICE_SCHEMA_ID, GSettingsDevices } from "../../dist/server/gsettings-devices.js";
 import { ensureServerId, GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
-import { PAIRING_TTL_MS, PairingCode, publishPairingCode } from "../../dist/server/pairing.js";
+import { PAIRING_TTL_MS, PairingCode, createPairingHandoff } from "../../dist/server/pairing.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
 
 const ROOT = GLib.path_get_dirname(
@@ -59,10 +59,11 @@ export function run() {
     const pairing = new PairingCode(shell, credentialCrypto);
     settings.set_boolean("mobile-server-enabled", false);
     const address = "http://192.0.2.10:47821";
-    assert(publishPairingCode(prefs, credentialCrypto, address, NOW) === null);
+    const handoff = createPairingHandoff(credentialCrypto, address, NOW);
+    assert(!prefs.write(handoff));
     settings.set_boolean("mobile-server-enabled", true);
-    const handoff = publishPairingCode(prefs, credentialCrypto, address, NOW);
-    assert(handoff && isCredential(handoff.code), "expected a canonical random code");
+    assert(prefs.write(handoff));
+    assert(isCredential(handoff.code), "expected a canonical random code");
     assertEqual(pairing.reload(NOW), NOW + PAIRING_TTL_MS);
     assertEqual(shell.read().address, address);
     assert(pairing.consume(handoff.code, NOW), "expected the handoff to be consumed once");

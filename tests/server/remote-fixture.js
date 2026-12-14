@@ -8,8 +8,9 @@ import { DeviceStore } from "../../dist/server/device-store.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
 import { GSettingsDevices } from "../../dist/server/gsettings-devices.js";
 import { GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
+import { createPairingHandoff } from "../../dist/server/pairing.js";
 import { RemoteApiServer } from "../../dist/server/server.js";
-import { assertEqual } from "../helpers/assert.js";
+import { assert, assertEqual } from "../helpers/assert.js";
 import { request } from "./remote-http.js";
 
 const ROOT = GLib.path_get_dirname(
@@ -72,6 +73,15 @@ export function remoteFixture(readSnapshot = (now) => ({ ...EMPTY_SNAPSHOT, serv
       settings,
       prefs,
       handoff,
+      issueQr() {
+        const pending = createPairingHandoff(
+          credentialCrypto,
+          "http://192.0.2.5:47821",
+          Date.now(),
+        );
+        assert(handoff.write(pending), "expected the test pairing handoff to be accepted");
+        return pending.code;
+      },
       devices,
       http: (options) => request(listener, options),
       close,
