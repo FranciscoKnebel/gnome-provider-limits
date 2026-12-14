@@ -9,7 +9,6 @@ import androidx.annotation.RequiresApi
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
 import com.franciscoknebel.providerlimits.ui.monitorTime
-import kotlin.math.roundToInt
 
 internal class MonitorListWidget : SnapshotWidgetProvider() {
     override suspend fun render(context: Context, widgetId: Int, model: WidgetRenderState) {
@@ -113,8 +112,7 @@ private fun RemoteViews.showRows(
         setViewVisibility(R.id.widget_list_rows, View.VISIBLE)
         attachCollection(context, widgetId, rows, renderRow)
     } else {
-        val rowHeight = maxOf(48, (40 * context.resources.configuration.fontScale).roundToInt())
-        val count = ((height - 54) / rowHeight).coerceIn(1, WidgetKind.List.selectionSize.last)
+        val count = ((height - 54) / 48).coerceIn(1, WidgetKind.List.selectionSize.last)
         removeAllViews(R.id.widget_list_legacy)
         val pages = rows.chunked(count)
         for (page in pages) {
