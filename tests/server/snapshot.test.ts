@@ -228,6 +228,47 @@ describe("Remote API snapshot", () => {
     }
   });
 
+  it("shares desktop health without formatting desktop views or dropping unselected reset pairs", () => {
+    const cfg = monitor("codex", { statusFields: ["plan_type"], panelFields: ["unknown"] });
+    const fields = [
+      field("used_percent_primary", 95),
+      field("reset_at_primary", RESET_AT),
+      field("plan_type", null, FieldStatus.UNAVAILABLE),
+    ];
+    for (const status of [
+      ReaderStatus.OK,
+      ReaderStatus.PARTIAL,
+      ReaderStatus.ERROR,
+      ReaderStatus.UNAVAILABLE,
+    ]) {
+      for (const fromCache of [true, false]) {
+        const data = result("codex", fields, { status, fromCache });
+        const expected = deriveDisplayModel(cfg.id, cfg.provider, data, {
+          ...cfg,
+          fieldDefs: PROVIDER_FIELDS.codex,
+          locale: "en-US",
+          t,
+        })?.facts.health;
+        if (!expected) throw new Error("Expected an enabled Monitor display model");
+        const translated: string[] = [];
+        const snapshot = source([[cfg, data]], {
+          t: (label) => {
+            translated.push(label);
+            return label;
+          },
+        });
+        const summary = snapshotMonitors(snapshot).monitors[0];
+        expect(summary.health).toEqual({
+          severity: expected.severity,
+          state: expected.state,
+          displayStatus: expected.displayStatus,
+        });
+        expect(summary.primary?.resetAt).toBe(RESET_AT);
+        expect(translated).toEqual([PROVIDER_FIELDS.codex[0].label]);
+      }
+    }
+  });
+
   it("selects the first usable Status Bar percent, then Panel, then the first limit in the result", () => {
     const data = result("codex", [
       field("used_percent_secondary", 17),

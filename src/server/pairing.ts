@@ -34,16 +34,6 @@ export function createPairingHandoff(
   return { code: createCredential(crypto), address, expiresAt: now + PAIRING_TTL_MS };
 }
 
-export function publishPairingCode(
-  settings: PairingSettings,
-  crypto: CredentialCrypto,
-  address: string,
-  now: number,
-): PairingHandoff | null {
-  const handoff = createPairingHandoff(crypto, address, now);
-  return settings.write(handoff) ? handoff : null;
-}
-
 export class PairingCode {
   private _current: PairingDigest | null = null;
   private _expired: PairingDigest | null = null;
