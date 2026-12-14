@@ -1,5 +1,6 @@
 package com.franciscoknebel.providerlimits.widgets
 
+import android.content.res.Configuration
 import android.os.Build
 import android.view.View
 import android.widget.FrameLayout
@@ -51,23 +52,41 @@ class SingleMonitorWidgetTest {
     }
 
     @Test
+    fun minimumWidgetPreservesTheCachedClockAtDoubleFontScale() {
+        val large = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            fontScale = 2f
+        })
+        instrumentation.runOnMainSync {
+            val views = singleMonitorViews(large, 512, WidgetRenderState(cached, configuration))
+            val view = views.apply(large, FrameLayout(large))
+            assertEquals(2f, view.resources.configuration.fontScale)
+            assertCachedClockFits(view)
+        }
+    }
+
+    private fun assertCachedClockFits(view: View) {
+        val resources = view.resources
+        val size = (110 * resources.displayMetrics.density).toInt()
+        val exact = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
+        view.measure(exact, exact)
+        view.layout(0, 0, size, size)
+        val updated = view.findViewById<TextView>(R.id.widget_updated)
+        assertTrue(updated.height >= updated.layout.height)
+        assertTrue(updated.bottom <= size)
+        val visible = updated.text.length - updated.layout.getEllipsisCount(0)
+        val time = SimpleDateFormat("HH:mm", resources.configuration.locales[0])
+            .format(Date(requireNotNull(monitor.lastUpdated)))
+        assertTrue(updated.text.take(visible).contains(resources.getString(R.string.widget_cached_time, time)))
+    }
+
+    @Test
     fun cachedWidgetInflatesWithItsProgressTimestampAndAccessibleHealth() {
         val view = inflate(cached, configuration)
         assertEquals(monitor.displayName, view.findViewById<TextView>(R.id.widget_title).text.toString())
         assertEquals(425, view.findViewById<ProgressBar>(R.id.widget_progress).progress)
         val timestamp = requireNotNull(monitor.lastUpdated)
         val locale = context.resources.configuration.locales[0]
-        val time = SimpleDateFormat("HH:mm", locale).format(Date(timestamp))
-        val updated = view.findViewById<TextView>(R.id.widget_updated)
-        instrumentation.runOnMainSync {
-            val size = (110 * context.resources.displayMetrics.density).toInt()
-            val exact = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
-            view.measure(exact, exact)
-            view.layout(0, 0, size, size)
-            assertTrue(updated.bottom <= size)
-            val visible = updated.text.length - updated.layout.getEllipsisCount(0)
-            assertTrue(updated.text.take(visible).contains(context.getString(R.string.widget_cached_time, time)))
-        }
+        instrumentation.runOnMainSync { assertCachedClockFits(view) }
         assertTrue(view.contentDescription.contains(context.getString(R.string.widget_stale_at, monitorTime(timestamp, locale))))
         val label = context.getString(R.string.monitors_health, context.getString(R.string.monitors_health_healthy))
         assertTrue(view.contentDescription.contains(label))

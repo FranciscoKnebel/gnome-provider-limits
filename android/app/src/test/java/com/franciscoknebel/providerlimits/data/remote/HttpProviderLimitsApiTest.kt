@@ -132,8 +132,8 @@ class HttpProviderLimitsApiTest {
         enqueue("monitor")
         success(api.usage())
         val list = assertRead("/api/v1/usage")
-        val result = api.monitor("legacy-codex")
-        assertTrue(result is ApiResult.Success && result.value.monitor.id == "legacy-codex")
+        val detail = success(api.monitor("legacy-codex"))
+        assertEquals("legacy-codex", detail.monitor.id)
         val read = assertRead("/api/v1/monitors/legacy-codex")
         assertTrue(read.connectionIndex != list.connectionIndex)
         assertEquals(2, server.requestCount)
@@ -297,6 +297,11 @@ class HttpProviderLimitsApiTest {
         return request
     }
 
-    private fun <T> success(result: ApiResult<T>): T = (result as ApiResult.Success).value
+    private fun <T> success(result: ApiResult<T>): T = when (result) {
+        is ApiResult.Success -> result.value
+        is ApiResult.Failure -> throw AssertionError("Expected success, got ${result.error.javaClass.simpleName}")
+        is ApiResult.NotModified -> throw AssertionError("Expected success, got NotModified")
+    }
+
     private fun failure(result: ApiResult<*>): ApiFailure = (result as ApiResult.Failure).error
 }

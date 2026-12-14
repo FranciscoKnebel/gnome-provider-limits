@@ -230,6 +230,7 @@ class MonitorListWidgetTest {
 
     private fun visibleRow(view: View, index: Int): View {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            layoutAtMinimumSize(view)
             return view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
         }
         val list = view.findViewById<ListView>(R.id.widget_list_rows)
@@ -260,7 +261,10 @@ class MonitorListWidgetTest {
             try {
                 instrumentation.runOnMainSync {
                     val row = visibleRow(view, index)
-                    assertEquals(monitor.displayName, row.findViewById<TextView>(R.id.widget_title).text.toString())
+                    val title = row.findViewById<TextView>(R.id.widget_title)
+                    assertEquals(monitor.displayName, title.text.toString())
+                    assertTrue(title.width > 0)
+                    assertEquals(0, title.layout.getEllipsisCount(0))
                     assertTrue(row.findViewById<View>(R.id.widget_list_row).performClick())
                 }
                 val activity = checkNotNull(launches.waitForActivityWithTimeout(5_000))
