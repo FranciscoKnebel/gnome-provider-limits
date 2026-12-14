@@ -6,7 +6,7 @@ import {
 import {
   PAIRING_TTL_MS,
   PairingCode,
-  publishPairingCode,
+  createPairingHandoff,
   type PairingHandoff,
   type PairingSettings,
 } from "../../src/server/pairing.js";
@@ -29,8 +29,8 @@ function setup() {
   const crypto = testCredentialCrypto();
   const pairing = new PairingCode(settings, crypto);
   const publish = (now = NOW) => {
-    const handoff = publishPairingCode(settings, crypto, ADDRESS, now);
-    if (!handoff) throw new Error("Unable to publish test code");
+    const handoff = createPairingHandoff(crypto, ADDRESS, now);
+    if (!settings.write(handoff)) throw new Error("Unable to publish test code");
     return handoff.code;
   };
   return { crypto, settings, pairing, publish };
@@ -127,9 +127,13 @@ describe("Mobile Pairing Code handoff", () => {
     expect(settings.read().code.length).toBe(0);
   });
 
-  it("reports an unsuccessful settings write without returning a QR code", () => {
-    const { settings, crypto } = setup();
-    settings.write = () => false;
-    expect(publishPairingCode(settings, crypto, ADDRESS, NOW)).toBeNull();
+  it("does not accept a generated code until the handoff is stored", () => {
+    const { settings, crypto, pairing } = setup();
+    const handoff = createPairingHandoff(crypto, ADDRESS, NOW);
+    expect(pairing.reload(NOW)).toBeNull();
+    expect(pairing.validate(handoff.code, NOW)).toBe("invalid_pairing_code");
+    settings.write(handoff);
+    pairing.reload(NOW);
+    expect(pairing.validate(handoff.code, NOW)).toBe("valid");
   });
 });

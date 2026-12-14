@@ -4,7 +4,6 @@ import GLib from "gi://GLib";
 import { createCredential, isCredential } from "../../dist/server/credentials.js";
 import { DEVICE_LIMIT } from "../../dist/server/device-store.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
-import { publishPairingCode } from "../../dist/server/pairing.js";
 import { matchRoute } from "../../dist/server/router.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
 import { remoteFixture } from "./remote-fixture.js";
@@ -31,17 +30,7 @@ export async function run() {
     let fixture;
     try {
       fixture = remoteFixture();
-      const { http, handoff } = fixture;
-      const issueQr = () => {
-        const result = publishPairingCode(
-          handoff,
-          credentialCrypto,
-          "http://192.0.2.5:47821",
-          Date.now(),
-        );
-        assert(result && isCredential(result.code), "expected a QR pairing code");
-        return result.code;
-      };
+      const { http } = fixture;
       const pair = (code, metadata = IDENTITY, headers) =>
         http({
           method: "POST",
@@ -49,7 +38,7 @@ export async function run() {
           headers,
           body: JSON.stringify({ code, ...metadata }),
         });
-      await body({ ...fixture, pair, issueQr });
+      await body({ ...fixture, pair });
       results.push({ name, passed: true });
     } catch (error) {
       results.push({ name, passed: false, error: String(error) });
