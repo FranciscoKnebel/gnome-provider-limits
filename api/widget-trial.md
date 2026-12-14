@@ -64,8 +64,8 @@ usage value is part of a trial event.
 | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | tick         | Periodic work ran and requested a refresh. WorkManager can combine requests.                                             |
 | attempt      | The shared refresh worker started an attempt, including manual work or a retry.                                          |
-| read         | The worker accepted a fresh snapshot or revalidated a previous one with HTTP 304.                                        |
-| no_read      | Work completed without a validated snapshot, for example after revocation.                                               |
+| read         | The worker saved a fresh snapshot or saved a revalidated snapshot after HTTP 304.                                        |
+| no_read      | Work ended without saving a snapshot, for example after revocation or when the encoded cache exceeded 512 KiB.           |
 | retry        | A retryable outcome occurred. The attempt limit still applies.                                                           |
 | single, list | Android accepted a nonempty RemoteViews submission outside the updating state. Cached data and local redraws also count. |
 

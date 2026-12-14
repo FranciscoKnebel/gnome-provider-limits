@@ -614,9 +614,10 @@ class SnapshotRepositoryTest {
             return problem?.copy(snapshot = snapshot) ?: StoredUsage(snapshot)
         }
 
-        override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot) {
+        override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot): SnapshotSaveResult {
             entry = identity to snapshot
             failure = null
+            return SnapshotSaveResult.Stored
         }
 
         override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
@@ -625,7 +626,7 @@ class SnapshotRepositoryTest {
         }
 
         override suspend fun removeMonitor(identity: SnapshotIdentity, id: String) {
-            val previous = load(identity) ?: return
+            val previous = loadState(identity).snapshot ?: return
             val response = previous.response
             entry = identity to previous.copy(response = response.copy(monitors = response.monitors.filterNot { it.id == id }), etag = null)
         }

@@ -11,6 +11,7 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.ui.monitorTime
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,6 +116,8 @@ class SingleMonitorWidgetTest {
         assertEquals(context.getString(R.string.widget_configure), setup.findViewById<TextView>(R.id.widget_action).text)
         val revoked = inflate(WidgetSnapshot.Revoked, configuration)
         assertEquals(context.getString(R.string.widget_pair_again), revoked.findViewById<TextView>(R.id.widget_action).text)
+        val oversized = inflate(WidgetSnapshot.Unavailable(SnapshotProblem.SnapshotTooLarge), configuration)
+        assertEquals(context.getString(R.string.snapshot_too_large), oversized.findViewById<TextView>(R.id.widget_title).text)
         val removed = inflate(cached.copy(rows = emptyList()), configuration)
         assertEquals(
             context.getString(R.string.snapshot_monitor_unavailable),
