@@ -28,6 +28,10 @@ boundary. The detail screen provides the live countdown. This avoids adding
 a timer or changing the background schedule. See the
 [widget guide](../api/remote-monitoring.md#add-a-home-screen-widget).
 
+Restoring an existing pairing on process startup restores periodic work.
+Only an explicit trigger or a change in pairing requests an immediate read.
+The shared 30-second manual cooldown survives process restarts.
+
 For opt-in, device-side scheduling and submission evidence, see the
 [widget trial procedure](../api/widget-trial.md). It adds no timer or worker.
 

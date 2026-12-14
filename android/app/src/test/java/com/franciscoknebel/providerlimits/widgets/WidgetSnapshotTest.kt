@@ -30,10 +30,12 @@ class WidgetSnapshotTest {
             WidgetSnapshot.Revoked,
             widgetSnapshot(configuration, PairingState(null, revoked = true), StoredUsage(saved), saved.fetchedAt),
         )
-        assertEquals(
-            WidgetSnapshot.Setup,
-            widgetSnapshot(configuration, PairingState(server.copy(deviceId = "replacement")), StoredUsage(saved), saved.fetchedAt),
-        )
+        for (other in listOf(server.copy(deviceId = "replacement"), server.copy(serverId = "another"))) {
+            assertEquals(
+                WidgetSnapshot.Setup,
+                widgetSnapshot(configuration, PairingState(other), StoredUsage(saved), saved.fetchedAt),
+            )
+        }
     }
 
     @Test

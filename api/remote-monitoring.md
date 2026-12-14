@@ -71,6 +71,11 @@ widget opens the corresponding Monitor detail on tap. On Android 8 through
 11, tap **Next** to cycle through the selected rows. On Android 12 and later,
 scroll to reach additional rows.
 
+While the widget loads, setup distinguishes an offline phone from an empty
+list. You can select saved Monitors while offline. Check the snapshot time
+before saving your selection. If a widget reports that the snapshot is too
+large, turn off **Show on mobile** for some Monitors and refresh the app.
+
 Each Monitor shows its own last update in phone time. A warning symbol flags
 saved or offline readings. If a stale reading has no timestamp, the widget
 labels the snapshot time separately. A stale row can belong to a recently

@@ -80,7 +80,6 @@ class WidgetSnapshotWorker(context: Context, parameters: WorkerParameters) : Cor
             val outcome = try {
                 widgets.fetchSnapshot(container.snapshots::refreshForWidget)
             } catch (_: IOException) {
-                widgets.redraw()
                 WidgetRefreshResult.Retry
             }
             return when (outcome) {
