@@ -476,6 +476,11 @@ components:
       properties:
         apiVersion: { type: integer, const: 1 }
         status: { const: ok }
+    Base64Url32Bytes:
+      type: string
+      minLength: 43
+      maxLength: 43
+      pattern: "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
     PairMetadata:
       type: string
       description: Count Unicode code points before trimming ECMAScript whitespace. Reject blank values, controls and unpaired surrogates after trimming.
@@ -485,7 +490,7 @@ components:
       additionalProperties: false
       required: [code, deviceName, platform, appVersion]
       properties:
-        code: { type: string, pattern: "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" }
+        code: { $ref: "#/components/schemas/Base64Url32Bytes" }
         deviceName: { $ref: "#/components/schemas/PairMetadata", maxLength: 80 }
         platform: { const: android }
         appVersion: { $ref: "#/components/schemas/PairMetadata", maxLength: 40 }
@@ -498,7 +503,7 @@ components:
         serverId: { type: string, minLength: 1 }
         serverName: { type: string }
         deviceId: { type: string, minLength: 1 }
-        deviceToken: { type: string, pattern: "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" }
+        deviceToken: { $ref: "#/components/schemas/Base64Url32Bytes" }
     InfoResponse:
       type: object
       additionalProperties: false
@@ -609,8 +614,8 @@ components:
       properties:
         field: { type: string, minLength: 1 }
         label: { type: string }
-        usedPercent: { type: number }
-        remainingPercent: { type: number }
+        usedPercent: { type: number, minimum: 0, maximum: 100 }
+        remainingPercent: { type: number, minimum: 0, maximum: 100 }
         resetAt: { type: [integer, "null"], minimum: 0 }
         status: { const: ok }
     SnapshotField:

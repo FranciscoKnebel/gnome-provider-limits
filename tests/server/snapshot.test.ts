@@ -215,6 +215,19 @@ describe("Remote API snapshot", () => {
     );
   });
 
+  it("accepts the full percent range and omits invalid primary readings", () => {
+    const config = monitor("codex", { statusFields: ["used_percent_primary"] });
+    for (const value of [-0.1, 0, 42.5, 100, 100.1]) {
+      const data = result("codex", [field("used_percent_primary", value)]);
+      const primary = detail(config, data)?.primary;
+      if (value < 0 || value > 100) expect(primary).toBeNull();
+      else {
+        expect(primary?.usedPercent).toBe(value);
+        expect(primary?.remainingPercent).toBe(100 - value);
+      }
+    }
+  });
+
   it("selects the first usable Status Bar percent, then Panel, then the first limit in the result", () => {
     const data = result("codex", [
       field("used_percent_secondary", 17),

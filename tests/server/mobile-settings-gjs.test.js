@@ -114,6 +114,41 @@ export function run() {
     }
   });
 
+  test("a failed order write rolls back the new device and preserves the previous pairing", () => {
+    const owner = new GSettingsDevices(settings, `${ROOT}/src`);
+    const identity = { deviceName: "Phone", platform: "android", appVersion: "1" };
+    const shell = new DeviceStore(owner, credentialCrypto, () => GLib.uuid_string_random());
+    const first = shell.register(identity, NOW);
+    assert(typeof first === "object");
+    const id = GLib.uuid_string_random();
+    let attempted = false;
+    const failingOrder = {
+      get_strv: (key) => settings.get_strv(key),
+      set_strv(key, ids) {
+        assertEqual(key, "mobile-device-order");
+        assertDeepEqual(ids, [first.id, id]);
+        assert(owner.read(id) !== null);
+        attempted = true;
+        return false;
+      },
+    };
+    const storage = new GSettingsDevices(failingOrder, `${ROOT}/src`);
+    const failing = new DeviceStore(storage, credentialCrypto, () => id);
+    try {
+      assert(failing.register(identity, NOW) === "internal_error");
+      assert(attempted);
+      assert(owner.read(id) === null);
+      assertDeepEqual(owner.ids(), [first.id]);
+      assertEqual(shell.authenticate(first.token, NOW), first.id);
+      const retry = new DeviceStore(owner, credentialCrypto, () => id);
+      assert(typeof retry.register(identity, NOW) === "object");
+      assertDeepEqual(owner.ids(), [first.id, id]);
+    } finally {
+      shell.revokeAll();
+      settings.reset("mobile-device-order");
+    }
+  });
+
   test("revocation overlapping order publication preserves the new pairing and all eight slots", () => {
     const owner = new GSettingsDevices(settings, `${ROOT}/src`);
     const second = createSettings();
