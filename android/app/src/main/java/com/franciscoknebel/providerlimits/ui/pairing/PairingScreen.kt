@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import com.franciscoknebel.providerlimits.data.pairing.requiresNetworkWarning
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.PairingUriResult
 import com.franciscoknebel.providerlimits.data.remote.parsePairingUri
+import com.franciscoknebel.providerlimits.ui.ConfirmationDialog
 
 @Composable
 internal fun PairingScreen(pairing: PairingManager, notice: PairingProblem?) {
@@ -147,11 +147,11 @@ internal fun PairingConfirmation(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    ConfirmationDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.confirm_pairing)) },
+        title = stringResource(R.string.confirm_pairing),
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (serverName.isNotBlank()) Text(serverName)
                 Text(address)
                 when (warning) {
@@ -160,9 +160,6 @@ internal fun PairingConfirmation(
                     false -> Unit
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.pairing_cancel)) }
         },
         confirmButton = {
             Button(onClick = onConfirm, enabled = warning != null) {
