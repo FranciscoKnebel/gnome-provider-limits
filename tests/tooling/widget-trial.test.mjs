@@ -91,3 +91,39 @@ test("the Android trial vocabulary matches the analyzer", () => {
   const names = [...source.matchAll(/\w+\("(\w+)"\)/g)].map((match) => match[1]);
   assert.deepEqual(names, Object.keys(widgetTrial(log(), start).events));
 });
+
+test("a malformed trial record cannot pass as a quiet control or disclose log data", () => {
+  for (const record of [
+    line(1, "tick private-value"),
+    line(1, "list-row"),
+    line(1, ""),
+    line(1, "attempt").replace(" D ", " W "),
+    line(1, "read").replace(/^\s*\S+/, "invalid-time"),
+  ]) {
+    for (const mode of ["control", "widgets"]) {
+      assert.throws(() => widgetTrial(log(record), start, mode), {
+        message: "Unrecognized widget trial event.",
+      });
+    }
+  }
+  const unrelated = line(1, "PLWidgetTrial: tick").replace("D PLWidgetTrial:", "D Other:");
+  assert.deepEqual(widgetTrial(log(unrelated), start, "control").warnings, []);
+});
+
+test("one periodic tick cannot establish cadence even with multiple successful manual reads", () => {
+  const trace = log(
+    line(0, "tick"),
+    line(1, "attempt"),
+    line(2, "read"),
+    line(3, "single"),
+    line(4, "list"),
+    line(100, "attempt"),
+    line(101, "read"),
+    line(102, "single"),
+    line(103, "list"),
+  );
+  const report = widgetTrial(trace, start);
+  assert.equal(report.events.tick.medianSeconds, null);
+  assert.equal(report.warnings.length, 1);
+  assert.match(report.warnings[0], /tick/);
+});
