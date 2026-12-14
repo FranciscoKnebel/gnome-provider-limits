@@ -87,6 +87,21 @@ with the **Mobile** tab. If you already have that checkout, start at `npm ci` in
 ```bash
 git clone https://github.com/FranciscoKnebel/gnome-provider-limits.git
 cd gnome-provider-limits
+```
+
+For experimental Mobile access, check that the clone includes `android/gradlew`
+and `src/ui/prefs/mobile-page.ts`. If either is missing, select the
+[Mobile preview](https://github.com/FranciscoKnebel/gnome-provider-limits/pull/202)
+in the fresh clone before building both components.
+
+```bash
+git fetch origin refs/pull/202/head
+git switch --detach FETCH_HEAD
+```
+
+Install the extension from the repository root.
+
+```bash
 npm ci
 npm run install:local
 gnome-extensions enable gnome-provider-limits@franciscoknebel.com
