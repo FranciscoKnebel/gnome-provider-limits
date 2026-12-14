@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Provider Limits | AI usage in GNOME and on Android</title>
+    <meta
+      name="description"
+      content="Track AI usage limits and reset times for Codex, Claude, OpenCode Go, Grok, Cursor and Google in GNOME Shell. Pair the experimental Android Client for home-screen widgets."
+    />
+    <link rel="canonical" href="https://gnome-provider-limits.franciscoknebel.com/" />
+    <link rel="icon" href="assets/icons/clock.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/newsreader.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/examples.css" />
+  </head>
+  <body id="top">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="brand" href="#top">
+        <img src="assets/icons/clock.svg" width="38" height="38" alt="" />
+        Provider Limits
+      </a>
+      <nav aria-label="Main">
+        <a href="#desktop">Desktop</a>
+        <a href="#android">Android</a>
+        <a href="#setup">Setup</a>
+        <a class="github" href="https://github.com/FranciscoKnebel/gnome-provider-limits">
+          <img src="assets/icons/github.svg" width="20" height="20" alt="" />
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero" aria-labelledby="headline">
+        <div>
+          <h1 id="headline">Know your <em>limits.</em></h1>
+          <p>
+            Track AI coding usage and reset times in your GNOME top bar. Try the experimental
+            widgets on Android.
+          </p>
+          <div class="actions">
+            <a
+              class="button"
+              href="https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest"
+            >
+              <img src="assets/icons/gnome.svg" width="21" height="21" alt="" />
+              Get for GNOME
+            </a>
+            <a class="secondary" href="#android">
+              <img src="assets/icons/android.svg" width="23" height="23" alt="" />
+              <span><span class="extra">Explore </span>Android</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
+        </div>
+        <div class="plate">
+          <img
+            src="assets/images/swallow.webp"
+            width="1402"
+            height="1122"
+            alt="An engraved swallow carrying a pocket watch in its beak."
+            fetchpriority="high"
+          />
+        </div>
+      </section>
+
+      <nav class="providers" aria-label="Setup instructions by Provider">
+        <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#codex"
+          ><img src="assets/icons/codex.svg" alt="" />Codex</a
+        >
+        <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#claude"
+          ><img src="assets/icons/claude.svg" alt="" />Claude</a
+        >
+        <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#opencode-go"
+          ><img src="assets/icons/opencode.svg" alt="" />OpenCode Go</a
+        >
+        <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#grok--supergrok"
+          ><img src="assets/icons/grok.svg" alt="" />Grok</a
+        >
+        <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#cursor"
+          ><img src="assets/icons/cursor.svg" alt="" />Cursor</a
+        >
+        <a
+          href="https://github.com/FranciscoKnebel/gnome-provider-limits#google-gemini--antigravity"
+          ><img src="assets/icons/google.svg" alt="" />Google</a
+        >
+      </nav>
+
+      <section class="feature" id="desktop" aria-labelledby="desktop-title">
+        <div>
+          <p class="label">01 &nbsp; / &nbsp; GNOME Shell</p>
+          <h2 id="desktop-title">A glance at the <em>top bar.</em></h2>
+          <p>
+            Put the numbers you check most in the Status Bar. Click to open the Panel for weekly
+            limits, reset times and other details.
+          </p>
+          <p>
+            Keep work and personal usage separate with multiple Monitors for the same Provider.
+            Choose which Fields appear in each view and in what order.
+          </p>
+          <a
+            class="link"
+            href="https://github.com/FranciscoKnebel/gnome-provider-limits#provider-support"
+            >Compare Provider support <span aria-hidden="true">↗</span></a
+          >
+        </div>
+        <figure>
+          <div class="screen">
+            <details open>
+              <summary aria-label="Toggle the example GNOME Panel">
+                <span>12:00</span>
+                <b>Codex &nbsp;34%</b>
+                <b class="warning">Claude &nbsp;68%</b>
+              </summary>
+              <div class="panel">
+                <div><strong>Codex</strong>34% used</div>
+                <progress value="34" max="100" aria-label="Codex usage"></progress>
+                <small>5-hour window · Resets in 2h 15m</small>
+                <div><strong>Claude</strong>68% used</div>
+                <progress class="warning" value="68" max="100" aria-label="Claude usage"></progress>
+                <small>5-hour window · Resets in 45m</small>
+              </div>
+            </details>
+          </div>
+          <figcaption>Example · Click the top bar to toggle the Panel</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="android" aria-labelledby="android-title">
+        <div>
+          <p class="label">02 &nbsp; / &nbsp; Android · Experimental</p>
+          <h2 id="android-title">On your <em>home screen.</em></h2>
+          <p>
+            Pin one Monitor or add a list of two to six. Tap a row for the live countdown. If your
+            desktop goes offline, the widgets flag saved readings with their timestamps.
+          </p>
+          <p>
+            The Android Client reads snapshots from GNOME. Your desktop keeps the Provider
+            credentials, runs each Refresh and controls which Monitors you share.
+          </p>
+          <a class="link" href="#pair">Pair a phone <span aria-hidden="true">↓</span></a>
+        </div>
+        <figure>
+          <div class="phone">
+            <div class="widget">
+              <div><strong>Codex</strong>34% used</div>
+              <small
+                >11:59 <progress value="34" max="100" aria-label="Codex usage"></progress> Reset at
+                14:15</small
+              >
+              <div><strong class="warning">Claude</strong>68% used</div>
+              <small
+                >12:00 <progress value="68" max="100" aria-label="Claude usage"></progress> Reset at
+                12:45</small
+              >
+              <small>Snapshot from 12:00</small>
+            </div>
+          </div>
+          <figcaption>Monitor list widget · Example readings</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="setup" aria-labelledby="setup-title">
+        <div>
+          <p class="label">03 &nbsp; / &nbsp; Setup</p>
+          <h2 id="setup-title">Get <em>started.</em></h2>
+          <p>
+            The desktop extension works on its own. Mobile access is optional and off by default.
+          </p>
+        </div>
+        <div class="guide">
+          <details>
+            <summary>Install the GNOME extension</summary>
+            <p>
+              Download the extension ZIP from the
+              <a href="https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest"
+                >latest GNOME release</a
+              >
+              and follow the
+              <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#from-a-release"
+                >installation instructions</a
+              >. You’ll need GNOME Shell 45 to 51 and Python 3 for SQLite reads.
+            </p>
+            <p>
+              Sign in with your
+              <a
+                href="https://github.com/FranciscoKnebel/gnome-provider-limits#provider-dependencies"
+                >Provider’s tools</a
+              >, then open Preferences to add Monitors. Pick Pills, Gauges or Compact for the Status
+              Bar and Gauges, Cards or Compact for the Panel.
+            </p>
+          </details>
+          <details>
+            <summary>Check what each Provider reports</summary>
+            <p>
+              Codex and Claude show session and weekly limits. OpenCode Go adds a monthly window.
+              Grok/SuperGrok and Cursor report subscription credits. Google uses the Antigravity CLI
+              to read Gemini and third-party model quotas.
+            </p>
+            <p>
+              The extension reuses your existing sign-ins. By default it checks every 10 seconds
+              while usage changes and every 120 seconds once readings stabilize.
+            </p>
+          </details>
+          <details id="pair" open>
+            <summary>Pair an Android phone</summary>
+            <p>
+              Mobile is experimental. Build the
+              <a
+                href="https://github.com/FranciscoKnebel/gnome-provider-limits/tree/5c491820eec2cabee3bf92be796b123bc243cda5#from-source"
+                >extension with the Mobile tab</a
+              >
+              and the
+              <a
+                href="https://github.com/FranciscoKnebel/gnome-provider-limits/blob/5c491820eec2cabee3bf92be796b123bc243cda5/android/README.md#build-and-test"
+                >Android Client</a
+              >
+              from the same revision. Use Android 8 or later.
+            </p>
+            <p>
+              If a fresh clone lacks <code>android/gradlew</code>, run
+              <code>git fetch origin refs/pull/202/head</code> and
+              <code>git switch --detach FETCH_HEAD</code> before <code>npm ci</code>.
+            </p>
+            <p>
+              <strong>Use a trusted LAN or restrict access to a VPN.</strong> Local network mode
+              uses unencrypted HTTP on all IPv4 interfaces. The pairing address only tells the phone
+              where to connect.
+            </p>
+            <ol>
+              <li>
+                In <strong>Mobile</strong>, turn off <strong>Show on mobile</strong> for any Monitor
+                you want to hide. All paired devices share this selection.
+              </li>
+              <li>
+                Turn on <strong>Enable Mobile server</strong>. Change
+                <strong>This computer only</strong> to <strong>Local network</strong> and select a
+                reachable desktop address.
+              </li>
+              <li>
+                Select <strong>Generate pairing QR</strong>. Tap <strong>Scan QR code</strong> on
+                Android, check the address and confirm. The code works once and expires in 120
+                seconds.
+              </li>
+            </ol>
+            <a
+              href="https://github.com/FranciscoKnebel/gnome-provider-limits/blob/5c491820eec2cabee3bf92be796b123bc243cda5/api/remote-monitoring.md"
+              >Illustrated setup and troubleshooting</a
+            >
+          </details>
+          <details>
+            <summary>Add a home-screen widget</summary>
+            <p>
+              After pairing, find Provider Limits in the Android widget picker. Choose
+              <strong>Monitor widget</strong> or <strong>Monitor list widget</strong>, select
+              Monitors, theme and reset times, then save.
+            </p>
+            <p>
+              On Android 8 to 11, tap <strong>Next</strong> to page through the list. On Android 12
+              and later, scroll. <strong>Update</strong> fetches the latest desktop snapshot. Only
+              GNOME can start a Provider Refresh.
+            </p>
+          </details>
+          <details>
+            <summary>Stop sharing or revoke access</summary>
+            <p>
+              In <strong>Mobile</strong>, turn off the server to pause sharing and cancel a pending
+              QR. Pairings survive. Select <strong>Revoke</strong> under
+              <strong>Paired devices</strong> to block a phone’s next request.
+            </p>
+            <p>
+              A phone can retain older readings offline. Forgetting the server on Android clears
+              local data and widget associations. Revoke the device separately on GNOME.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="brand" href="#top"
+        ><img src="assets/icons/clock.svg" width="30" height="30" alt="" />Provider Limits</a
+      >
+      <a href="https://github.com/FranciscoKnebel/gnome-provider-limits/blob/main/README.md"
+        >Documentation</a
+      >
+      <a
+        href="https://github.com/FranciscoKnebel/gnome-provider-limits/blob/5c491820eec2cabee3bf92be796b123bc243cda5/api/README.md"
+        >Remote API</a
+      >
+      <a href="https://github.com/FranciscoKnebel/gnome-provider-limits/blob/main/LICENSE"
+        >GPL-3.0</a
+      >
+    </footer>
+  </body>
+</html>
