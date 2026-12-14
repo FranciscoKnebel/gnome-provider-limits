@@ -187,10 +187,35 @@ No Samsung device was available. One UI compatibility is unknown.
 The Pixel Launcher result above covers ordering and opening a Monitor.
 Physical TalkBack navigation in the launcher remains a separate check.
 
+## LG retest on December 14
+
+An optimized 0.1.3 test build from `905321e` replaced the separately
+signed 0.1.2 validation package on Android 12. The app retained its
+pairing and showed the Monitor list. The validation device record on
+the desktop had a recent authenticated request. The original 0.1.0 app
+and its launcher widgets remained separate.
+
+With TalkBack active, directional keyboard input moved the focus outline
+to the actions in the diagnostic preview and the Forget server dialog.
+Both dialogs were canceled. No report was shared or pairing removed.
+The accessibility settings were restored to their initial values.
+This checks the visible focus of actions, not speech quality or launcher
+gestures. The 156 inspected app log lines contained no pairing URI,
+Bearer header or credential-shaped string. No Mobile request entries
+were available in the desktop journal for this interval.
+
+The subsequent optimized 0.1.4 validation build includes the widget
+changes from `aeb9df8`. The installed test APK matched the archived
+0.1.3 build before the update. The new APK had the same signer. The
+app reopened the paired list. The original package version and widget
+bindings were unchanged. The launcher still hosted the original widgets,
+so the new layout remains unverified on this physical launcher.
+
 ## Remaining validation
 
-Follow the [widget trial procedure](widget-trial.md) for a new run with
-continuous server availability and a matched run without widgets.
+The maintainer deferred the matched battery comparison. If resumed,
+follow the [widget trial procedure](widget-trial.md) with continuous
+server availability and a matched run without widgets.
 Track validated reads, widget submissions and visible updates separately.
 Test a physical VPN connection and a desktop suspend and wake cycle.
 The [isolated journal check](mobile-review.md#follow-up-validation) covered
