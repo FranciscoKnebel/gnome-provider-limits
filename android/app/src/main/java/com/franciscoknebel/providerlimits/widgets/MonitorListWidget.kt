@@ -3,17 +3,12 @@ package com.franciscoknebel.providerlimits.widgets
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
-import android.text.format.DateUtils
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
-import com.franciscoknebel.providerlimits.ui.monitorHealthLabel
-import com.franciscoknebel.providerlimits.ui.monitorPercent
 import com.franciscoknebel.providerlimits.ui.monitorTime
-import java.text.DateFormat
-import java.util.Date
 import kotlin.math.roundToInt
 
 internal class MonitorListWidget : SnapshotWidgetProvider() {
@@ -99,7 +94,7 @@ private fun listViews(
         setViewVisibility(R.id.widget_list_empty, View.GONE)
         showRows(context, widgetId, rows, height, palette) { monitor ->
             listRow(context, snapshot, monitor, model.configuration?.showResetTime != false,
-                snapshot.stale || model.offline, palette)
+                model.offline, palette)
         }
     }
     showFooter(context, snapshot, model, palette)
@@ -201,47 +196,11 @@ private fun listRow(
     snapshot: WidgetSnapshot.Monitors,
     monitor: WidgetMonitor,
     showReset: Boolean,
-    stale: Boolean,
+    offline: Boolean,
     palette: WidgetPalette,
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list_row).apply {
-    val locale = context.resources.configuration.locales[0]
-    val clockSkewMillis = snapshot.clockSkewMillis
-    val health = monitorHealthLabel(monitor.status, monitor.severity)
-    val used = monitor.usedPercent
-    val percentage = used?.let { context.getString(R.string.monitors_used_percent, monitorPercent(it, locale)) }
-        ?: monitor.remainingPercent?.let { context.getString(R.string.widget_remaining_percent, monitorPercent(it, locale)) }
-    val resetAt = monitor.resetAt?.takeIf { showReset && monitor.remainingMillis != 0L }?.minus(clockSkewMillis)
-    val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
-    val updated = monitor.lastUpdated?.minus(clockSkewMillis)
-    val cached = stale || monitor.fromCache
-    val freshness = updated?.let { readingTime(context, it, cached) } ?: missingReading(context, snapshot.fetchedAt, cached)
-    widgetLine(R.id.widget_row_updated, freshness, if (cached) palette.accent else palette.muted)
-    widgetLine(R.id.widget_title, monitor.displayName, palette.text)
-    widgetLine(R.id.widget_percent, percentage, palette.text)
-    widgetLine(
-        R.id.widget_reset,
-        resetAt?.let { context.getString(R.string.widget_reset_at, shortWidgetTime(context, it)) } ?: resetDue,
-        palette.muted,
-    )
-    setInt(R.id.widget_health, "setColorFilter", palette.health(health))
-    palette.progress(this)
-    val progress = used ?: monitor.remainingPercent?.let { 100.0 - it }
-    setViewVisibility(R.id.widget_progress, if (progress == null) View.GONE else View.VISIBLE)
-    if (progress != null) setProgressBar(R.id.widget_progress, 1_000, (progress * 10).roundToInt(), false)
-    setContentDescription(
-        R.id.widget_list_row,
-        listOfNotNull(
-            monitor.displayName, context.getString(R.string.monitors_health, context.getString(health)), percentage,
-            resetAt?.let { context.getString(R.string.widget_reset_at, monitorTime(it, locale)) }, resetDue,
-            updated?.let {
-                context.getString(if (cached) R.string.widget_stale_at else R.string.monitors_updated, monitorTime(it, locale))
-            } ?: missingReading(context, snapshot.fetchedAt, cached, spoken = true),
-        ).joinToString(", "),
-    )
-}
-
-private fun shortWidgetTime(context: Context, timestamp: Long): String {
-    val locale = context.resources.configuration.locales[0]
-    return if (DateUtils.isToday(timestamp)) DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(timestamp))
-        else monitorTime(timestamp, locale)
+    val text = WidgetReading(context, monitor, snapshot, showReset, offline)
+    widgetLine(R.id.widget_row_updated, text.compactUpdated, if (text.stale) palette.accent else palette.muted)
+    bindReading(text, palette)
+    setContentDescription(R.id.widget_list_row, text.description)
 }

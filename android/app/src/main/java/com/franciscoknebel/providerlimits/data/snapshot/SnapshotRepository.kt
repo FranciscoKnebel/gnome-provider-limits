@@ -103,13 +103,7 @@ class SnapshotRepository(
         if (visible.value) refreshes.tryEmit(Unit)
     }
 
-    internal suspend fun refreshForWidget(): WidgetRefreshResult = try {
-        refreshBackgroundUsage()
-    } finally {
-        onUsageChanged()
-    }
-
-    private suspend fun refreshBackgroundUsage(): WidgetRefreshResult {
+    internal suspend fun refreshForWidget(): WidgetRefreshResult {
         val connection = withTimeoutOrNull(widgetTimeoutMillis) { widgetConnection.filterNotNull().first() }
             ?: return WidgetRefreshResult.Retry
         val session = connection.session ?: return WidgetRefreshResult.Completed
@@ -228,16 +222,7 @@ class SnapshotRepository(
                     session.api.usage(previous?.etag)
                 }
             } ?: return WidgetRefreshResult.Completed
-            val stored = updateUsage(session, previous, result)
-            if (forWidget && !stored) return WidgetRefreshResult.Retry
-            if (forWidget && (result is ApiResult.Success || (result is ApiResult.NotModified && previous != null))) {
-                return WidgetRefreshResult.Read
-            }
-            return when ((result as? ApiResult.Failure)?.error?.toProblem()) {
-                SnapshotProblem.Unreachable, SnapshotProblem.TimedOut, SnapshotProblem.RateLimited,
-                SnapshotProblem.ServerError, SnapshotProblem.AlreadyRefreshing -> WidgetRefreshResult.Retry
-                else -> WidgetRefreshResult.Completed
-            }
+            return updateUsage(session, previous, result)
         } finally {
             mutableState.update { it.copy(refreshing = false) }
             if (!forWidget) onUsageChanged()
@@ -248,7 +233,7 @@ class SnapshotRepository(
         session: Session,
         previous: UsageSnapshot?,
         result: ApiResult<UsageResponse>,
-    ): Boolean {
+    ): WidgetRefreshResult {
         val now = clock.wallTime()
         val snapshot = when (result) {
             is ApiResult.Success -> UsageSnapshot(
@@ -267,8 +252,14 @@ class SnapshotRepository(
             val problem = (result as? ApiResult.Failure)?.error?.toProblem()
                 ?: SnapshotProblem.InvalidResponse
             mutableState.update { it.copy(usage = unavailable(previous, problem)) }
-            return problem == SnapshotProblem.RateLimited ||
-                cacheOrNull { cache.markFailure(session.identity, problem) } != null
+            if (problem == SnapshotProblem.RateLimited) return WidgetRefreshResult.Retry
+            cacheOrNull { cache.markFailure(session.identity, problem) } ?: return WidgetRefreshResult.Retry
+            return when (problem) {
+                SnapshotProblem.Unreachable, SnapshotProblem.TimedOut, SnapshotProblem.ServerError,
+                SnapshotProblem.AlreadyRefreshing ->
+                    WidgetRefreshResult.Retry
+                else -> WidgetRefreshResult.Completed
+            }
         }
         val usage = if (snapshot.response.monitors.isEmpty()) UsageState.Empty(snapshot)
             else UsageState.Ready(snapshot)
@@ -290,7 +281,11 @@ class SnapshotRepository(
                 },
             )
         }
-        return cacheOrNull { cache.save(session.identity, snapshot) } != null
+        return when (cacheOrNull { cache.save(session.identity, snapshot) }) {
+            SnapshotSaveResult.Stored -> WidgetRefreshResult.Read
+            SnapshotSaveResult.TooLarge -> WidgetRefreshResult.Completed
+            null -> WidgetRefreshResult.Retry
+        }
     }
 
     private suspend fun observeInfo(session: Session) {

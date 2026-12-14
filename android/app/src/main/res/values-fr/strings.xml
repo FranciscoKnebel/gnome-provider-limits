@@ -131,4 +131,5 @@
     <string name="widget_cached_time">⚠ %1$s</string>
     <string name="widget_stale_snapshot">⚠ Capture %1$s</string>
     <string name="widget_no_reading">Aucune donnée</string>
+    <string name="snapshot_too_large">Trop de données. Partagez moins de moniteurs.</string>
 </resources>

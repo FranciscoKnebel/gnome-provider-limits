@@ -1378,3 +1378,7 @@ msgstr "⚠ Stand %1$s"
 #: android/app/src/main/res/values/strings.xml:133
 msgid "No reading"
 msgstr "Keine Daten"
+
+#: android/app/src/main/res/values/strings.xml:134
+msgid "Snapshot too large. Share fewer Monitors."
+msgstr "Zu viele Daten. Teile weniger Monitore."

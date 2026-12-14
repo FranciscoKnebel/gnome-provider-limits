@@ -49,9 +49,7 @@ internal fun widgetSnapshot(
     configuration ?: return WidgetSnapshot.Setup
     if (pairing.revoked) return WidgetSnapshot.Revoked
     val server = pairing.server ?: return WidgetSnapshot.Setup
-    if (configuration.serverId != server.serverId || configuration.deviceId != server.deviceId) {
-        return WidgetSnapshot.Setup
-    }
+    if (!configuration.matches(server)) return WidgetSnapshot.Setup
     val snapshot = stored?.snapshot ?: return WidgetSnapshot.Unavailable(stored?.problem)
     val byId = snapshot.response.monitors.associateBy(MonitorSummary::id)
     return WidgetSnapshot.Monitors(

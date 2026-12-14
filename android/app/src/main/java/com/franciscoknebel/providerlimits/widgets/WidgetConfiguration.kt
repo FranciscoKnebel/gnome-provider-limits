@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.apiJson
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
 import kotlinx.coroutines.flow.first
@@ -28,7 +29,9 @@ internal data class WidgetConfiguration(
     val fieldSelection: Map<String, List<String>> = emptyMap(),
     val theme: ThemeMode = ThemeMode.System,
     val showResetTime: Boolean = true,
-)
+) {
+    fun matches(server: PairedServer): Boolean = serverId == server.serverId && deviceId == server.deviceId
+}
 
 private val Context.widgetPreferences by preferencesDataStore(
     name = "widget_configuration",

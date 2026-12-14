@@ -2,6 +2,8 @@ package com.franciscoknebel.providerlimits.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,13 +29,13 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +51,9 @@ import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
 import com.franciscoknebel.providerlimits.data.snapshot.UsageState
+import com.franciscoknebel.providerlimits.ui.ListNotice
 import com.franciscoknebel.providerlimits.ui.ProviderLimitsTheme
+import com.franciscoknebel.providerlimits.ui.UsageNotice
 import com.franciscoknebel.providerlimits.ui.enableAppEdgeToEdge
 import com.franciscoknebel.providerlimits.ui.settings.ThemeSetting
 import com.franciscoknebel.providerlimits.ui.useDarkTheme
@@ -88,6 +92,7 @@ class WidgetSettingsActivity : ComponentActivity() {
                         server = state.server.takeUnless { state.usage == UsageState.Unauthorized },
                         loaded = state.sessionLoaded,
                         usage = state.usage,
+                        offline = state.server != null && isOffline(),
                         saved = saved,
                         defaults = defaults,
                         defaultTheme = settings.theme,
@@ -98,6 +103,26 @@ class WidgetSettingsActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    @Composable
+    private fun isOffline(): Boolean {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val offline by produceState(connectivity.activeNetwork == null, connectivity) {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    value = false
+                }
+
+                override fun onLost(network: Network) {
+                    value = true
+                }
+            }
+            connectivity.registerDefaultNetworkCallback(callback)
+            value = connectivity.activeNetwork == null
+            awaitDispose { connectivity.unregisterNetworkCallback(callback) }
+        }
+        return offline
     }
 
     override fun onStart() {
@@ -140,11 +165,12 @@ class WidgetSettingsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun WidgetSettings(
+internal fun WidgetSettings(
     kind: WidgetKind,
     server: PairedServer?,
     loaded: Boolean,
     usage: UsageState,
+    offline: Boolean,
     saved: WidgetConfiguration?,
     defaults: Set<String>,
     defaultTheme: ThemeMode,
@@ -152,7 +178,6 @@ private fun WidgetSettings(
     onRetry: () -> Unit,
     onSave: suspend (WidgetConfiguration) -> Boolean,
 ) {
-    val monitors = usage.snapshot?.response?.monitors.orEmpty()
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -165,9 +190,25 @@ private fun WidgetSettings(
                     Text(stringResource(R.string.widget_pair_first))
                     Button(onClick = onPair) { Text(stringResource(R.string.widget_open_app)) }
                 }
-                else -> ConfiguredWidgetSettings(
-                    kind, server, monitors, saved?.takeIf { it.matches(server) }, defaults, defaultTheme, onRetry, onSave,
-                )
+                else -> {
+                    val snapshot = usage.snapshot
+                    if (offline && (usage == UsageState.Loading || snapshot != null)) {
+                        ListNotice(
+                            title = R.string.widget_offline,
+                            message = snapshot?.let { R.string.snapshot_stale },
+                            timestamp = snapshot?.fetchedAt,
+                            onRetry = onRetry,
+                        )
+                    } else {
+                        UsageNotice(usage, onRetry)
+                    }
+                    val monitors = snapshot?.response?.monitors.orEmpty()
+                    if (monitors.isNotEmpty()) {
+                        ConfiguredWidgetSettings(
+                            kind, server, monitors, saved?.takeIf { it.matches(server) }, defaults, defaultTheme, onSave,
+                        )
+                    }
+                }
             }
         }
     }
@@ -181,7 +222,6 @@ private fun ConfiguredWidgetSettings(
     saved: WidgetConfiguration?,
     defaults: Set<String>,
     defaultTheme: ThemeMode,
-    onRetry: () -> Unit,
     onSave: suspend (WidgetConfiguration) -> Boolean,
 ) {
     var selected by rememberSaveable(server.serverId, server.deviceId) {
@@ -225,12 +265,8 @@ private fun ConfiguredWidgetSettings(
             selected = ArrayList(it)
         }
     }
-    if (selected.size != available.size && monitors.isNotEmpty()) {
+    if (selected.size != available.size) {
         Text(stringResource(if (kind == WidgetKind.Single) R.string.widget_selection_missing else R.string.widget_list_missing))
-    }
-    if (monitors.isEmpty()) {
-        Text(stringResource(R.string.monitors_empty))
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.monitors_retry)) }
     }
 
     Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.titleMedium)
