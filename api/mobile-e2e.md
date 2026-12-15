@@ -208,8 +208,42 @@ The subsequent optimized 0.1.4 validation build includes the widget
 changes from `aeb9df8`. The installed test APK matched the archived
 0.1.3 build before the update. The new APK had the same signer. The
 app reopened the paired list. The original package version and widget
-bindings were unchanged. The launcher still hosted the original widgets,
-so the new layout remains unverified on this physical launcher.
+bindings were unchanged. At that point, the launcher still hosted only
+the original widgets.
+
+## LG launcher and recovery on December 15
+
+The Android 12 LG launcher listed the original app as **Limites de
+Provedores** and **Provider Limits Test** on another page of the widget
+picker. Swipe horizontally to find the second entry. The installed test
+APK matched the archived 0.1.4 build byte for byte and passed signature
+and checksum checks. The original package was still at 0.1.0.
+
+The test app supplied a 3 by 2 list with four Monitors and a 2 by 2
+single Monitor widget on separate home screens. Both displayed reading
+times. Tapping the single widget and the second row of the list opened
+the matching Monitor details in the test package. The Android widget
+service reported both bindings under the validation application ID.
+
+With the phone still connected, the desktop Mobile listener was stopped
+for 4.1 seconds during a manual list update. The health endpoint was
+unreachable during the interruption and responded again after restoration.
+Both desktop pairing records remained registered.
+
+- Before the interruption, all four rows had timestamps and no stale
+  warning. After the failed read, all four retained their names and times
+  and displayed warnings. The list footer and accessibility descriptions
+  signaled stale data.
+- The single widget retained the first Monitor and its timestamp, with
+  a visible warning and stale accessibility description.
+- Without another tap, both widgets cleared their warnings within a minute.
+  The desktop recorded a new authenticated request from the test app.
+  This checks recovery from a stopped listener. The phone stayed online
+  and the desktop did not suspend.
+- The 33 test app log lines sampled during this exercise contained no
+  pairing URI, Bearer header or credential-shaped string. There were no
+  Mobile request lines in the desktop journal. The accessibility check
+  inspected labels and did not evaluate TalkBack speech or gestures.
 
 ## Remaining validation
 
