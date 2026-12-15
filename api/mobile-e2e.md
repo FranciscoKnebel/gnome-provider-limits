@@ -3,9 +3,10 @@
 Isolated validation for [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 used `4171123`, the head of the list widget implementation, on December 7, 2026. The physical LAN run used the stack at `a8d8ae7` on December 8, 2026.
 
-The [follow-up journal check](mobile-review.md#follow-up-validation) covers
-the isolated request logging item listed under remaining validation. The
-physical LG sample still lacks Mobile request lines.
+The [isolated Shell check](mobile-review.md#follow-up-validation) and the
+[LG USB check](#lg-usb-request-logging-on-december-15) captured request
+logs. The installed Shell journal still lacks Mobile request lines for
+the Android Client on the LAN.
 
 ## Test environment
 
@@ -187,14 +188,116 @@ No Samsung device was available. One UI compatibility is unknown.
 The Pixel Launcher result above covers ordering and opening a Monitor.
 Physical TalkBack navigation in the launcher remains a separate check.
 
+## LG retest on December 14
+
+An optimized 0.1.3 test build from `905321e` replaced the separately
+signed 0.1.2 validation package on Android 12. The app retained its
+pairing and showed the Monitor list. The validation device record on
+the desktop had a recent authenticated request. The original 0.1.0 app
+and its launcher widgets remained separate.
+
+With TalkBack active, directional keyboard input moved the focus outline
+to the actions in the diagnostic preview and the Forget server dialog.
+Both dialogs were canceled. No report was shared or pairing removed.
+The accessibility settings were restored to their initial values.
+This checks the visible focus of actions, not speech quality or launcher
+gestures. The 156 inspected app log lines contained no pairing URI,
+Bearer header or credential-shaped string. No Mobile request entries
+were available in the desktop journal for this interval.
+
+The subsequent optimized 0.1.4 validation build includes the widget
+changes from `aeb9df8`. The installed test APK matched the archived
+0.1.3 build before the update. The new APK had the same signer. The
+app reopened the paired list. The original package version and widget
+bindings were unchanged. At that point, the launcher still hosted only
+the original widgets.
+
+## LG launcher and recovery on December 15
+
+The Android 12 LG launcher listed the original app as **Limites de
+Provedores** and **Provider Limits Test** on another page of the widget
+picker. Swipe horizontally to find the second entry. The installed test
+APK matched the archived 0.1.4 build byte for byte and passed signature
+and checksum checks. The original package was still at 0.1.0.
+
+The test app supplied a 3 by 2 list with four Monitors and a 2 by 2
+single Monitor widget on separate home screens. Both displayed reading
+times. Tapping the single widget and the second row of the list opened
+the matching Monitor details in the test package. The Android widget
+service reported both bindings under the validation application ID.
+
+With the phone still connected, the desktop Mobile listener was stopped
+for 4.1 seconds during a manual list update. The health endpoint was
+unreachable during the interruption and responded again after restoration.
+Both desktop pairing records remained registered.
+
+- Before the interruption, all four rows had timestamps and no stale
+  warning. After the failed read, all four retained their names and times
+  and displayed warnings. The list footer and accessibility descriptions
+  signaled stale data.
+- The single widget retained the first Monitor and its timestamp, with
+  a visible warning and stale accessibility description.
+- Without another tap, both widgets cleared their warnings within a minute.
+  The desktop recorded a new authenticated request from the test app.
+  This checks recovery from a stopped listener. The phone stayed online
+  and the desktop did not suspend.
+- The 33 test app log lines sampled during this exercise contained no
+  pairing URI, Bearer header or credential-shaped string. There were no
+  Mobile request lines in the desktop journal. The accessibility check
+  inspected labels and did not evaluate TalkBack speech or gestures.
+
+## LG network loss and TalkBack on December 15
+
+The LG ran the optimized 0.1.4 test package. Wi-Fi and mobile data were
+disabled temporarily. Android reported no active default network. The
+initial list still showed the previous reading without a warning. After
+tapping **Update** while offline, all four rows and the single widget
+kept their Monitor names and reading times. Percentages remained visible.
+Each showed a warning and exposed the stale reading and loss of
+connectivity in its accessibility description. The list footer also marked the snapshot stale.
+
+Wi-Fi and mobile data were re-enabled after 14.5 seconds. Once Android had a default
+network again, both widgets cleared the warnings and offline descriptions
+without another tap. The original Wi-Fi, mobile data and airplane mode
+settings were verified. The test did not change the refresh schedule,
+clear battery statistics or measure battery cost.
+
+With TalkBack enabled, the visible focus outline matched each widget's
+outer bounds. Keyboard activation left the expected view, and an injected
+horizontal swipe changed the launcher page. The test stopped on each
+window change. The initial accessibility settings were restored. These
+checks do not establish focus order within the list, reliable activation
+by touch or spoken output. To finish on the device, use TalkBack gestures
+to visit each row and **Update**, listen for the Monitor name, usage,
+freshness and reset information, and confirm the selected detail opens.
+
+## LG USB request logging on December 15
+
+A temporary GJS process ran the Remote API from `ba31ac2` on loopback
+with in-memory GSettings and an empty Monitor fixture. The LG's Android
+shell sent requests over a temporary ADB reverse connection. The health
+check, pairing exchange and authenticated info, Monitor list and usage
+reads all returned HTTP 200. The process journal contained nine entries,
+including the five matching request records. The disposable Pairing Code,
+Mobile Device Token, Bearer prefix, authorization header, pairing URI and
+selected local path markers were absent. The connection was removed and
+the fixture discarded.
+
+The separate Android Client log sample during the network exercise
+contained 23 lines and no credential markers. The installed Shell journal
+had no Mobile request entries for that interval. The USB exercise used
+Android's shell to send HTTP requests. The installed Android Client and
+the live LAN listener were outside that exercise.
+
 ## Remaining validation
 
-Follow the [widget trial procedure](widget-trial.md) for a new run with
-continuous server availability and a matched run without widgets.
+The maintainer deferred the matched battery comparison. If resumed,
+follow the [widget trial procedure](widget-trial.md) with continuous
+server availability and a matched run without widgets.
 Track validated reads, widget submissions and visible updates separately.
 Test a physical VPN connection and a desktop suspend and wake cycle.
-The [isolated journal check](mobile-review.md#follow-up-validation) covered
-pairing and authenticated requests. Capture comparable evidence during
-the physical retest when Mobile request logging is available.
+Finish the on-device TalkBack checks above. Capture a journal sample
+with Mobile request lines from the installed Shell during Android Client
+use on the LAN when request logging is available.
 Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 open and link the completed evidence from the epic.
