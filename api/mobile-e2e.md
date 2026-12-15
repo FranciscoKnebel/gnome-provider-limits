@@ -3,9 +3,10 @@
 Isolated validation for [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 used `4171123`, the head of the list widget implementation, on December 7, 2026. The physical LAN run used the stack at `a8d8ae7` on December 8, 2026.
 
-The [follow-up journal check](mobile-review.md#follow-up-validation) covers
-the isolated request logging item listed under remaining validation. The
-physical LG sample still lacks Mobile request lines.
+The [isolated Shell check](mobile-review.md#follow-up-validation) and the
+[LG USB check](#lg-usb-request-logging-on-december-15) captured request
+logs. The installed Shell journal still lacks Mobile request lines for
+the Android Client on the LAN.
 
 ## Test environment
 
@@ -245,6 +246,49 @@ Both desktop pairing records remained registered.
   Mobile request lines in the desktop journal. The accessibility check
   inspected labels and did not evaluate TalkBack speech or gestures.
 
+## LG network loss and TalkBack on December 15
+
+The LG ran the optimized 0.1.4 test package. Wi-Fi and mobile data were
+disabled temporarily. Android reported no active default network. The
+initial list still showed the previous reading without a warning. After
+tapping **Update** while offline, all four rows and the single widget
+kept their Monitor names and reading times. Percentages remained visible.
+Each showed a warning and exposed the stale reading and loss of
+connectivity in its accessibility description. The list footer also marked the snapshot stale.
+
+Wi-Fi and mobile data were re-enabled after 14.5 seconds. Once Android had a default
+network again, both widgets cleared the warnings and offline descriptions
+without another tap. The original Wi-Fi, mobile data and airplane mode
+settings were verified. The test did not change the refresh schedule,
+clear battery statistics or measure battery cost.
+
+With TalkBack enabled, the visible focus outline matched each widget's
+outer bounds. Keyboard activation left the expected view, and an injected
+horizontal swipe changed the launcher page. The test stopped on each
+window change. The initial accessibility settings were restored. These
+checks do not establish focus order within the list, reliable activation
+by touch or spoken output. To finish on the device, use TalkBack gestures
+to visit each row and **Update**, listen for the Monitor name, usage,
+freshness and reset information, and confirm the selected detail opens.
+
+## LG USB request logging on December 15
+
+A temporary GJS process ran the Remote API from `ba31ac2` on loopback
+with in-memory GSettings and an empty Monitor fixture. The LG's Android
+shell sent requests over a temporary ADB reverse connection. The health
+check, pairing exchange and authenticated info, Monitor list and usage
+reads all returned HTTP 200. The process journal contained nine entries,
+including the five matching request records. The disposable Pairing Code,
+Mobile Device Token, Bearer prefix, authorization header, pairing URI and
+selected local path markers were absent. The connection was removed and
+the fixture discarded.
+
+The separate Android Client log sample during the network exercise
+contained 23 lines and no credential markers. The installed Shell journal
+had no Mobile request entries for that interval. The USB exercise used
+Android's shell to send HTTP requests. The installed Android Client and
+the live LAN listener were outside that exercise.
+
 ## Remaining validation
 
 The maintainer deferred the matched battery comparison. If resumed,
@@ -252,8 +296,8 @@ follow the [widget trial procedure](widget-trial.md) with continuous
 server availability and a matched run without widgets.
 Track validated reads, widget submissions and visible updates separately.
 Test a physical VPN connection and a desktop suspend and wake cycle.
-The [isolated journal check](mobile-review.md#follow-up-validation) covered
-pairing and authenticated requests. Capture comparable evidence during
-the physical retest when Mobile request logging is available.
+Finish the on-device TalkBack checks above. Capture a journal sample
+with Mobile request lines from the installed Shell during Android Client
+use on the LAN when request logging is available.
 Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 open and link the completed evidence from the epic.

@@ -85,8 +85,11 @@ the first render at or after that time if the desktop still reports that
 reset. Open the detail screen for a live countdown.
 
 The list widget’s **Update** button re-fetches the desktop snapshot, at most
-once every 30 seconds. When the desktop is unavailable, a widget can show
-saved data with a stale timestamp. **Pair again** opens QR setup after
+once every 30 seconds. Widgets check connectivity when they redraw.
+After a connection drops, the previous status may remain visible until
+the next update. Tap **Update** on the list to check both widgets.
+When the desktop is unavailable, a widget can show saved data with a
+stale timestamp. **Pair again** opens QR setup after
 revocation.
 
 ## Firewall and VPN

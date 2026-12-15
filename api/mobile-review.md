@@ -608,9 +608,13 @@ for the physical device results.
 For #103, #127 and #184, the [LG launcher retest](mobile-e2e.md#lg-launcher-and-recovery-on-december-15)
 confirmed that both widgets opened the expected details, preserved
 timestamps when the desktop listener was unavailable and recovered
-without another tap. Physical launcher speech and gestures, a phone
-without connectivity, the VPN and suspend exercises and a desktop
-journal sample with Mobile requests remain separate checks.
+without another tap. A [separate offline check](mobile-e2e.md#lg-network-loss-and-talkback-on-december-15)
+confirmed stale and offline labels after an update with no default network.
+TalkBack highlighted the two widgets. Row navigation and speech remain
+unverified. The [USB request check](mobile-e2e.md#lg-usb-request-logging-on-december-15)
+used a disposable pairing and captured five request records. The installed
+Shell journal during LAN use, physical VPN and actual desktop suspend and
+wake still need verification.
 
 ### Deferred work
 
