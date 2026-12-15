@@ -603,6 +603,15 @@ Android 11 widget service run passed with a temporary binding grant.
 These are emulator checks. See the [LG retest](mobile-e2e.md#lg-retest-on-december-14)
 for the physical device results.
 
+### Physical widget recovery on December 15
+
+For #103, #127 and #184, the [LG launcher retest](mobile-e2e.md#lg-launcher-and-recovery-on-december-15)
+confirmed that both widgets opened the expected details, preserved
+timestamps when the desktop listener was unavailable and recovered
+without another tap. Physical launcher speech and gestures, a phone
+without connectivity, the VPN and suspend exercises and a desktop
+journal sample with Mobile requests remain separate checks.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.
