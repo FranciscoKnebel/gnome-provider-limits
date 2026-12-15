@@ -30,7 +30,7 @@ belongs after #213.
 2. #155, #156, #158, #159, #160, #161, #162, #163, #164, #165 and #166.
 3. #167, #174, #190, #196, #199, #200, #204, #205 and #207.
 4. #208, #209, #210, #211, #212, #213, #202, #214, #215 and #216.
-5. The large text and pre-merge review follow-up on top of #216.
+5. #217 includes the large text fixes and physical LG checks.
 
 After approval, integrate from the bottom up into the integration branch.
 Retarget each next layer to that branch after its parent lands. Preserve
