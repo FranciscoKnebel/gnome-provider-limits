@@ -114,6 +114,18 @@ class HttpProviderLimitsApiTest {
     }
 
     @Test
+    fun aServiceUnavailableRetryHintCannotReplayAPairingCode() = runBlocking {
+        val request = ContractFixtures.decode("pair-request", PairRequest.serializer())
+        server.enqueue(MockResponse.Builder().code(503).addHeader("Retry-After", "0").build())
+        enqueue("pair-response")
+        val result = api.pair(request)
+        assertEquals(1, server.requestCount)
+        assertEquals(503, (failure(result) as ApiFailure.Http).status)
+        val sent = recordedRequest()
+        assertEquals(checkNotNull(sent.body).size.toString(), sent.headers["Content-Length"])
+    }
+
+    @Test
     fun aLostPairingResponseDoesNotReplayTheCode() = runBlocking {
         val request = ContractFixtures.decode("pair-request", PairRequest.serializer())
         server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build())

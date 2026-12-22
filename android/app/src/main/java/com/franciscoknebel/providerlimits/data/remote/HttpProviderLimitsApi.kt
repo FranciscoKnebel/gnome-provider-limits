@@ -19,9 +19,10 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody
+import okio.BufferedSink
 
 internal val apiJson = Json {
     ignoreUnknownKeys = true
@@ -49,7 +50,7 @@ class HttpProviderLimitsApi(
         get("health", etag, HealthResponse.serializer(), authenticated = false)
 
     override suspend fun pair(request: PairRequest): ApiResult<PairResponse> {
-        val body = apiJson.encodeToString(PairRequest.serializer(), request).toRequestBody(jsonMediaType)
+        val body = PairingBody(apiJson.encodeToString(PairRequest.serializer(), request).encodeToByteArray())
         val result = send(requestFor("pair").post(body).build(), PairResponse.serializer())
         if (result is ApiResult.Success && (
             !isIdentifier(result.value.deviceId) || !isIdentifier(result.value.serverId) ||
@@ -155,8 +156,16 @@ class HttpProviderLimitsApi(
         }
     }
 
+    private class PairingBody(private val bytes: ByteArray) : RequestBody() {
+        override fun isOneShot() = true
+        override fun contentType() = "application/json".toMediaType()
+        override fun contentLength() = bytes.size.toLong()
+        override fun writeTo(sink: BufferedSink) {
+            sink.write(bytes)
+        }
+    }
+
     private companion object {
-        val jsonMediaType = "application/json".toMediaType()
         val monitorId = Regex("[A-Za-z0-9_-]{1,1007}")
     }
 }
@@ -211,12 +220,18 @@ private fun Response.toFailure(): ApiFailure.Http {
         in 500..599 -> HttpFailureKind.ServerError
         else -> HttpFailureKind.UnexpectedStatus
     }
-    val errorCode = try {
-        body.readBounded(MAX_ERROR_BYTES)?.let { apiJson.decodeFromString(ErrorEnvelope.serializer(), it).error.code }
-    } catch (_: SerializationException) {
-        null
-    } catch (_: IOException) {
-        null
+    // These v1 outcomes are unambiguous from the headers. Never wait for their optional bodies.
+    val errorCode = when (code) {
+        401 -> ApiErrorCode.Unauthorized
+        404 -> ApiErrorCode.NotFound
+        429 -> if (request.method == "POST") ApiErrorCode.PairingRateLimited else ApiErrorCode.RateLimited
+        else -> try {
+            body.readBounded(MAX_ERROR_BYTES)?.let { apiJson.decodeFromString(ErrorEnvelope.serializer(), it).error.code }
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IOException) {
+            null
+        }
     }
     val retryAfter = if (code == 429) {
         header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
