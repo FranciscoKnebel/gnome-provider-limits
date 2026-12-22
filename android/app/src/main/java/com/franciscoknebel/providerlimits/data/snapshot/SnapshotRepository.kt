@@ -19,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -115,7 +117,8 @@ class SnapshotRepository(
             currentCoroutineContext().ensureActive()
             WidgetRefreshResult.Retry
         } finally {
-            refresh.cancel()
+            // The worker redraws from disk as soon as this call returns.
+            withContext(NonCancellable) { refresh.cancelAndJoin() }
         }
     }
 
@@ -187,6 +190,7 @@ class SnapshotRepository(
             coroutineScope {
                 launch { pollSnapshots(session) }
                 launch { observeDetail(session) }
+                launch { observeDetailAge() }
                 launch { observeInfo(session) }
             }
         }
@@ -314,6 +318,23 @@ class SnapshotRepository(
             if (!active) return@collectLatest
             request(session, fetch = { session.api.info() }) { result ->
                 if (result is ApiResult.Success) mutableState.update { it.copy(info = result.value) }
+            }
+        }
+    }
+
+    private suspend fun observeDetailAge() {
+        combine(state, mutablePollInterval) { current, seconds ->
+            current.detail?.snapshot?.takeUnless { it.stale }?.let {
+                deadline(it.fetchedAt, seconds * 1_000L)
+            }
+        }.distinctUntilChanged().collectLatest { expiresAt ->
+            if (expiresAt == null) return@collectLatest
+            delay(expiresAt - clock.wallTime())
+            mutableState.update { current ->
+                val detail = current.detail ?: return@update current
+                val reading = detail.snapshot ?: return@update current
+                if (deadline(reading.fetchedAt, mutablePollInterval.value * 1_000L) != expiresAt) return@update current
+                current.copy(detail = detail.copy(snapshot = reading.copy(stale = true)))
             }
         }
     }

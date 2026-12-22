@@ -139,7 +139,7 @@ class SnapshotCacheTest {
                     desktop.enqueue(MockResponse.Builder().body(usage).build())
                     assertEquals(WidgetRefreshResult.Read, repository.refreshForWidget())
                     val saved = checkNotNull(cache.readState(key).snapshot)
-                    for (invalid in listOf("-5", "105")) {
+                    for (invalid in listOf("-5", "105", "95")) {
                         desktop.enqueue(MockResponse.Builder().body(usage.replaceFirst("42.5", invalid)).build())
                         assertEquals(WidgetRefreshResult.Completed, repository.refreshForWidget())
                         assertTrue(repository.state.value.usage is UsageState.Stale)
