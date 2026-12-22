@@ -6,6 +6,7 @@ import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
 import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
+import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.PairRequest
 import com.franciscoknebel.providerlimits.data.remote.PairResponse
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
@@ -275,7 +276,8 @@ class SnapshotRepository(
                             snapshot = null,
                             problem = SnapshotProblem.NotFound,
                         )
-                        summary?.enabled == false -> detail.copy(summary = summary, snapshot = null)
+                        summary?.enabled == false || summary?.status == MonitorStatus.Pending ->
+                            detail.copy(summary = summary, snapshot = null)
                         else -> detail.copy(
                             summary = summary,
                             snapshot = detail.snapshot?.let { reading ->

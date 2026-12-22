@@ -7,6 +7,7 @@ import com.franciscoknebel.providerlimits.data.pairing.testCredential
 import com.franciscoknebel.providerlimits.data.remote.ContractFixtures
 import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
+import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
 import com.franciscoknebel.providerlimits.data.remote.apiJson
 import com.franciscoknebel.providerlimits.widgets.WidgetConfiguration
@@ -128,6 +129,19 @@ class SnapshotCacheTest {
     }
 
     @Test
+    fun invalidSavedMonitorsCannotReappearOnAnOfflineWidget() = runBlocking {
+        val invalid = response.monitors.first().copy(status = MonitorStatus.Pending)
+        useCache {
+            it.save(identity, snapshot.copy(response = response.copy(monitors = listOf(invalid))))
+            it.markFailure(identity, SnapshotProblem.RateLimited, 1234L)
+        }
+        useCache {
+            assertNull(it.readState(identity).snapshot)
+            assertEquals(StoredUsage(null, SnapshotProblem.RateLimited, 1234L), it.loadState(identity))
+        }
+    }
+
+    @Test
     fun invalidUsageLeavesTheLastGoodWidgetReadingStale() = runBlocking {
         MockWebServer().use { desktop ->
             desktop.start()
@@ -141,7 +155,11 @@ class SnapshotCacheTest {
                     val saved = checkNotNull(cache.readState(key).snapshot)
                     val invalidValues = listOf("-5", "105", "95").map { usage.replaceFirst("42.5", it) }
                     val invalidTime = usage.replaceFirst(response.serverTime.toString(), "-1")
-                    for (invalid in invalidValues + invalidTime) {
+                    val quotedTime = usage.replaceFirst(response.serverTime.toString(), "\"123\"")
+                    val pending = usage.replaceFirst("\"status\": \"ok\"", "\"status\": \"pending\"")
+                    val disabled = pending.replaceFirst("\"pending\"", "\"disabled\"")
+                        .replaceFirst("\"enabled\": true", "\"enabled\": false")
+                    for (invalid in invalidValues + listOf(invalidTime, quotedTime, pending, disabled)) {
                         desktop.enqueue(MockResponse.Builder().body(invalid).build())
                         assertEquals(WidgetRefreshResult.Completed, repository.refreshForWidget())
                         assertTrue(repository.state.value.usage is UsageState.Stale)

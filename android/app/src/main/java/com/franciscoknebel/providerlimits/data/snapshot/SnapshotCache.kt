@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.apiJson
+import com.franciscoknebel.providerlimits.data.remote.isValidSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -132,7 +133,7 @@ internal class PreferencesSnapshotCache(private val dataStore: DataStore<Prefere
 
     private fun Preferences.entry(): CacheEntry? = this[entryKey]?.let {
         if (it.toByteArray(Charsets.UTF_8).size <= maxCacheBytes) {
-            decode(it, CacheEntry.serializer())
+            decode(it, CacheEntry.serializer())?.takeIf { entry -> entry.snapshot.response.isValidSnapshot() }
         } else null
     }
 
