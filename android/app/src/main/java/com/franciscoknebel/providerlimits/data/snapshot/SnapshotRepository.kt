@@ -172,25 +172,11 @@ class SnapshotRepository(
         visible.collectLatest { active ->
             if (!active || session.unauthorized) return@collectLatest
 
-            mutableState.update { current ->
-                val now = clock.wallTime()
-                val interval = mutablePollInterval.value * 1_000L
-                val snapshot = current.usage.snapshot
-                val detail = current.detail
-                val reading = detail?.snapshot
-                current.copy(
-                    usage = if (snapshot != null && snapshot.ageAt(now) >= interval) {
-                        stale(snapshot, (current.usage as? UsageState.Stale)?.lastError)
-                    } else current.usage,
-                    detail = if (reading != null && now - reading.fetchedAt >= interval) {
-                        detail.copy(snapshot = reading.copy(stale = true))
-                    } else detail,
-                )
-            }
+            expireReadings()
             coroutineScope {
                 launch { pollSnapshots(session) }
                 launch { observeDetail(session) }
-                launch { observeDetailAge() }
+                launch { observeReadingAge() }
                 launch { observeInfo(session) }
             }
         }
@@ -208,7 +194,7 @@ class SnapshotRepository(
                     merge(refreshes, mutablePollInterval.drop(1)).first()
                 }
             }
-            session.detailRefreshes.tryEmit(Unit)
+            if (mutableState.value.detail?.refreshing != true) session.detailRefreshes.tryEmit(Unit)
         }
     }
 
@@ -267,7 +253,7 @@ class SnapshotRepository(
                 ?: SnapshotProblem.InvalidResponse
             mutableState.update { it.copy(usage = unavailable(previous, problem)) }
             if (problem == SnapshotProblem.RateLimited) return WidgetRefreshResult.Retry
-            cacheOrNull { cache.markFailure(session.identity, problem) } ?: return WidgetRefreshResult.Retry
+            persistFailure(session, problem) ?: return WidgetRefreshResult.Retry
             return when (problem) {
                 SnapshotProblem.Unreachable, SnapshotProblem.TimedOut, SnapshotProblem.ServerError,
                 SnapshotProblem.AlreadyRefreshing ->
@@ -322,20 +308,35 @@ class SnapshotRepository(
         }
     }
 
-    private suspend fun observeDetailAge() {
+    private suspend fun observeReadingAge() {
         combine(state, mutablePollInterval) { current, seconds ->
-            current.detail?.snapshot?.takeUnless { it.stale }?.let {
-                deadline(it.fetchedAt, seconds * 1_000L)
+            val usage = current.usage.takeUnless { it is UsageState.Stale }?.snapshot
+            val detail = current.detail?.snapshot?.takeUnless { it.stale }
+            listOfNotNull(usage?.fetchedAt, detail?.fetchedAt).minOrNull()?.let {
+                deadline(it, seconds * 1_000L)
             }
         }.distinctUntilChanged().collectLatest { expiresAt ->
             if (expiresAt == null) return@collectLatest
             delay(expiresAt - clock.wallTime())
-            mutableState.update { current ->
-                val detail = current.detail ?: return@update current
-                val reading = detail.snapshot ?: return@update current
-                if (deadline(reading.fetchedAt, mutablePollInterval.value * 1_000L) != expiresAt) return@update current
-                current.copy(detail = detail.copy(snapshot = reading.copy(stale = true)))
-            }
+            expireReadings()
+        }
+    }
+
+    private fun expireReadings() {
+        mutableState.update { current ->
+            val now = clock.wallTime()
+            val interval = mutablePollInterval.value * 1_000L
+            val snapshot = current.usage.snapshot
+            val detail = current.detail
+            val reading = detail?.snapshot
+            current.copy(
+                usage = if (snapshot != null && snapshot.ageAt(now) >= interval) {
+                    stale(snapshot, (current.usage as? UsageState.Stale)?.lastError)
+                } else current.usage,
+                detail = if (reading != null && now - reading.fetchedAt >= interval) {
+                    detail.copy(snapshot = reading.copy(stale = true))
+                } else detail,
+            )
         }
     }
 
@@ -464,17 +465,19 @@ class SnapshotRepository(
                 val seconds = failure.retryAfterSeconds ?: mutablePollInterval.value.toLong()
                 val millis = seconds.coerceIn(0L, Long.MAX_VALUE / 1_000L) * 1_000L
                 session.retryAt = deadline(clock.monotonicTime(), millis)
-                cacheOrNull {
-                    cache.markFailure(
-                        session.identity,
-                        SnapshotProblem.RateLimited,
-                        retryUntil = deadline(clock.wallTime(), millis),
-                    )
-                }
+                persistFailure(session, SnapshotProblem.RateLimited, deadline(clock.wallTime(), millis))
             }
             else -> Unit
         }
         return result
+    }
+
+    private suspend fun persistFailure(
+        session: Session,
+        problem: SnapshotProblem,
+        retryUntil: Long? = null,
+    ) = withContext(NonCancellable) {
+        cacheOrNull { cache.markFailure(session.identity, problem, retryUntil) }
     }
 
     private fun stale(snapshot: UsageSnapshot, problem: SnapshotProblem? = null): UsageState.Stale =

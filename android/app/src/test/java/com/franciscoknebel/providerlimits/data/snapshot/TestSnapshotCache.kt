@@ -4,6 +4,7 @@ internal class TestSnapshotCache : SnapshotCache {
     var entry: Pair<SnapshotIdentity, UsageSnapshot>? = null
     var failure: Pair<SnapshotIdentity, StoredUsage>? = null
     var beforeSave: suspend () -> Unit = {}
+    var beforeFailure: suspend () -> Unit = {}
     var beforeClear: suspend () -> Unit = {}
 
     override suspend fun loadState(identity: SnapshotIdentity): StoredUsage {
@@ -26,6 +27,7 @@ internal class TestSnapshotCache : SnapshotCache {
     }
 
     override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
+        beforeFailure()
         val previous = readState(identity)
         failure = identity to StoredUsage(problem = problem, retryUntil = retryUntil ?: previous.retryUntil)
     }

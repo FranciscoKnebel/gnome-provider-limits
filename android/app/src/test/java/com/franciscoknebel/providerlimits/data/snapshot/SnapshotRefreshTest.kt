@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,5 +75,65 @@ class SnapshotRefreshTest {
         advanceTimeBy(14_000)
         runCurrent()
         assertEquals(false, h.state.detail?.snapshot?.stale)
+        assertEquals(2, h.api.requestedDetails.size)
+        assertNull(h.state.detail?.problem)
+    }
+
+    @Test
+    fun settingsBackoffCannotExtendTheListFreshnessDeadline() = runTest {
+        val h = SnapshotHarness(this)
+        h.repository.setVisible(true)
+        runCurrent()
+        advanceTimeBy(29_000)
+        h.api.about = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 60))
+        h.repository.setSettingsVisible(true)
+        runCurrent()
+        assertEquals(1, h.api.infoReads)
+        h.repository.setSettingsVisible(false)
+        advanceTimeBy(59_000)
+        runCurrent()
+        assertTrue(h.state.usage is UsageState.Stale)
+        assertEquals(usage, h.state.usage.snapshot?.response)
+        assertEquals(1, h.api.validators.size)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(h.state.usage is UsageState.Ready)
+        assertEquals(2, h.api.validators.size)
+    }
+
+    @Test
+    fun cancellationCannotDropFailuresOrAllowEarlyRequestsAfterReopening() = runTest {
+        for (widget in listOf(true, false)) {
+            for (limited in listOf(true, false)) {
+                val h = SnapshotHarness(this)
+                assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+                val finish = CompletableDeferred<Unit>()
+                h.cache.beforeFailure = { finish.await() }
+                h.api.result = ApiResult.Failure(
+                    if (limited) ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 60)
+                    else ApiFailure.Network,
+                )
+                val worker = if (widget) launch { h.repository.refreshForWidget() } else null
+                if (!widget) h.repository.setVisible(true)
+                runCurrent()
+                if (widget) worker?.cancel() else h.repository.setVisible(false)
+                runCurrent()
+                finish.complete(Unit)
+                runCurrent()
+                worker?.join()
+
+                val problem = if (limited) SnapshotProblem.RateLimited else SnapshotProblem.Unreachable
+                assertEquals(problem, h.cache.failure?.second?.problem)
+                val reopened = SnapshotHarness(this, h.cache)
+                runCurrent()
+                assertEquals(problem, (reopened.state.usage as UsageState.Stale).lastError)
+                if (limited) {
+                    assertEquals(WidgetRefreshResult.Retry, reopened.repository.refreshForWidget())
+                    assertTrue(reopened.api.validators.isEmpty())
+                    advanceTimeBy(60_000)
+                    assertEquals(WidgetRefreshResult.Read, reopened.repository.refreshForWidget())
+                }
+            }
+        }
     }
 }
