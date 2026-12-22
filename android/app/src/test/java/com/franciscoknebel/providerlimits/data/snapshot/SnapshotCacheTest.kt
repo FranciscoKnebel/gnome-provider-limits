@@ -128,6 +128,29 @@ class SnapshotCacheTest {
     }
 
     @Test
+    fun invalidPercentagesLeaveTheLastGoodWidgetReadingStale() = runBlocking {
+        MockWebServer().use { desktop ->
+            desktop.start()
+            val server = PairedServer("server", desktop.url("/").toString().trimEnd('/'), "device", "Desktop")
+            val key = SnapshotIdentity(server, identity.appVersion)
+            val usage = ContractFixtures.read("usage")
+            useCache { cache ->
+                withRepository(server, cache) { repository ->
+                    desktop.enqueue(MockResponse.Builder().body(usage).build())
+                    assertEquals(WidgetRefreshResult.Read, repository.refreshForWidget())
+                    val saved = checkNotNull(cache.readState(key).snapshot)
+                    for (invalid in listOf("-5", "105")) {
+                        desktop.enqueue(MockResponse.Builder().body(usage.replaceFirst("42.5", invalid)).build())
+                        assertEquals(WidgetRefreshResult.Completed, repository.refreshForWidget())
+                        assertTrue(repository.state.value.usage is UsageState.Stale)
+                        assertEquals(StoredUsage(saved, SnapshotProblem.InvalidResponse), cache.readState(key))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun oversizedUsageReachesTheAppButWidgetsShowAnActionableErrorUntilRecovery() = runBlocking {
         val first = response.monitors.first()
         val large = response.copy(monitors = List(1_400) { first.copy(id = "monitor-$it") })
