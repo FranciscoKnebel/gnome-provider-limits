@@ -101,6 +101,8 @@ test("a malformed trial record cannot pass as a quiet control or disclose log da
     line(1, ""),
     line(1, "attempt").replace(" D ", " W "),
     line(1, "read").replace(/^\s*\S+/, "invalid-time"),
+    line(1, "tick").replace(/^\s*\S+/, "12:34:56.000"),
+    line(1, "tick").replace(" 456 D ", " bad:thread D "),
   ]) {
     for (const mode of ["control", "widgets"]) {
       assert.throws(() => widgetTrial(log(record), start, mode), {

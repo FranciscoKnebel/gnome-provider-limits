@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const events = ["tick", "attempt", "read", "no_read", "retry", "single", "list"];
-const trialRecord = /^(?:([^:]*)\s)?PLWidgetTrial\s*:(.*)$/;
+const trialRecord = /^(?:(.*?)\s)?PLWidgetTrial\s*:(.*)$/;
+const otherTag = /^\s*\S+\s+\d+\s+\d+\s+\S\s+[^:]+:/;
 const trialHeader = /^\s*(\d+\.\d+)\s+\d+\s+\d+\s+[DI]\s*$/;
 const day = 86400;
 
@@ -33,6 +34,7 @@ export function widgetTrial(log, startSeconds, mode = "widgets") {
     const match = trialRecord.exec(line);
     if (!match) continue;
     const [, header = "", message] = match;
+    if (otherTag.test(header)) continue;
     const timestamp = trialHeader.exec(header)?.[1];
     const at = Math.round(Number(timestamp) * 1000);
     if (!Number.isSafeInteger(at)) {
