@@ -211,7 +211,12 @@ const android = readAndroidLabels();
 function checkAndroidLabels(entries, code) {
   if (!entries) return;
   for (const [name, label] of Object.entries(android.en)) {
-    if (!entries.has(label) || (code && entries.get(label) !== android[code][name])) {
+    const translation = entries.get(label);
+    if (
+      !label.trim() ||
+      !entries.has(label) ||
+      (code && (!translation?.trim() || translation !== android[code][name]))
+    ) {
       console.error(
         `Android string "${name}" is missing or inconsistent in ${code ? code + ".po" : "the template"}`,
       );

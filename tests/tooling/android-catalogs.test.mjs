@@ -38,6 +38,15 @@ test("Android labels must match the template and each active translation", (t) =
   const valid = check();
   assert.equal(valid.status, 0, valid.stderr);
 
+  for (const blank of ["", "   "]) {
+    write(translated, label(blank));
+    write("src/po/pt_BR.po", catalog(blank));
+    const empty = check();
+    assert.equal(empty.status, 1);
+    assert.match(empty.stderr, /"next".*pt_BR\.po/);
+  }
+
+  write("src/po/pt_BR.po", catalog("Próximo e último"));
   write(translated, label("Próximo"));
   write("src/po/gnome-provider-limits.pot", catalog("").replace("Next & last", "Old label"));
   const drift = check();
