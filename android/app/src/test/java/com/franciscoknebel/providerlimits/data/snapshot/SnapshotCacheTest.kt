@@ -13,6 +13,7 @@ import com.franciscoknebel.providerlimits.widgets.WidgetConfiguration
 import com.franciscoknebel.providerlimits.widgets.WidgetSnapshot
 import com.franciscoknebel.providerlimits.widgets.widgetSnapshot
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -93,6 +94,40 @@ class SnapshotCacheTest {
     }
 
     @Test
+    fun slowErrorDetailsCannotDelayRevocationOrBackoffPastTheWidgetDeadline() = runBlocking {
+        MockWebServer().use { desktop ->
+            desktop.start()
+            val server = PairedServer("server", desktop.url("/").toString().trimEnd('/'), "device", "Desktop")
+            val key = SnapshotIdentity(server, identity.appVersion)
+            fun slowError(status: Int) = MockResponse.Builder().code(status)
+                .addHeader("Retry-After", "30").body("{}").bodyDelay(6, TimeUnit.SECONDS).build()
+            desktop.enqueue(slowError(401))
+            desktop.enqueue(slowError(429))
+            useCache { cache ->
+                cache.save(key, snapshot)
+                val revoked = mutableListOf<PairedServer>()
+                withRepository(server, cache, revoke = { revoked.add(it) }) { repository ->
+                    assertEquals(WidgetRefreshResult.Completed, repository.refreshForWidget())
+                    assertEquals(UsageState.Unauthorized, repository.state.value.usage)
+                    assertEquals(listOf(server), revoked)
+                    assertNull(cache.readState(key).snapshot)
+                }
+                withRepository(server, cache) { repository ->
+                    assertEquals(WidgetRefreshResult.Retry, repository.refreshForWidget())
+                    assertEquals(SnapshotProblem.RateLimited, cache.readState(key).problem)
+                    assertEquals(snapshot.fetchedAt + 30_000, cache.readState(key).retryUntil)
+                }
+            }
+            useCache { cache ->
+                withRepository(server, cache) { repository ->
+                    assertEquals(WidgetRefreshResult.Retry, repository.refreshForWidget())
+                    assertEquals(2, desktop.requestCount)
+                }
+            }
+        }
+    }
+
+    @Test
     fun oversizedUsageReachesTheAppButWidgetsShowAnActionableErrorUntilRecovery() = runBlocking {
         val first = response.monitors.first()
         val large = response.copy(monitors = List(1_400) { first.copy(id = "monitor-$it") })
@@ -128,13 +163,14 @@ class SnapshotCacheTest {
     private suspend fun withRepository(
         server: PairedServer,
         cache: SnapshotCache,
+        revoke: suspend (PairedServer) -> Unit = { error("Unexpected revocation") },
         test: suspend (SnapshotRepository) -> Unit,
     ) {
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         try {
             val api = HttpProviderLimitsApi(checkNotNull(RemoteOrigin.parse(server.baseUrl))) { testCredential() }
             val repository = SnapshotRepository(
-                scope, flowOf(server), { api }, { error("Unexpected revocation") }, cache, identity.appVersion,
+                scope, flowOf(server), { api }, revoke, cache, identity.appVersion,
                 object : SnapshotClock {
                     override fun wallTime() = snapshot.fetchedAt
                     override fun monotonicTime() = 0L
