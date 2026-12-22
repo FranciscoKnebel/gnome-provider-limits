@@ -4,11 +4,15 @@ The Android Client is a single Kotlin and Jetpack Compose application module
 with package and application ID `com.franciscoknebel.providerlimits`. The minimum
 SDK is 26. The compile and target SDK are 36.
 
-To pair, open **Mobile** in the extension preferences, enable the server and
-generate a QR. Tap **Scan QR code** in the app, allow camera access, and confirm
-the desktop address. Use a trusted LAN or a VPN. After pairing, the app opens
-the Monitor list. The phone fetches the desktop's existing snapshot while the
-app is visible. Pull down to fetch the latest snapshot. A fetch reads the
+To [pair a phone](../api/remote-monitoring.md#enable-the-server-and-check-the-address),
+use a trusted LAN or restrict access to a VPN. Open **Mobile** in the extension
+preferences, turn on **Enable Mobile server** and set **Network scope** to
+**Local network**. Under **Pairing address**, select the desktop IPv4 address
+the phone can reach. Choose **Generate pairing QR**. Tap **Scan QR code** in
+the app, allow camera access and confirm the desktop address.
+
+After pairing, the app opens the Monitor list. The phone fetches the desktop's
+existing snapshot while the app is visible. Pull down to fetch the latest snapshot. A fetch reads the
 Remote API and does not start a Provider Refresh.
 
 Settings can switch between System, Light and Dark, re-pair, or forget the

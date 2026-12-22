@@ -1,8 +1,13 @@
 Provider Limits for Android pairs with the GNOME extension through a QR code.
 It displays Monitor snapshots and provides home-screen widgets.
 
-Enable mobile access in the extension's Mobile tab and use a trusted LAN or
-VPN. The app reads snapshots. Provider configuration and Refresh stay on the
+Use a trusted LAN or restrict access to a VPN. In the extension's **Mobile**
+tab, turn on **Enable Mobile server** and set **Network scope** to **Local
+network**. Select a desktop IPv4 address the phone can reach under **Pairing
+address**, then generate the QR and scan it with the app. See the
+[illustrated setup guide](https://github.com/FranciscoKnebel/gnome-provider-limits/blob/main/api/remote-monitoring.md#enable-the-server-and-check-the-address).
+
+The app reads snapshots. Provider configuration and Refresh stay on the
 desktop. Each paired device has a revocable credential stored with Android
 Keystore protection.
 
