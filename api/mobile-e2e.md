@@ -186,7 +186,8 @@ On December 14, 2026, the maintainer removed Samsung One UI from the v1
 acceptance matrix for [#126](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/126).
 No Samsung device was available. One UI compatibility is unknown.
 The Pixel Launcher result above covers ordering and opening a Monitor.
-Physical TalkBack navigation in the launcher remains a separate check.
+See the [December 22 LG check](#lg-list-navigation-and-lan-logs-on-december-22)
+for the maintainer's TalkBack approval on the physical device.
 
 ## LG retest on December 14
 
@@ -267,9 +268,8 @@ outer bounds. Keyboard activation left the expected view, and an injected
 horizontal swipe changed the launcher page. The test stopped on each
 window change. The initial accessibility settings were restored. These
 checks do not establish focus order within the list, reliable activation
-by touch or spoken output. To finish on the device, use TalkBack gestures
-to visit each row and **Update**, listen for the Monitor name, usage,
-freshness and reset information, and confirm the selected detail opens.
+by touch or spoken output. The [subsequent LG check](#lg-list-navigation-and-lan-logs-on-december-22)
+records the maintainer's assessment.
 
 ## LG USB request logging on December 15
 
@@ -302,9 +302,12 @@ With TalkBack off, ADB taps on each of the four list rows opened the
 matching Monitor detail. Returning home restored the list each time.
 Each row's accessibility description included its Monitor name, usage,
 update time and reset information. The 12-hour descriptions matched
-the 24-hour update times on screen after conversion. This checks the
-existing build's labels and tap targets. TalkBack focus, gestures and
-speech still need an on-device check.
+the 24-hour update times on screen after conversion.
+
+The maintainer then tested TalkBack on the LG, reported that it worked
+well and approved the launcher check. This approval covers the existing
+validation build. The automated checks above measured labels and tap
+targets only.
 
 The two Android Client log samples contained 25 and 12 lines. Neither
 sample contained a Bearer header, pairing URI, token-shaped value or
@@ -331,8 +334,9 @@ Track validated reads, widget submissions and visible updates separately.
 
 The maintainer deferred physical VPN testing for this round. The
 WireGuard result above covers the isolated setup. Suspend and resume
-the desktop. Finish the on-device TalkBack checks. Capture a journal sample
-with Mobile request lines from the installed Shell during Android Client
-use on the LAN when request logging is available.
+the desktop and verify that cached readings show their original times
+and recover without another tap. Capture a journal sample with Mobile
+request lines from the installed Shell during Android Client use on the
+LAN when request logging is available.
 Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 open and link the completed evidence from the epic.
