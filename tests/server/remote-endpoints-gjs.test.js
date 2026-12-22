@@ -31,7 +31,11 @@ function snapshotFixture() {
     shortDisplayName: "acct_example",
   });
   const pending = monitor("pending", { displayName: "Codex-work" });
-  const disabled = monitor("disabled", { enabled: false });
+  const disabled = monitor("disabled", {
+    enabled: false,
+    displayName: "Codex_user-test",
+    shortDisplayName: "CX_user-test",
+  });
   const hidden = monitor("hidden", { mobileVisible: false });
   const monitors = new Map([active, pending, disabled, hidden].map((item) => [item.id, item]));
   let refreshes = 0;
@@ -154,12 +158,16 @@ export async function run() {
   };
 
   await test("redacts account identifiers in both names on every Monitor route", async (_http, get) => {
-    for (const path of [MONITORS, USAGE, `${MONITORS}/active`]) {
+    for (const path of [MONITORS, USAGE, `${MONITORS}/active`, `${MONITORS}/disabled`]) {
       const { body } = await get(path);
-      const active = body.monitor ?? body.monitors[0];
-      assertEqual(active.displayName, "<redacted>");
-      assertEqual(active.shortDisplayName, "<redacted>");
-      if (body.monitors) assertEqual(body.monitors[1].displayName, "Codex-work");
+      for (const item of body.monitors ?? [body.monitor]) {
+        if (item.id === "pending") {
+          assertEqual(item.displayName, "Codex-work");
+          continue;
+        }
+        assertEqual(item.displayName, "<redacted>");
+        assertEqual(item.shortDisplayName, "<redacted>");
+      }
     }
   });
 
