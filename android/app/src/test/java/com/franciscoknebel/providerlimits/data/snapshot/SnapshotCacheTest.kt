@@ -159,7 +159,13 @@ class SnapshotCacheTest {
                     val pending = usage.replaceFirst("\"status\": \"ok\"", "\"status\": \"pending\"")
                     val disabled = pending.replaceFirst("\"pending\"", "\"disabled\"")
                         .replaceFirst("\"enabled\": true", "\"enabled\": false")
-                    for (invalid in invalidValues + listOf(invalidTime, quotedTime, pending, disabled)) {
+                    val malformed = listOf(
+                        usage.replaceFirst(response.serverTime.toString(), "1e"),
+                        usage.replaceFirst(response.serverTime.toString(), "18446744073709551616"),
+                        usage.replaceFirst("\"apiVersion\": 1", "\"apiVersion\": 18446744073709551617"),
+                        usage.replaceFirst("\"enabled\": true", "\"enabled\": TRUE"),
+                    )
+                    for (invalid in invalidValues + malformed + listOf(invalidTime, quotedTime, pending, disabled)) {
                         desktop.enqueue(MockResponse.Builder().body(invalid).build())
                         assertEquals(WidgetRefreshResult.Completed, repository.refreshForWidget())
                         assertTrue(repository.state.value.usage is UsageState.Stale)

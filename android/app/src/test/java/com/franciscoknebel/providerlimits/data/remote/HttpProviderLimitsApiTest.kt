@@ -322,6 +322,44 @@ class HttpProviderLimitsApiTest {
     }
 
     @Test
+    fun malformedScalarsAndOverflowCannotBecomeValidReadings() = runBlocking {
+        val body = ContractFixtures.read("usage")
+        val replacements = mapOf(
+            "serverTime" to listOf("1e", "1e+", "1.5", "01", "+1", "18446744073709551616", "9223372036854775808", "1e40"),
+            "apiVersion" to listOf("18446744073709551617", "4294967297", "01"),
+            "enabled" to listOf("TRUE", "True", "1"),
+            "fromCache" to listOf("FALSE", "False", "0"),
+            "usedPercent" to listOf("+42.5", "042.5", "42.5f", "42.5e", "4.25e1."),
+        )
+        for ((field, tokens) in replacements) {
+            val original = Regex("""("$field": )([0-9.]+|true|false)""")
+            for (token in tokens) {
+                val payload = body.replaceFirst(original, "$1" + token)
+                assertTrue(payload.contains(""""$field": $token,"""))
+                server.enqueue(MockResponse.Builder().body(payload).build())
+                assertEquals("$field=$token", ApiResult.Failure(ApiFailure.InvalidResponse), api.usage())
+            }
+        }
+        for (token in listOf("TRUE", "042.5", "+42.5", "42.5f")) {
+            val detail = ContractFixtures.read("monitor").replaceFirst(""""value": 42.5""", """"value": $token""")
+            assertTrue(detail.contains(""""value": $token"""))
+            server.enqueue(MockResponse.Builder().body(detail).build())
+            assertEquals(ApiResult.Failure(ApiFailure.InvalidResponse), api.monitor("legacy-codex"))
+        }
+    }
+
+    @Test
+    fun validNumericExponentsPreserveExactIntegerValues() = runBlocking {
+        val body = ContractFixtures.read("usage")
+            .replaceFirst("1764960000000", "1.76496e12")
+            .replaceFirst("42.5", "4.25E+1")
+        server.enqueue(MockResponse.Builder().body(body).build())
+        assertEquals(ContractFixtures.decode("usage", MonitorsResponse.serializer()), success(api.usage()))
+        assertEquals(Long.MAX_VALUE, apiJson.decodeFromString(ApiLongSerializer, Long.MAX_VALUE.toString()))
+        assertEquals(Long.MIN_VALUE, apiJson.decodeFromString(ApiLongSerializer, Long.MIN_VALUE.toString()))
+    }
+
+    @Test
     fun pendingAndDisabledMonitorsCannotCarryReadings() = runBlocking {
         val usage = ContractFixtures.decode("usage", MonitorsResponse.serializer())
         val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
