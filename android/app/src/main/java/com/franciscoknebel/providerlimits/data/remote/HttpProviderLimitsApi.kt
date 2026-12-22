@@ -8,6 +8,7 @@ import java.security.GeneralSecurityException
 import java.security.ProviderException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
@@ -115,16 +116,27 @@ class HttpProviderLimitsApi(
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val result = try {
-                    response.use { readResponse(it, serializer) }
-                } catch (_: SerializationException) {
-                    ApiResult.Failure(ApiFailure.InvalidResponse)
-                } catch (error: IOException) {
-                    networkFailure(error)
-                }
-                continuation.resume(result)
+                deliverResponse(response, serializer) { continuation.resume(it) }
             }
         })
+    }
+
+    internal fun <T : VersionedResponse> deliverResponse(
+        response: Response,
+        serializer: DeserializationStrategy<T>,
+        deliver: (ApiResult<T>) -> Unit,
+    ) {
+        response.use {
+            val result = try {
+                readResponse(it, serializer)
+            } catch (_: SerializationException) {
+                ApiResult.Failure(ApiFailure.InvalidResponse)
+            } catch (error: IOException) {
+                networkFailure(error)
+            }
+            // Closing an unread body may block past the widget request deadline.
+            deliver(result)
+        }
     }
 
     private fun <T : VersionedResponse> readResponse(
@@ -184,7 +196,10 @@ private fun ResponseBody.readBounded(limit: Long): String? {
 }
 
 private fun PrimaryField?.isValid(): Boolean =
-    this == null || (usedPercent in 0.0..100.0 && remainingPercent in 0.0..100.0)
+    this == null || (
+        usedPercent in 0.0..100.0 && remainingPercent in 0.0..100.0 &&
+            abs(usedPercent + remainingPercent - 100.0) <= 1e-9
+        )
 
 private fun usableETag(value: String): Boolean {
     if (value.length > 1024) return false

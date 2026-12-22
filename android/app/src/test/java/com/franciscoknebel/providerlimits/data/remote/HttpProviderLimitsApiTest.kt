@@ -6,6 +6,10 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +20,7 @@ import org.junit.Test
 
 class HttpProviderLimitsApiTest {
     private lateinit var server: MockWebServer
-    private lateinit var api: ProviderLimitsApi
+    private lateinit var api: HttpProviderLimitsApi
     private val paired = ContractFixtures.decode("pair-response", PairResponse.serializer())
     private var token: String? = paired.deviceToken
     private var tokenReads = 0
@@ -248,7 +252,7 @@ class HttpProviderLimitsApiTest {
     @Test
     fun invalidPrimaryPercentagesAreRejectedOnEveryMonitorRoute() = runBlocking {
         for (field in listOf("42.5", "57.5")) {
-            for (invalid in listOf("-0.01", "100.01")) {
+            for (invalid in listOf("-0.01", "100.01", "95")) {
                 for (name in listOf("usage", "monitors", "monitor")) {
                     val body = ContractFixtures.read(name).replaceFirst(field, invalid)
                     server.enqueue(MockResponse.Builder().body(body).build())
@@ -269,6 +273,34 @@ class HttpProviderLimitsApiTest {
             val json = ContractFixtures.read("usage").replace("legacy-claude", replacement)
             server.enqueue(MockResponse.Builder().body(json).build())
             assertEquals(ApiFailure.InvalidResponse, failure(api.usage()))
+        }
+    }
+
+    @Test
+    fun definitiveErrorsReachTheCallerBeforeOkHttpDiscardsUnreadBytes() {
+        for (status in listOf(401, 404, 429)) {
+            var closed = false
+            val body = object : ResponseBody() {
+                override fun contentLength() = 2L
+                override fun contentType() = null
+                override fun source(): Nothing = error("Must not read the optional error body")
+                override fun close() { closed = true }
+            }
+            val response = Response.Builder()
+                .request(Request.Builder().url(server.url("/")).build())
+                .protocol(Protocol.HTTP_1_1)
+                .code(status)
+                .message("Error")
+                .body(body)
+                .build()
+            var delivered = false
+            api.deliverResponse(response, MonitorsResponse.serializer()) {
+                assertFalse(closed)
+                assertEquals(status, (failure(it) as ApiFailure.Http).status)
+                delivered = true
+            }
+            assertTrue(delivered)
+            assertTrue(closed)
         }
     }
 
