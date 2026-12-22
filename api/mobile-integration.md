@@ -38,10 +38,11 @@ intermediate ancestry with merge commits. Retain the source branches until
 all dependents have been retargeted. Stop if a diff reintroduces earlier
 changes, GitHub dismisses a review, a check fails or a base changes.
 
-The #167 branch predates the LG evidence commit `6cf7fa1` on #166.
-The ordered merge simulation preserved that evidence through #174 and
-matched the reviewed tree again at #190. Combining the tip directly with
-#166 can conflict in `api/mobile-e2e.md`. Rehearse again if any head moves.
+The December 22 rebase carried the LG evidence commit `6cf7fa1` from
+#166 into #167 and every later branch. The original #190 had already
+incorporated those measurements. Verify that #166 is an ancestor of
+#167 and that the LG trial appears once in `api/mobile-e2e.md`.
+Rehearse again if any head moves.
 
 Use a final pull request from the integration branch to `main`. Review
 the entire diff, compare its proposed tree to the reviewed tree, run CI
