@@ -246,6 +246,24 @@ class HttpProviderLimitsApiTest {
     }
 
     @Test
+    fun invalidPrimaryPercentagesAreRejectedOnEveryMonitorRoute() = runBlocking {
+        for (field in listOf("42.5", "57.5")) {
+            for (invalid in listOf("-0.01", "100.01")) {
+                for (name in listOf("usage", "monitors", "monitor")) {
+                    val body = ContractFixtures.read(name).replaceFirst(field, invalid)
+                    server.enqueue(MockResponse.Builder().body(body).build())
+                    val result = when (name) {
+                        "usage" -> api.usage()
+                        "monitors" -> api.monitors()
+                        else -> api.monitor("legacy-codex")
+                    }
+                    assertEquals(ApiFailure.InvalidResponse, failure(result))
+                }
+            }
+        }
+    }
+
+    @Test
     fun invalidOrDuplicateMonitorIdsAreRejectedBeforeCaching() = runBlocking {
         for (replacement in listOf("legacy-codex", "bad/id", "x".repeat(1008))) {
             val json = ContractFixtures.read("usage").replace("legacy-claude", replacement)
