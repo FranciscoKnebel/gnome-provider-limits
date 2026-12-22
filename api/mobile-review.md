@@ -156,7 +156,7 @@ or imply that a branch has merged.
 | #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
 | #125  | An earlier Android 16 host run covered compact and wide layouts, launcher restart, reboot, offline data, hidden Monitor and QR recovery. See #184 for the design change.                      |
 | #126  | Pixel Launcher preserved order and opened the selected Monitor. See [launcher scope](mobile-e2e.md#launcher-scope).                                                                           |
-| #127  | [LG and isolated results](mobile-e2e.md) plus journal check below. Repeat with uninterrupted service, direct observations and a no-widget control. Physical VPN and real suspend remain open. |
+| #127  | [LG and isolated results](mobile-e2e.md) plus journal check below. Physical VPN and matched battery runs are deferred. Suspend and wake, LAN request logs and on-device TalkBack remain open. |
 | #128  | R8, local signing, checksum and backup exclusions checked. Tag, production signing and GitHub Release remain pending.                                                                         |
 | #129  | Implementation reviewed against ADR-0025. Final approval depends on #127 and #128.                                                                                                            |
 | #137  | Local QR encoder, reference decoding and physical camera scan exercised.                                                                                                                      |
@@ -615,6 +615,16 @@ unverified. The [USB request check](mobile-e2e.md#lg-usb-request-logging-on-dece
 used a disposable pairing and captured five request records. The installed
 Shell journal during LAN use, physical VPN and actual desktop suspend and
 wake still need verification.
+
+### Physical LG follow-up on December 22
+
+The [LG list and LAN checks](mobile-e2e.md#lg-list-navigation-and-lan-logs-on-december-22)
+verified all four row targets and their accessibility descriptions on
+the existing test build. Neither sample from the installed Shell journal
+contained a Mobile request line. The separate loopback logs cover the
+installed server code and the reviewed source. Physical VPN testing is deferred
+for this round. See the [remaining checks](mobile-e2e.md#remaining-validation)
+for the limits of this evidence.
 
 ### Deferred work
 

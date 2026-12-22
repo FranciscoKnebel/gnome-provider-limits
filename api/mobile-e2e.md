@@ -289,14 +289,49 @@ had no Mobile request entries for that interval. The USB exercise used
 Android's shell to send HTTP requests. The installed Android Client and
 the live LAN listener were outside that exercise.
 
+## LG list navigation and LAN logs on December 22
+
+The LG LM-K520 ran Android 12 and the existing 0.1.4 validation build.
+The phone and the Fedora 45 desktop shared an IPv4 subnet. GNOME Shell
+51.2 ran the installed 0.5.0 extension with LAN access enabled. The
+phone received HTTP 200 from the health endpoint. During a separate
+**Update** and detail check, the desktop recorded a new authenticated
+read. The Shell process stayed up.
+
+With TalkBack off, ADB taps on each of the four list rows opened the
+matching Monitor detail. Returning home restored the list each time.
+Each row's accessibility description included its Monitor name, usage,
+update time and reset information. The 12-hour descriptions matched
+the 24-hour update times on screen after conversion. This checks the
+existing build's labels and tap targets. TalkBack focus, gestures and
+speech still need an on-device check.
+
+The two Android Client log samples contained 25 and 12 lines. Neither
+sample contained a Bearer header, pairing URI, token-shaped value or
+the selected Provider path markers. The Shell service journal had no
+entries during either sample. These runs cannot establish what the
+installed Shell logs for LAN requests.
+
+Two isolated GJS processes ran the installed server modules and the
+modules built from `f192a99`, respectively. Each used in-memory settings,
+a disposable pairing and loopback. Each journal captured six Mobile
+requests with debug logging enabled. Health, pairing, info, Monitors
+and usage returned 200. An info request with credentials in the query
+and no authorization header returned 401. The request lines contained
+only the method, route, status and duration after the log prefix. The
+in-memory log checks also verified that the Pairing Code, Mobile Device
+Token and test cookie were absent.
+
 ## Remaining validation
 
 The maintainer deferred the matched battery comparison. If resumed,
 follow the [widget trial procedure](widget-trial.md) with continuous
 server availability and a matched run without widgets.
 Track validated reads, widget submissions and visible updates separately.
-Test a physical VPN connection and a desktop suspend and wake cycle.
-Finish the on-device TalkBack checks above. Capture a journal sample
+
+The maintainer deferred physical VPN testing for this round. The
+WireGuard result above covers the isolated setup. Suspend and resume
+the desktop. Finish the on-device TalkBack checks. Capture a journal sample
 with Mobile request lines from the installed Shell during Android Client
 use on the LAN when request logging is available.
 Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
