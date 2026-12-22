@@ -304,10 +304,10 @@ Each row's accessibility description included its Monitor name, usage,
 update time and reset information. The 12-hour descriptions matched
 the 24-hour update times on screen after conversion.
 
-The maintainer then tested TalkBack on the LG, reported that it worked
-well and approved the launcher check. This approval covers the existing
-validation build. The automated checks above measured labels and tap
-targets only.
+In a separate manual TalkBack check, the maintainer confirmed that
+focus reached all four rows and **Update**. TalkBack read the full
+descriptions, and activating a row opened the correct Monitor detail.
+The maintainer approved the launcher check on the LG validation build.
 
 The two Android Client log samples contained 25 and 12 lines. Neither
 sample contained a Bearer header, pairing URI, token-shaped value or
