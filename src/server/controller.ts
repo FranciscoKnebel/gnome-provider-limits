@@ -77,7 +77,9 @@ export class RemoteApiController {
     if (route.path === "/api/v1/pair") {
       const [contentType] = headers.get_content_type();
       const bytes =
-        contentType === "application/json" ? (body?.flatten().get_data() ?? null) : null;
+        contentType?.toLowerCase() === "application/json"
+          ? (body?.flatten().get_data() ?? null)
+          : null;
       return auth.pair(
         bytes,
         this._settings.get_string("mobile-server-id"),

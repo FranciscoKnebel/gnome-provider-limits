@@ -80,6 +80,17 @@ export async function run() {
     }
   });
 
+  await test("pairing accepts JSON media types case-insensitively and requires JSON", async ({
+    http,
+    issueQr,
+  }) => {
+    const body = JSON.stringify({ ...IDENTITY, code: issueQr() });
+    const post = (contentType) => http({ path: PAIR, method: "POST", contentType, body });
+    assertError(await post(null), 400, "invalid_pairing_code");
+    assertError(await post("text/plain"), 400, "invalid_pairing_code");
+    assertEqual((await post("Application/JSON; charset=utf-8")).status, 200);
+  });
+
   await test("pairing returns a token once and protected routes require the Bearer header", async ({
     http,
     pair,
