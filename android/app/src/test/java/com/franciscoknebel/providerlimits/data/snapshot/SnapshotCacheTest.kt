@@ -128,7 +128,7 @@ class SnapshotCacheTest {
     }
 
     @Test
-    fun invalidPercentagesLeaveTheLastGoodWidgetReadingStale() = runBlocking {
+    fun invalidUsageLeavesTheLastGoodWidgetReadingStale() = runBlocking {
         MockWebServer().use { desktop ->
             desktop.start()
             val server = PairedServer("server", desktop.url("/").toString().trimEnd('/'), "device", "Desktop")
@@ -139,8 +139,10 @@ class SnapshotCacheTest {
                     desktop.enqueue(MockResponse.Builder().body(usage).build())
                     assertEquals(WidgetRefreshResult.Read, repository.refreshForWidget())
                     val saved = checkNotNull(cache.readState(key).snapshot)
-                    for (invalid in listOf("-5", "105", "95")) {
-                        desktop.enqueue(MockResponse.Builder().body(usage.replaceFirst("42.5", invalid)).build())
+                    val invalidValues = listOf("-5", "105", "95").map { usage.replaceFirst("42.5", it) }
+                    val invalidTime = usage.replaceFirst(response.serverTime.toString(), "-1")
+                    for (invalid in invalidValues + invalidTime) {
+                        desktop.enqueue(MockResponse.Builder().body(invalid).build())
                         assertEquals(WidgetRefreshResult.Completed, repository.refreshForWidget())
                         assertTrue(repository.state.value.usage is UsageState.Stale)
                         assertEquals(StoredUsage(saved, SnapshotProblem.InvalidResponse), cache.readState(key))

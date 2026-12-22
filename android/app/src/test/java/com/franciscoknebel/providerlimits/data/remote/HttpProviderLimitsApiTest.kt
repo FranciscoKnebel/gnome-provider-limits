@@ -268,6 +268,36 @@ class HttpProviderLimitsApiTest {
     }
 
     @Test
+    fun snapshotTimestampsAndPrimaryStatusMustMeetTheContract() = runBlocking {
+        for (name in listOf("info", "usage", "monitors", "monitor")) {
+            val body = ContractFixtures.read(name)
+            val fields = if (name == "info") listOf("startedAt") else listOf("lastUpdated", "resetAt")
+            val invalid = (fields + listOf("serverTime", "lastRefreshAt")).map { field ->
+                body.replaceFirst(Regex(""""$field": [0-9]+"""), """"$field": -1""")
+            }.toMutableList()
+            if (name != "info") {
+                invalid += body.replaceFirst(Regex("""("primary": \{[^}]*"status": )"ok""""), """$1"error"""")
+            }
+            if (name == "monitor") {
+                invalid += body.replaceFirst("legacy-codex", "bad/id")
+                invalid += body.replaceFirst("legacy-codex", "different-id")
+                invalid += body.replaceFirst(Regex("""("fields":[^}]*"resetAt": )[0-9]+"""), "$1-1")
+            }
+            for (payload in invalid) {
+                assertTrue(payload != body)
+                server.enqueue(MockResponse.Builder().body(payload).build())
+                val result = when (name) {
+                    "info" -> api.info()
+                    "usage" -> api.usage()
+                    "monitors" -> api.monitors()
+                    else -> api.monitor("legacy-codex")
+                }
+                assertEquals(ApiFailure.InvalidResponse, failure(result))
+            }
+        }
+    }
+
+    @Test
     fun invalidOrDuplicateMonitorIdsAreRejectedBeforeCaching() = runBlocking {
         for (replacement in listOf("legacy-codex", "bad/id", "x".repeat(1008))) {
             val json = ContractFixtures.read("usage").replace("legacy-claude", replacement)

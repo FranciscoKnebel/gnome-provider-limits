@@ -157,15 +157,7 @@ class HttpProviderLimitsApi(
                 val body = response.body.readBounded(MAX_RESPONSE_BYTES) ?: return ApiResult.Failure(ApiFailure.InvalidResponse)
                 val value = apiJson.decodeFromString(serializer, body)
                 if (value.apiVersion != 1) return ApiResult.Failure(ApiFailure.UnsupportedVersion)
-                if (value is MonitorsResponse) {
-                    val ids = mutableSetOf<String>()
-                    for (monitor in value.monitors) {
-                        if (!monitorId.matches(monitor.id) || !ids.add(monitor.id) || !monitor.primary.isValid()) {
-                            return ApiResult.Failure(ApiFailure.InvalidResponse)
-                        }
-                    }
-                }
-                if (value is MonitorResponse && !value.monitor.primary.isValid()) {
+                if (value is SnapshotResponse && !value.isValid(response.request)) {
                     return ApiResult.Failure(ApiFailure.InvalidResponse)
                 }
                 ApiResult.Success(value, etag)
@@ -181,14 +173,30 @@ class HttpProviderLimitsApi(
             sink.write(bytes)
         }
     }
-
-    private companion object {
-        val monitorId = Regex("[A-Za-z0-9_-]{1,1007}")
-    }
 }
 
 private const val MAX_RESPONSE_BYTES = 1_048_576L
 private const val MAX_ERROR_BYTES = 16_384L
+private val monitorId = Regex("[A-Za-z0-9_-]{1,1007}")
+
+private fun SnapshotResponse.isValid(request: Request): Boolean {
+    if (serverTime < 0 || (lastRefreshAt ?: 0L) < 0) return false
+    return when (this) {
+        is InfoResponse -> startedAt >= 0 && extensionVersion.isNotEmpty()
+        is MonitorsResponse -> {
+            val ids = mutableSetOf<String>()
+            monitors.all { it.isValid() && ids.add(it.id) }
+        }
+        is MonitorResponse -> monitor.id == request.url.pathSegments.last() &&
+            monitor.asSummary().isValid() &&
+            monitor.statusFields.none { it.isEmpty() } && monitor.panelFields.none { it.isEmpty() } &&
+            monitor.fields.all { it.name.isNotEmpty() && (it.resetAt ?: 0L) >= 0 }
+        else -> false
+    }
+}
+
+private fun MonitorSummary.isValid(): Boolean =
+    monitorId.matches(id) && (lastUpdated ?: 0L) >= 0 && primary.isValid()
 
 private fun ResponseBody.readBounded(limit: Long): String? {
     if (contentLength() > limit || source().request(limit + 1)) return null
@@ -197,7 +205,8 @@ private fun ResponseBody.readBounded(limit: Long): String? {
 
 private fun PrimaryField?.isValid(): Boolean =
     this == null || (
-        usedPercent in 0.0..100.0 && remainingPercent in 0.0..100.0 &&
+        status == FieldStatus.Ok && field.isNotEmpty() && (resetAt ?: 0L) >= 0 &&
+            usedPercent in 0.0..100.0 && remainingPercent in 0.0..100.0 &&
             abs(usedPercent + remainingPercent - 100.0) <= 1e-9
         )
 
