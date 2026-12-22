@@ -43,6 +43,7 @@ import com.franciscoknebel.providerlimits.data.remote.PrimaryField
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.remote.SnapshotField
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
+import com.franciscoknebel.providerlimits.data.remote.asSummary
 import com.franciscoknebel.providerlimits.data.snapshot.DetailSnapshot
 import com.franciscoknebel.providerlimits.data.snapshot.DetailState
 import com.franciscoknebel.providerlimits.data.snapshot.UsageSnapshot
@@ -105,6 +106,18 @@ class MonitorDetailScreenTest {
             state.value = state.value.copy(detail = detail.copy(problem = SnapshotProblem.Unreachable, refreshing = true))
         }
         text(R.string.monitors_cached).assertIsDisplayed()
+    }
+
+    @Test
+    fun anOlderDetailIsMarkedCachedWhileRevalidationWaits() {
+        val saved = repositoryState(monitor)
+        val detail = checkNotNull(saved.detail)
+        val reading = checkNotNull(detail.snapshot)
+        state.value = saved.copy(detail = detail.copy(snapshot = reading.copy(stale = true), refreshing = true))
+        compose.setContent { Content() }
+        text(R.string.monitors_cached).assertIsDisplayed()
+        compose.runOnIdle { state.value = saved }
+        text(R.string.monitors_cached).assertDoesNotExist()
     }
 
     @Test

@@ -100,6 +100,21 @@ data class MonitorDetail(
     val fields: List<SnapshotField>,
 )
 
+internal fun MonitorDetail.asSummary() = MonitorSummary(
+    id = id,
+    provider = provider,
+    displayName = displayName,
+    shortDisplayName = shortDisplayName,
+    enabled = enabled,
+    visibility = visibility,
+    status = status,
+    health = health,
+    lastUpdated = lastUpdated,
+    fromCache = fromCache,
+    lastError = lastError,
+    primary = primary,
+)
+
 @Serializable
 data class MonitorHealth(
     val severity: MonitorSeverity,

@@ -11,6 +11,7 @@ import com.franciscoknebel.providerlimits.data.remote.PairResponse
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
+import com.franciscoknebel.providerlimits.data.remote.asSummary
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -169,10 +170,19 @@ class SnapshotRepository(
             if (!active || session.unauthorized) return@collectLatest
 
             mutableState.update { current ->
+                val now = clock.wallTime()
+                val interval = mutablePollInterval.value * 1_000L
                 val snapshot = current.usage.snapshot
-                if (snapshot != null && snapshot.ageAt(clock.wallTime()) >= mutablePollInterval.value * 1_000L) {
-                    current.copy(usage = stale(snapshot, (current.usage as? UsageState.Stale)?.lastError))
-                } else current
+                val detail = current.detail
+                val reading = detail?.snapshot
+                current.copy(
+                    usage = if (snapshot != null && snapshot.ageAt(now) >= interval) {
+                        stale(snapshot, (current.usage as? UsageState.Stale)?.lastError)
+                    } else current.usage,
+                    detail = if (reading != null && now - reading.fetchedAt >= interval) {
+                        detail.copy(snapshot = reading.copy(stale = true))
+                    } else detail,
+                )
             }
             coroutineScope {
                 launch { pollSnapshots(session) }
@@ -276,7 +286,12 @@ class SnapshotRepository(
                             problem = SnapshotProblem.NotFound,
                         )
                         summary?.enabled == false -> detail.copy(summary = summary, snapshot = null)
-                        else -> detail.copy(summary = summary)
+                        else -> detail.copy(
+                            summary = summary,
+                            snapshot = detail.snapshot?.let { reading ->
+                                if (reading.monitor.asSummary() == summary) reading else reading.copy(stale = true)
+                            },
+                        )
                     }
                 },
             )

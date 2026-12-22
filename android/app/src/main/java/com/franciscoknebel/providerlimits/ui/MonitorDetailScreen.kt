@@ -37,7 +37,7 @@ import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.remote.DisplayStatus
 import com.franciscoknebel.providerlimits.data.remote.FieldCategory
 import com.franciscoknebel.providerlimits.data.remote.FieldStatus
-import com.franciscoknebel.providerlimits.data.remote.MonitorDetail
+import com.franciscoknebel.providerlimits.data.remote.asSummary
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
 import com.franciscoknebel.providerlimits.data.remote.PrimaryField
@@ -71,7 +71,7 @@ internal fun SnapshotDetail(
     val primary = summary?.primary.usable().takeUnless { disabled }
     val cached = summary?.fromCache == true ||
         (monitor == null && state.usage is UsageState.Stale) ||
-        (monitor != null && detail.problem != null)
+        (reading != null && (reading.stale || detail.problem != null))
 
     PullToRefreshBox(
         isRefreshing = refreshing && !loading,
@@ -170,21 +170,6 @@ private fun DetailHeader(summary: MonitorSummary, cached: Boolean, fetchedAt: Lo
         timestamp?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
-
-internal fun MonitorDetail.asSummary() = MonitorSummary(
-    id = id,
-    provider = provider,
-    displayName = displayName,
-    shortDisplayName = shortDisplayName,
-    enabled = enabled,
-    visibility = visibility,
-    status = status,
-    health = health,
-    lastUpdated = lastUpdated,
-    fromCache = fromCache,
-    lastError = lastError,
-    primary = primary,
-)
 
 private fun LazyListScope.fieldSection(
     @StringRes title: Int,

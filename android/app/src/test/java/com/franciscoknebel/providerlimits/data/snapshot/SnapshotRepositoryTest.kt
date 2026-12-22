@@ -5,12 +5,10 @@ import com.franciscoknebel.providerlimits.data.remote.ApiErrorCode
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.ContractFixtures
-import com.franciscoknebel.providerlimits.data.remote.FakeProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
 import com.franciscoknebel.providerlimits.data.remote.InfoResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
-import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -526,6 +524,40 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun aNewWidgetReadingAndABackoffCannotMakeAnOldDetailCurrentOnResume() = runTest {
+        val h = Harness(this)
+        val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        h.api.detailOverride = { ApiResult.Success(detail, null) }
+        runCurrent()
+        h.repository.selectMonitor(detail.monitor.id)
+        h.repository.setVisible(true)
+        runCurrent()
+        h.repository.setVisible(false)
+        runCurrent()
+        val first = usage.monitors.first()
+        val changed = first.copy(primary = checkNotNull(first.primary).copy(usedPercent = 87.5, remainingPercent = 12.5))
+        h.api.result = ApiResult.Success(usage.copy(monitors = listOf(changed)), secondTag)
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        assertEquals(true, h.state.detail?.snapshot?.stale)
+        h.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 45))
+        h.repository.setVisible(true)
+        runCurrent()
+        assertEquals(true, h.state.detail?.snapshot?.stale)
+        assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
+        h.api.result = ApiResult.Success(usage, firstTag)
+        advanceTimeBy(45_000)
+        runCurrent()
+        assertEquals(false, h.state.detail?.snapshot?.stale)
+        h.repository.setVisible(false)
+        runCurrent()
+        advanceTimeBy(30_000)
+        h.api.detailOverride = { CompletableDeferred<ApiResult<MonitorResponse>>().await() }
+        h.repository.setVisible(true)
+        runCurrent()
+        assertEquals(true, h.state.detail?.snapshot?.stale)
+    }
+
+    @Test
     fun scheduledPollingRecoversTheOpenDetailAfterANetworkFailure() = runTest {
         val h = Harness(this)
         val id = usage.monitors.first().id
@@ -585,20 +617,17 @@ class SnapshotRepositoryTest {
 
     private class Harness(scope: TestScope, val cache: TestSnapshotCache = TestSnapshotCache()) {
         val servers = MutableStateFlow<PairedServer?>(firstServer)
-        val api = RecordingApi()
-        val alternate = RecordingApi()
+        val api = RecordingApi(ApiResult.Success(usage, firstTag))
+        val alternate = RecordingApi(api.result)
         var widgetRedraws = 0
         val revoked = mutableListOf<PairedServer>()
-        val clock = object : SnapshotClock {
-            override fun wallTime() = usage.serverTime - 2_000 + scope.currentTime
-            override fun monotonicTime() = scope.currentTime
-        }
+        val clock = TestSnapshotClock(scope, usage.serverTime - 2_000)
         val repository = SnapshotRepository(
             scope.backgroundScope,
             servers,
             { if (it == firstServer) api else alternate },
-            {
-                revoked += it
+            { server ->
+                revoked += server
                 servers.value = null
             },
             cache,
@@ -607,31 +636,6 @@ class SnapshotRepositoryTest {
             onUsageChanged = { widgetRedraws++ },
         )
         val state get() = repository.state.value
-    }
-
-    private class RecordingApi : ProviderLimitsApi by FakeProviderLimitsApi() {
-        var result: ApiResult<UsageResponse> = ApiResult.Success(usage, firstTag)
-        var about: ApiResult<InfoResponse> = ApiResult.Failure(ApiFailure.InvalidResponse)
-        var infoReads = 0
-        val validators = mutableListOf<String?>()
-        val requestedDetails = mutableListOf<String>()
-        var usageOverride: (suspend () -> ApiResult<UsageResponse>)? = null
-        var detailOverride: (suspend () -> ApiResult<MonitorResponse>)? = null
-        override suspend fun info(etag: String?): ApiResult<InfoResponse> {
-            infoReads++
-            return about
-        }
-
-        override suspend fun usage(etag: String?): ApiResult<UsageResponse> {
-            validators += etag
-            return usageOverride?.invoke() ?: result
-        }
-
-        override suspend fun monitor(id: String, etag: String?): ApiResult<MonitorResponse> {
-            requestedDetails += id
-            return detailOverride?.invoke() ?: ApiResult.Failure(ApiFailure.InvalidResponse)
-        }
-
     }
 
     private companion object {
