@@ -298,6 +298,66 @@ class HttpProviderLimitsApiTest {
     }
 
     @Test
+    fun quotedScalarsAreNotNumbersOrBooleans() = runBlocking {
+        for (name in listOf("info", "usage", "monitors", "monitor")) {
+            val body = ContractFixtures.read(name)
+            val common = listOf("apiVersion", "serverTime", "lastRefreshAt")
+            val extra = if (name == "info") listOf("startedAt") else listOf(
+                "lastUpdated", "resetAt", "usedPercent", "remainingPercent", "enabled", "fromCache",
+            )
+            for (field in common + extra) {
+                val token = Regex("""("$field": )([0-9.]+|true|false)""")
+                val payload = body.replaceFirst(token, """$1"$2"""")
+                assertTrue(payload != body)
+                server.enqueue(MockResponse.Builder().body(payload).build())
+                val result = when (name) {
+                    "info" -> api.info()
+                    "usage" -> api.usage()
+                    "monitors" -> api.monitors()
+                    else -> api.monitor("legacy-codex")
+                }
+                assertEquals("$name.$field", ApiResult.Failure(ApiFailure.InvalidResponse), result)
+            }
+        }
+    }
+
+    @Test
+    fun pendingAndDisabledMonitorsCannotCarryReadings() = runBlocking {
+        val usage = ContractFixtures.decode("usage", MonitorsResponse.serializer())
+        val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        val active = usage.monitors.first()
+        for (status in listOf(MonitorStatus.Pending, MonitorStatus.Disabled)) {
+            val inactive = active.copy(
+                status = status, enabled = status == MonitorStatus.Pending,
+                health = null, primary = null, lastUpdated = null,
+            )
+            val invalid = listOf(
+                inactive.copy(enabled = !inactive.enabled),
+                inactive.copy(health = active.health),
+                inactive.copy(lastUpdated = active.lastUpdated),
+                inactive.copy(primary = active.primary),
+                active.copy(status = status, enabled = inactive.enabled),
+            )
+            for (item in invalid) {
+                val body = apiJson.encodeToString(MonitorsResponse.serializer(), usage.copy(monitors = listOf(item)))
+                server.enqueue(MockResponse.Builder().body(body).build())
+                assertEquals(ApiResult.Failure(ApiFailure.InvalidResponse), api.usage())
+                server.enqueue(MockResponse.Builder().body(body).build())
+                assertEquals(ApiResult.Failure(ApiFailure.InvalidResponse), api.monitors())
+            }
+            val monitor = detail.monitor.copy(
+                status = status, enabled = inactive.enabled, health = null, primary = null, lastUpdated = null,
+            )
+            val body = apiJson.encodeToString(MonitorResponse.serializer(), detail.copy(monitor = monitor))
+            server.enqueue(MockResponse.Builder().body(body).build())
+            assertEquals(ApiResult.Failure(ApiFailure.InvalidResponse), api.monitor(monitor.id))
+            val empty = detail.copy(monitor = monitor.copy(fields = emptyList()))
+            server.enqueue(MockResponse.Builder().body(apiJson.encodeToString(MonitorResponse.serializer(), empty)).build())
+            assertEquals(empty, success(api.monitor(monitor.id)))
+        }
+    }
+
+    @Test
     fun invalidOrDuplicateMonitorIdsAreRejectedBeforeCaching() = runBlocking {
         for (replacement in listOf("legacy-codex", "bad/id", "x".repeat(1008))) {
             val json = ContractFixtures.read("usage").replace("legacy-claude", replacement)

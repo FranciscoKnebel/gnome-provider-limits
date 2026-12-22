@@ -8,7 +8,6 @@ import java.security.GeneralSecurityException
 import java.security.ProviderException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
-import kotlin.math.abs
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
@@ -68,7 +67,7 @@ class HttpProviderLimitsApi(
         get("monitors", etag, MonitorsResponse.serializer())
 
     override suspend fun monitor(id: String, etag: String?): ApiResult<MonitorResponse> {
-        if (!monitorId.matches(id)) return ApiResult.Failure(ApiFailure.InvalidRequest)
+        if (!isMonitorId(id)) return ApiResult.Failure(ApiFailure.InvalidRequest)
         return get("monitors/$id", etag, MonitorResponse.serializer())
     }
 
@@ -157,7 +156,7 @@ class HttpProviderLimitsApi(
                 val body = response.body.readBounded(MAX_RESPONSE_BYTES) ?: return ApiResult.Failure(ApiFailure.InvalidResponse)
                 val value = apiJson.decodeFromString(serializer, body)
                 if (value.apiVersion != 1) return ApiResult.Failure(ApiFailure.UnsupportedVersion)
-                if (value is SnapshotResponse && !value.isValid(response.request)) {
+                if (value is SnapshotResponse && !value.isValidSnapshot(response.request.url.pathSegments.last())) {
                     return ApiResult.Failure(ApiFailure.InvalidResponse)
                 }
                 ApiResult.Success(value, etag)
@@ -177,38 +176,11 @@ class HttpProviderLimitsApi(
 
 private const val MAX_RESPONSE_BYTES = 1_048_576L
 private const val MAX_ERROR_BYTES = 16_384L
-private val monitorId = Regex("[A-Za-z0-9_-]{1,1007}")
-
-private fun SnapshotResponse.isValid(request: Request): Boolean {
-    if (serverTime < 0 || (lastRefreshAt ?: 0L) < 0) return false
-    return when (this) {
-        is InfoResponse -> startedAt >= 0 && extensionVersion.isNotEmpty()
-        is MonitorsResponse -> {
-            val ids = mutableSetOf<String>()
-            monitors.all { it.isValid() && ids.add(it.id) }
-        }
-        is MonitorResponse -> monitor.id == request.url.pathSegments.last() &&
-            monitor.asSummary().isValid() &&
-            monitor.statusFields.none { it.isEmpty() } && monitor.panelFields.none { it.isEmpty() } &&
-            monitor.fields.all { it.name.isNotEmpty() && (it.resetAt ?: 0L) >= 0 }
-        else -> false
-    }
-}
-
-private fun MonitorSummary.isValid(): Boolean =
-    monitorId.matches(id) && (lastUpdated ?: 0L) >= 0 && primary.isValid()
 
 private fun ResponseBody.readBounded(limit: Long): String? {
     if (contentLength() > limit || source().request(limit + 1)) return null
     return string()
 }
-
-private fun PrimaryField?.isValid(): Boolean =
-    this == null || (
-        status == FieldStatus.Ok && field.isNotEmpty() && (resetAt ?: 0L) >= 0 &&
-            usedPercent in 0.0..100.0 && remainingPercent in 0.0..100.0 &&
-            abs(usedPercent + remainingPercent - 100.0) <= 1e-9
-        )
 
 private fun usableETag(value: String): Boolean {
     if (value.length > 1024) return false

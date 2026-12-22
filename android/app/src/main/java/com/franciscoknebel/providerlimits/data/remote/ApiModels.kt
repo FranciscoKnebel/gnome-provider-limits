@@ -1,6 +1,14 @@
+@file:UseSerializers(
+    ApiIntSerializer::class,
+    ApiLongSerializer::class,
+    ApiDoubleSerializer::class,
+    ApiBooleanSerializer::class,
+)
+
 package com.franciscoknebel.providerlimits.data.remote
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 interface VersionedResponse {
     val apiVersion: Int
