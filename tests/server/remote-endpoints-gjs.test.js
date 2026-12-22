@@ -26,8 +26,11 @@ function monitor(id, overrides = {}) {
 }
 
 function snapshotFixture() {
-  const active = monitor("active");
-  const pending = monitor("pending");
+  const active = monitor("active", {
+    displayName: "Codex (user-test)",
+    shortDisplayName: "acct_example",
+  });
+  const pending = monitor("pending", { displayName: "Codex-work" });
   const disabled = monitor("disabled", { enabled: false });
   const hidden = monitor("hidden", { mobileVisible: false });
   const monitors = new Map([active, pending, disabled, hidden].map((item) => [item.id, item]));
@@ -149,6 +152,16 @@ export async function run() {
       fixture?.close();
     }
   };
+
+  await test("redacts account identifiers in both names on every Monitor route", async (_http, get) => {
+    for (const path of [MONITORS, USAGE, `${MONITORS}/active`]) {
+      const { body } = await get(path);
+      const active = body.monitor ?? body.monitors[0];
+      assertEqual(active.displayName, "<redacted>");
+      assertEqual(active.shortDisplayName, "<redacted>");
+      if (body.monitors) assertEqual(body.monitors[1].displayName, "Codex-work");
+    }
+  });
 
   await test("all five read endpoints serve the v1 snapshot and enforce Mobile Visibility", async (http, get, snapshot) => {
     const health = await http({ path: HEALTH });

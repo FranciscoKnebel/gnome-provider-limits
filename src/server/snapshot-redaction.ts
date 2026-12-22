@@ -5,7 +5,7 @@ const PRIVATE_TEXT = [
   /\b(?:[\w-]*token|account(?:[_ -]?id)?|user[_ -]?id|project[_ -]?id|api[_ -]?key|client[_ -]?secret|password|credentials?|path)\s*["']?\s*[:=]/i,
   /[^\s@]+@[^\s@]+/u,
   /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/i,
-  /\b(?:acct|account|user|org|proj)_[a-z0-9-]+\b/i,
+  /\b(?:acct|account|user|org|proj)[_-][a-z0-9_-]+\b/i,
   /\b(?:sk-|xai-|ghp_|github_pat_|ya29\.)[a-z0-9._-]+/i,
   /\{[^}]*:[^}]*\}/u,
   /(?:^|[\s"'(=:])(?:[a-z]:[\\/]|(?:~|\.{1,2})?[\\/])\S/iu,
