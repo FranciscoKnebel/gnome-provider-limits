@@ -96,6 +96,8 @@ test("a malformed trial record cannot pass as a quiet control or disclose log da
   for (const record of [
     line(1, "tick private-value"),
     line(1, "list-row"),
+    line(1, "tick").replace(" 456 D ", " D "),
+    line(1, "tick").replace(" 456 D ", " 456 789 D "),
     line(1, ""),
     line(1, "attempt").replace(" D ", " W "),
     line(1, "read").replace(/^\s*\S+/, "invalid-time"),

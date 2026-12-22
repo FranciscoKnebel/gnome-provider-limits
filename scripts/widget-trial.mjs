@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const events = ["tick", "attempt", "read", "no_read", "retry", "single", "list"];
-const trialRecord = /^\s*(\S+)\s+(\S+\s+\S+\s+\S+)\s+PLWidgetTrial\s*:(.*)$/;
+const trialRecord = /^(?:([^:]*)\s)?PLWidgetTrial\s*:(.*)$/;
+const trialHeader = /^\s*(\d+\.\d+)\s+\d+\s+\d+\s+[DI]\s*$/;
 const day = 86400;
 
 function intervals(timestamps) {
@@ -31,13 +32,10 @@ export function widgetTrial(log, startSeconds, mode = "widgets") {
   for (const line of log.split(/\r?\n/)) {
     const match = trialRecord.exec(line);
     if (!match) continue;
-    const [, timestamp, header, message] = match;
+    const [, header = "", message] = match;
+    const timestamp = trialHeader.exec(header)?.[1];
     const at = Math.round(Number(timestamp) * 1000);
-    if (
-      !/^\d+\.\d+$/.test(timestamp) ||
-      !Number.isSafeInteger(at) ||
-      !/^\d+\s+\d+\s+[DI]$/.test(header)
-    ) {
+    if (!Number.isSafeInteger(at)) {
       if (begin !== null && finish === null) throw new Error("Unrecognized widget trial event.");
       continue;
     }
