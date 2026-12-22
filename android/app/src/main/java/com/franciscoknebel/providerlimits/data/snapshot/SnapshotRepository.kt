@@ -281,10 +281,16 @@ class SnapshotRepository(
                 },
             )
         }
-        return when (cacheOrNull { cache.save(session.identity, snapshot) }) {
-            SnapshotSaveResult.Stored -> WidgetRefreshResult.Read
-            SnapshotSaveResult.TooLarge -> WidgetRefreshResult.Completed
-            null -> WidgetRefreshResult.Retry
+        // Once accepted, a response may have removed a Monitor still visible to widgets.
+        return withContext(NonCancellable) {
+            when (cacheOrNull { cache.save(session.identity, snapshot) }) {
+                SnapshotSaveResult.Stored -> WidgetRefreshResult.Read
+                SnapshotSaveResult.TooLarge -> WidgetRefreshResult.Completed
+                null -> {
+                    if (result is ApiResult.Success) cacheOrNull { cache.clear() }
+                    WidgetRefreshResult.Retry
+                }
+            }
         }
     }
 

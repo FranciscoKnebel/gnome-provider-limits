@@ -12,6 +12,7 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,6 +51,41 @@ class SnapshotRepositoryTest {
         runCurrent()
         assertTrue(h.state.usage is UsageState.Empty)
         assertEquals(2, h.api.validators.size)
+    }
+
+    @Test
+    fun backgroundingDuringASaveDoesNotRestoreAHiddenMonitorOnDisk() = runTest {
+        val h = Harness(this)
+        h.repository.setVisible(true)
+        runCurrent()
+        val finish = CompletableDeferred<Unit>()
+        h.cache.beforeSave = { finish.await() }
+        val filtered = usage.copy(monitors = usage.monitors.drop(1))
+        h.api.result = ApiResult.Success(filtered, secondTag)
+        h.repository.refresh()
+        runCurrent()
+        assertEquals(filtered, h.state.usage.snapshot?.response)
+        h.repository.setVisible(false)
+        runCurrent()
+        finish.complete(Unit)
+        runCurrent()
+        assertEquals(filtered, h.cache.entry?.second?.response)
+    }
+
+    @Test
+    fun failedReplacementDoesNotLeaveHiddenReadingsForWidgets() = runTest {
+        val h = Harness(this)
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        h.cache.beforeSave = { throw IOException() }
+        val filtered = usage.copy(monitors = usage.monitors.drop(1))
+        h.api.result = ApiResult.Success(filtered, secondTag)
+        assertEquals(WidgetRefreshResult.Retry, h.repository.refreshForWidget())
+        assertEquals(filtered, h.state.usage.snapshot?.response)
+        assertNull(h.cache.entry)
+        h.cache.beforeSave = {}
+        h.api.result = ApiResult.NotModified(secondTag)
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        assertEquals(filtered, h.cache.entry?.second?.response)
     }
 
     @Test
@@ -547,7 +583,7 @@ class SnapshotRepositoryTest {
         assertNull(h.state.detail?.problem)
     }
 
-    private class Harness(scope: TestScope, val cache: TestCache = TestCache()) {
+    private class Harness(scope: TestScope, val cache: TestSnapshotCache = TestSnapshotCache()) {
         val servers = MutableStateFlow<PairedServer?>(firstServer)
         val api = RecordingApi()
         val alternate = RecordingApi()
@@ -596,47 +632,6 @@ class SnapshotRepositoryTest {
             return detailOverride?.invoke() ?: ApiResult.Failure(ApiFailure.InvalidResponse)
         }
 
-    }
-
-    private class TestCache : SnapshotCache {
-        var entry: Pair<SnapshotIdentity, UsageSnapshot>? = null
-        var failure: Pair<SnapshotIdentity, StoredUsage>? = null
-        var beforeClear: suspend () -> Unit = {}
-
-        override suspend fun loadState(identity: SnapshotIdentity): StoredUsage {
-            if (entry?.first != identity) entry = null
-            if (failure?.first != identity) failure = null
-            return readState(identity)
-        }
-
-        override suspend fun readState(identity: SnapshotIdentity): StoredUsage {
-            val snapshot = entry?.takeIf { it.first == identity }?.second
-            val problem = failure?.takeIf { it.first == identity }?.second
-            return problem?.copy(snapshot = snapshot) ?: StoredUsage(snapshot)
-        }
-
-        override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot): SnapshotSaveResult {
-            entry = identity to snapshot
-            failure = null
-            return SnapshotSaveResult.Stored
-        }
-
-        override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
-            val previous = readState(identity)
-            failure = identity to StoredUsage(problem = problem, retryUntil = retryUntil ?: previous.retryUntil)
-        }
-
-        override suspend fun removeMonitor(identity: SnapshotIdentity, id: String) {
-            val previous = loadState(identity).snapshot ?: return
-            val response = previous.response
-            entry = identity to previous.copy(response = response.copy(monitors = response.monitors.filterNot { it.id == id }), etag = null)
-        }
-
-        override suspend fun clear() {
-            beforeClear()
-            entry = null
-            failure = null
-        }
     }
 
     private companion object {
