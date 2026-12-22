@@ -8,12 +8,14 @@ const PRIVATE_TEXT = [
   /(?:^|[^a-z0-9])(?:acct|account|user|org|proj)[_-][a-z0-9_-]+/i,
   /(?:^|[^a-z0-9])(?:sk-|xai-|ghp_|github_pat_|ya29\.)[a-z0-9._-]+/i,
   /\{[^}]*:[^}]*\}/u,
-  /(?:^|[\s"'(=:])(?:[a-z]:[\\/]|(?:~|\.{1,2})?[\\/])\S/iu,
+  /(?:^|[^a-z0-9])(?:[a-z]:[\\/]|(?:~|\.{1,2})?[\\/])\S/iu,
   /[\p{L}\p{N}_.-]+[\\/][\p{L}\p{N}_.-]+/u,
 ];
 
 export function redactSnapshotText(value: string | null | undefined): string | null {
   if (!value) return null;
-  const masked = maskSecrets(value);
-  return PRIVATE_TEXT.some((pattern) => pattern.test(value)) ? "<redacted>" : masked;
+  if (maskSecrets(value) !== value || PRIVATE_TEXT.some((pattern) => pattern.test(value))) {
+    return "<redacted>";
+  }
+  return value;
 }

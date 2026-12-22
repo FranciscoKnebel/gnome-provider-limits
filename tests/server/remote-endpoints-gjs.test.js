@@ -95,6 +95,9 @@ function snapshotFixture() {
     lastUpdated,
     resetAt,
     setResult,
+    renameActive(displayName, shortDisplayName) {
+      monitors.set(active.id, { ...active, displayName, shortDisplayName });
+    },
     hideActive() {
       monitors.set(active.id, { ...active, mobileVisible: false });
     },
@@ -165,6 +168,23 @@ export async function run() {
           assertEqual(item.displayName, "Codex-work");
           continue;
         }
+        assertEqual(item.displayName, "<redacted>");
+        assertEqual(item.shortDisplayName, "<redacted>");
+      }
+    }
+  });
+
+  await test("redacts paths and credentials after label separators on every Monitor route", async (_http, get, snapshot) => {
+    for (const [displayName, shortDisplayName] of [
+      ["Codex [~/.codex-work]", "CX_~/.codex"],
+      ["Claude_Bearer synthetic-not-a-real-token", "CL_Bearer synthetic-not-a-real-token"],
+      ["Codex_[/private]", "CX_../config"],
+      ["Codex_eyJ0.fake.example", "CX_0123456789abcdef0123456789abcdef"],
+    ]) {
+      snapshot.renameActive(displayName, shortDisplayName);
+      for (const path of [MONITORS, USAGE, `${MONITORS}/active`]) {
+        const { body } = await get(path);
+        const item = body.monitor ?? body.monitors[0];
         assertEqual(item.displayName, "<redacted>");
         assertEqual(item.shortDisplayName, "<redacted>");
       }
