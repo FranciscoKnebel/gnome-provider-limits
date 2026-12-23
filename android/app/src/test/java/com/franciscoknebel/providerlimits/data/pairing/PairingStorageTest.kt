@@ -1,0 +1,67 @@
+package com.franciscoknebel.providerlimits.data.pairing
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import java.io.File
+import java.security.GeneralSecurityException
+import javax.crypto.KeyGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class PairingStorageTest {
+    @get:Rule val directory = TemporaryFolder()
+
+    private val server = PairedServer("example-server", "http://127.0.0.1:47821", "first-device", "Desktop")
+    private val cipher = AesGcmTokenCipher { key }
+    private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+
+    @Test
+    fun storesOnlyTheEncryptedTokenAndClearsAllServerDataOnForget() = runBlocking {
+        val file = File(directory.root, "paired_server.preferences_pb")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = PreferencesPairingStore(
+            PreferenceDataStoreFactory.create(scope = scope) { file },
+            cipher,
+        )
+        val token = testCredential()
+        try {
+            store.save(server, token)
+            assertEquals(server, store.server.first())
+            assertTrue(store.readToken(server) == token)
+            val dump = file.readBytes().toString(Charsets.ISO_8859_1)
+            assertTrue(dump.contains("encrypted_device_token"))
+            assertFalse(dump.contains(token))
+            assertNull(store.readToken(server.copy(deviceId = "other-device")))
+            assertFalse(store.clear(server.copy(deviceId = "other-device")))
+            assertTrue(store.clear())
+            assertNull(store.server.first())
+            assertNull(store.readToken(server))
+            assertFalse(file.readBytes().toString(Charsets.ISO_8859_1).contains(server.baseUrl))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun ciphertextRequiresTheCorrectKeyAndServerBinding() {
+        val token = testCredential()
+        val binding = "server-binding".toByteArray()
+        val encrypted = cipher.encrypt(token, binding)
+        assertFalse(encrypted == cipher.encrypt(token, binding))
+        assertTrue(cipher.decrypt(encrypted, binding) == token)
+        assertTrue(runCatching { cipher.decrypt(encrypted, "another-binding".toByteArray()) }
+            .exceptionOrNull() is GeneralSecurityException)
+        val other = AesGcmTokenCipher { KeyGenerator.getInstance("AES").generateKey() }
+        assertTrue(runCatching { other.decrypt(encrypted, binding) }.exceptionOrNull() is GeneralSecurityException)
+    }
+}

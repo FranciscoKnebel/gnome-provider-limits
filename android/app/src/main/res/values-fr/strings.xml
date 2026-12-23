@@ -5,7 +5,6 @@
     <string name="monitors_title">Moniteurs</string>
     <string name="detail_title">Détails du moniteur</string>
     <string name="settings_title">Paramètres</string>
-    <string name="setup_empty">Aucun ordinateur associé</string>
     <string name="monitors_empty">Aucun moniteur disponible</string>
     <string name="detail_empty">Aucun moniteur sélectionné</string>
     <string name="back">Retour</string>
@@ -13,4 +12,24 @@
     <string name="theme_system">Système</string>
     <string name="theme_light">Clair</string>
     <string name="theme_dark">Sombre</string>
+    <string name="scan_qr">Scanner le code QR</string>
+    <string name="scan_qr_instruction">Générez un code QR d’association dans l’onglet Mobile de l’extension.</string>
+    <string name="camera_permission_denied">Autorisez l’accès à la caméra dans les paramètres Android pour scanner le code QR.</string>
+    <string name="open_app_settings">Ouvrir les paramètres de l’application</string>
+    <string name="confirm_pairing">Associer cet ordinateur ?</string>
+    <string name="pair_device">Associer l’appareil</string>
+    <string name="pairing_cancel">Annuler</string>
+    <string name="pairing_network_warning">Cette adresse peut se trouver hors d’un réseau privé. Utilisez un VPN avant toute association sur un réseau non fiable.</string>
+    <string name="pairing_invalid">Ce code QR est invalide ou a déjà été utilisé.</string>
+    <string name="pairing_expired">Le code QR a expiré. Générez-en un nouveau dans l’onglet Mobile.</string>
+    <string name="pairing_device_limit">La limite d’appareils est atteinte. Révoquez un appareil dans l’onglet Mobile avant de réessayer.</string>
+    <string name="pairing_unreachable">Impossible de joindre l’ordinateur. Vérifiez le réseau et réessayez.</string>
+    <string name="pairing_incompatible">Cette version de l’API distante n’est pas prise en charge. Mettez à jour l’application ou l’extension.</string>
+    <string name="pairing_server_error">L’ordinateur n’a pas pu associer cet appareil. Générez un nouveau code QR.</string>
+    <string name="pairing_storage_error">Impossible d’accéder au stockage sécurisé de l’association.</string>
+    <string name="pairing_revoked">Cet appareil n’a plus accès. Scannez un nouveau code QR d’association.</string>
+    <string name="pairing_repair">Associer de nouveau</string>
+    <string name="pairing_forget">Oublier le serveur</string>
+    <string name="pairing_forget_message">Supprimer le serveur associé et son identifiant d’accès de cet appareil ?</string>
+    <string name="scan_camera_unavailable">Impossible d’ouvrir la caméra.</string>
 </resources>

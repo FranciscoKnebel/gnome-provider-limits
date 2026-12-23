@@ -5,7 +5,6 @@
     <string name="monitors_title">Monitore</string>
     <string name="detail_title">Monitordetails</string>
     <string name="settings_title">Einstellungen</string>
-    <string name="setup_empty">Kein Computer gekoppelt</string>
     <string name="monitors_empty">Keine Monitore verfügbar</string>
     <string name="detail_empty">Kein Monitor ausgewählt</string>
     <string name="back">Zurück</string>
@@ -13,4 +12,24 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Hell</string>
     <string name="theme_dark">Dunkel</string>
+    <string name="scan_qr">QR-Code scannen</string>
+    <string name="scan_qr_instruction">Erstellen Sie im Mobil-Tab der Erweiterung einen QR-Code zum Koppeln.</string>
+    <string name="camera_permission_denied">Erlauben Sie in den Android-Einstellungen den Kamerazugriff, um den QR-Code zu scannen.</string>
+    <string name="open_app_settings">App-Einstellungen öffnen</string>
+    <string name="confirm_pairing">Mit diesem Computer koppeln?</string>
+    <string name="pair_device">Gerät koppeln</string>
+    <string name="pairing_cancel">Abbrechen</string>
+    <string name="pairing_network_warning">Diese Adresse liegt möglicherweise außerhalb eines privaten Netzes. Verwenden Sie in einem nicht vertrauenswürdigen Netz vor dem Koppeln ein VPN.</string>
+    <string name="pairing_invalid">Dieser QR-Code ist ungültig oder wurde bereits verwendet.</string>
+    <string name="pairing_expired">Der QR-Code ist abgelaufen. Erstellen Sie im Mobil-Tab einen neuen.</string>
+    <string name="pairing_device_limit">Die maximale Geräteanzahl ist erreicht. Entfernen Sie vor dem erneuten Koppeln ein Gerät im Mobil-Tab.</string>
+    <string name="pairing_unreachable">Der Computer ist nicht erreichbar. Prüfen Sie die Netzwerkverbindung und versuchen Sie es erneut.</string>
+    <string name="pairing_incompatible">Diese Version der Remote-API wird nicht unterstützt. Aktualisieren Sie die App oder die Erweiterung.</string>
+    <string name="pairing_server_error">Der Computer konnte dieses Gerät nicht koppeln. Erstellen Sie einen neuen QR-Code.</string>
+    <string name="pairing_storage_error">Auf den sicheren Gerätespeicher konnte nicht zugegriffen werden.</string>
+    <string name="pairing_revoked">Dieses Gerät hat keinen Zugriff mehr. Scannen Sie einen neuen QR-Code.</string>
+    <string name="pairing_repair">Erneut koppeln</string>
+    <string name="pairing_forget">Server vergessen</string>
+    <string name="pairing_forget_message">Den gekoppelten Server und seine Zugangsdaten von diesem Gerät entfernen?</string>
+    <string name="scan_camera_unavailable">Die Kamera konnte nicht geöffnet werden.</string>
 </resources>

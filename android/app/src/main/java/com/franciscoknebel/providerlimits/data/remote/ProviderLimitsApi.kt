@@ -21,6 +21,7 @@ sealed interface ApiResult<out T> {
 
 sealed interface ApiFailure {
     data object Network : ApiFailure
+    data object CredentialUnavailable : ApiFailure
     data object Timeout : ApiFailure
     data object InvalidRequest : ApiFailure
     data object InvalidResponse : ApiFailure

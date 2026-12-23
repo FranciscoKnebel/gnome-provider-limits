@@ -154,7 +154,7 @@ msgstr "Idioma"
 msgid "Display language for the extension."
 msgstr "Idioma de exibição da extensão."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:13
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:12
 msgid "System"
 msgstr "Sistema"
 
@@ -908,29 +908,101 @@ msgid "Monitor details"
 msgstr "Detalhes do monitor"
 
 #: android/app/src/main/res/values/strings.xml:8
-msgid "No desktop paired"
-msgstr "Nenhum computador pareado"
-
-#: android/app/src/main/res/values/strings.xml:9
 msgid "No Monitors available"
 msgstr "Nenhum monitor disponível"
 
-#: android/app/src/main/res/values/strings.xml:10
+#: android/app/src/main/res/values/strings.xml:9
 msgid "No Monitor selected"
 msgstr "Nenhum monitor selecionado"
 
-#: android/app/src/main/res/values/strings.xml:11
+#: android/app/src/main/res/values/strings.xml:10
 msgid "Back"
 msgstr "Voltar"
 
-#: android/app/src/main/res/values/strings.xml:12
+#: android/app/src/main/res/values/strings.xml:11
 msgid "Theme"
 msgstr "Tema"
 
-#: android/app/src/main/res/values/strings.xml:14
+#: android/app/src/main/res/values/strings.xml:13
 msgid "Light"
 msgstr "Claro"
 
-#: android/app/src/main/res/values/strings.xml:15
+#: android/app/src/main/res/values/strings.xml:14
 msgid "Dark"
 msgstr "Escuro"
+
+#: android/app/src/main/res/values/strings.xml:15
+msgid "Scan QR code"
+msgstr "Escanear código QR"
+
+#: android/app/src/main/res/values/strings.xml:16
+msgid "Generate a pairing QR in the extension’s Mobile tab."
+msgstr "Gere um QR de pareamento na aba Mobile da extensão."
+
+#: android/app/src/main/res/values/strings.xml:17
+msgid "Allow camera access in Android settings to scan a pairing QR."
+msgstr "Permita o acesso à câmera nas configurações do Android para escanear o QR."
+
+#: android/app/src/main/res/values/strings.xml:18
+msgid "Open app settings"
+msgstr "Abrir configurações do app"
+
+#: android/app/src/main/res/values/strings.xml:19
+msgid "Pair with this desktop?"
+msgstr "Parear com este computador?"
+
+#: android/app/src/main/res/values/strings.xml:20
+msgid "Pair device"
+msgstr "Parear dispositivo"
+
+#: android/app/src/main/res/values/strings.xml:22
+msgid "This address may be outside a private network. Use a VPN before pairing on an untrusted network."
+msgstr "Este endereço pode estar fora de uma rede privada. Use uma VPN antes de parear em uma rede não confiável."
+
+#: android/app/src/main/res/values/strings.xml:23
+msgid "This pairing QR is invalid or has already been used."
+msgstr "Este QR de pareamento é inválido ou já foi usado."
+
+#: android/app/src/main/res/values/strings.xml:24
+msgid "The pairing QR expired. Generate a new one in the Mobile tab."
+msgstr "O QR de pareamento expirou. Gere outro na aba Mobile."
+
+#: android/app/src/main/res/values/strings.xml:25
+msgid "The device limit was reached. Revoke a device in the Mobile tab before pairing again."
+msgstr "O limite de dispositivos foi atingido. Revogue um dispositivo na aba Mobile antes de parear novamente."
+
+#: android/app/src/main/res/values/strings.xml:26
+msgid "Could not reach the desktop. Check your network and try again."
+msgstr "Não foi possível acessar o computador. Verifique a rede e tente novamente."
+
+#: android/app/src/main/res/values/strings.xml:27
+msgid "This version of the Remote API is not supported. Update the app or extension."
+msgstr "Esta versão da API remota não é compatível. Atualize o app ou a extensão."
+
+#: android/app/src/main/res/values/strings.xml:28
+msgid "The desktop could not pair this device. Try generating a new QR."
+msgstr "O computador não conseguiu parear este dispositivo. Tente gerar outro QR."
+
+#: android/app/src/main/res/values/strings.xml:29
+msgid "Could not access secure pairing storage."
+msgstr "Não foi possível acessar o armazenamento seguro do pareamento."
+
+#: android/app/src/main/res/values/strings.xml:30
+msgid "This device no longer has access. Scan a new pairing QR."
+msgstr "Este dispositivo perdeu o acesso. Escaneie um novo QR de pareamento."
+
+#: android/app/src/main/res/values/strings.xml:31
+msgid "Re-pair"
+msgstr "Parear novamente"
+
+#: android/app/src/main/res/values/strings.xml:32
+msgid "Forget server"
+msgstr "Esquecer servidor"
+
+#: android/app/src/main/res/values/strings.xml:33
+msgid "Remove the paired server and its credential from this device?"
+msgstr "Remover o servidor pareado e a credencial deste dispositivo?"
+
+#: android/app/src/main/res/values/strings.xml:34
+msgid "Could not open the camera."
+msgstr "Não foi possível abrir a câmera."

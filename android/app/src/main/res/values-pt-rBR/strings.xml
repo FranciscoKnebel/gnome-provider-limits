@@ -5,7 +5,6 @@
     <string name="monitors_title">Monitores</string>
     <string name="detail_title">Detalhes do monitor</string>
     <string name="settings_title">Configurações</string>
-    <string name="setup_empty">Nenhum computador pareado</string>
     <string name="monitors_empty">Nenhum monitor disponível</string>
     <string name="detail_empty">Nenhum monitor selecionado</string>
     <string name="back">Voltar</string>
@@ -13,4 +12,24 @@
     <string name="theme_system">Sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
+    <string name="scan_qr">Escanear código QR</string>
+    <string name="scan_qr_instruction">Gere um QR de pareamento na aba Mobile da extensão.</string>
+    <string name="camera_permission_denied">Permita o acesso à câmera nas configurações do Android para escanear o QR.</string>
+    <string name="open_app_settings">Abrir configurações do app</string>
+    <string name="confirm_pairing">Parear com este computador?</string>
+    <string name="pair_device">Parear dispositivo</string>
+    <string name="pairing_cancel">Cancelar</string>
+    <string name="pairing_network_warning">Este endereço pode estar fora de uma rede privada. Use uma VPN antes de parear em uma rede não confiável.</string>
+    <string name="pairing_invalid">Este QR de pareamento é inválido ou já foi usado.</string>
+    <string name="pairing_expired">O QR de pareamento expirou. Gere outro na aba Mobile.</string>
+    <string name="pairing_device_limit">O limite de dispositivos foi atingido. Revogue um dispositivo na aba Mobile antes de parear novamente.</string>
+    <string name="pairing_unreachable">Não foi possível acessar o computador. Verifique a rede e tente novamente.</string>
+    <string name="pairing_incompatible">Esta versão da API remota não é compatível. Atualize o app ou a extensão.</string>
+    <string name="pairing_server_error">O computador não conseguiu parear este dispositivo. Tente gerar outro QR.</string>
+    <string name="pairing_storage_error">Não foi possível acessar o armazenamento seguro do pareamento.</string>
+    <string name="pairing_revoked">Este dispositivo perdeu o acesso. Escaneie um novo QR de pareamento.</string>
+    <string name="pairing_repair">Parear novamente</string>
+    <string name="pairing_forget">Esquecer servidor</string>
+    <string name="pairing_forget_message">Remover o servidor pareado e a credencial deste dispositivo?</string>
+    <string name="scan_camera_unavailable">Não foi possível abrir a câmera.</string>
 </resources>

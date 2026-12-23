@@ -5,7 +5,6 @@
     <string name="monitors_title">Monitores</string>
     <string name="detail_title">Detalles del monitor</string>
     <string name="settings_title">Ajustes</string>
-    <string name="setup_empty">Ningún equipo vinculado</string>
     <string name="monitors_empty">No hay monitores disponibles</string>
     <string name="detail_empty">Ningún monitor seleccionado</string>
     <string name="back">Atrás</string>
@@ -13,4 +12,24 @@
     <string name="theme_system">Sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
+    <string name="scan_qr">Escanear código QR</string>
+    <string name="scan_qr_instruction">Genera un código QR de vinculación en la pestaña Móvil de la extensión.</string>
+    <string name="camera_permission_denied">Permite el acceso a la cámara en los ajustes de Android para escanear el código QR.</string>
+    <string name="open_app_settings">Abrir ajustes de la aplicación</string>
+    <string name="confirm_pairing">¿Vincular con este equipo?</string>
+    <string name="pair_device">Vincular dispositivo</string>
+    <string name="pairing_cancel">Cancelar</string>
+    <string name="pairing_network_warning">Esta dirección podría estar fuera de una red privada. Usa una VPN antes de vincular si la red no es de confianza.</string>
+    <string name="pairing_invalid">Este código QR no es válido o ya se ha usado.</string>
+    <string name="pairing_expired">El código QR ha caducado. Genera uno nuevo en la pestaña Móvil.</string>
+    <string name="pairing_device_limit">Se ha alcanzado el límite. Revoca un dispositivo en la pestaña Móvil antes de volver a vincular.</string>
+    <string name="pairing_unreachable">No se pudo acceder al equipo. Comprueba la red y vuelve a intentarlo.</string>
+    <string name="pairing_incompatible">Esta versión de la API remota no es compatible. Actualiza la aplicación o la extensión.</string>
+    <string name="pairing_server_error">El equipo no pudo vincular este dispositivo. Prueba a generar otro código QR.</string>
+    <string name="pairing_storage_error">No se pudo acceder al almacenamiento seguro de vinculación.</string>
+    <string name="pairing_revoked">Este dispositivo ya no tiene acceso. Escanea un nuevo código QR de vinculación.</string>
+    <string name="pairing_repair">Volver a vincular</string>
+    <string name="pairing_forget">Olvidar servidor</string>
+    <string name="pairing_forget_message">¿Quitar el servidor vinculado y su credencial de este dispositivo?</string>
+    <string name="scan_camera_unavailable">No se pudo abrir la cámara.</string>
 </resources>
