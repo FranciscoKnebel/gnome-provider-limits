@@ -84,6 +84,14 @@ export class GSettingsDevices implements DevicePersistence {
     return false;
   }
 
+  watchLastSeen(id: string, onChange: (timestamp: number) => void): () => void {
+    const device = this._open(id);
+    const reportTime = () => onChange(device.get_int64("last-seen-at"));
+    const signal = device.connect("changed::last-seen-at", reportTime);
+    reportTime();
+    return () => device.disconnect(signal);
+  }
+
   updateLastSeen(id: string, now: number): void {
     if (!this.ids().includes(id)) return;
     this._open(id).set_int64("last-seen-at", now);

@@ -6,6 +6,7 @@ import { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/
 import { configureTranslations } from "./helpers/gettext.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
 import { ProviderLimitsPreferencesPage, type LanguageEntry } from "./ui/prefs/main-page.js";
+import { MobilePage } from "./ui/prefs/mobile-page.js";
 import { MonitorsPage } from "./ui/prefs/monitor-page.js";
 import { isDisposablePage } from "./ui/prefs/shared.js";
 
@@ -90,6 +91,10 @@ export default class ProviderLimitsPreferences extends ExtensionPreferences {
     const monitorsPage = new MonitorsPage(settings, store, settings.get_string("language"));
     window.add(monitorsPage);
     state.pages.push(monitorsPage);
+
+    const mobilePage = new MobilePage(settings, this.path);
+    window.add(mobilePage);
+    state.pages.push(mobilePage);
   }
 
   override async fillPreferencesWindow(window: Adw.PreferencesWindow): Promise<void> {

@@ -714,3 +714,186 @@ msgstr "Statusleiste und Panel"
 msgid "Panel only"
 msgstr "Nur im Panel"
 
+#: src/ui/prefs/mobile-devices-group.ts:35
+msgid "Paired devices"
+msgstr "Gekoppelte Geräte"
+
+#: src/ui/prefs/mobile-devices-group.ts:36
+msgid "Revoked devices must scan a new pairing QR to reconnect."
+msgstr "Gesperrte Geräte müssen zum erneuten Verbinden einen neuen Kopplungs-QR-Code scannen."
+
+#: src/ui/prefs/mobile-devices-group.ts:38
+msgid "Device limit"
+msgstr "Gerätelimit"
+
+#: src/ui/prefs/mobile-devices-group.ts:39 src/ui/prefs/mobile-devices-group.ts:114
+msgid "Revoke all"
+msgstr "Alle sperren"
+
+#: src/ui/prefs/mobile-devices-group.ts:64
+msgid "%d of %d devices paired"
+msgstr "%d von %d Geräten gekoppelt"
+
+#: src/ui/prefs/mobile-devices-group.ts:74
+msgid "Revoke"
+msgstr "Sperren"
+
+#: src/ui/prefs/mobile-devices-group.ts:77
+msgid "Paired %s"
+msgstr "Gekoppelt: %s"
+
+#: src/ui/prefs/mobile-devices-group.ts:81
+msgid "Android"
+msgstr "Android"
+
+#: src/ui/prefs/mobile-devices-group.ts:85
+msgid "Never connected"
+msgstr "Nie verbunden"
+
+#: src/ui/prefs/mobile-devices-group.ts:84
+msgid "Last seen %s"
+msgstr "Zuletzt verbunden: %s"
+
+#: src/ui/prefs/mobile-devices-group.ts:100
+msgid "Could not revoke the selected devices."
+msgstr "Die ausgewählten Geräte konnten nicht gesperrt werden."
+
+#: src/ui/prefs/mobile-devices-group.ts:110
+msgid "Revoke all paired devices?"
+msgstr "Alle gekoppelten Geräte sperren?"
+
+#: src/ui/prefs/mobile-devices-group.ts:111
+msgid "Each phone must scan a new pairing QR to reconnect."
+msgstr "Jedes Smartphone muss zum erneuten Verbinden einen neuen Kopplungs-QR-Code scannen."
+
+#: src/ui/prefs/mobile-monitors-group.ts:22
+msgid "Monitors on this phone"
+msgstr "Monitore auf diesem Smartphone"
+
+#: src/ui/prefs/mobile-monitors-group.ts:49
+msgid "Show on mobile"
+msgstr "Auf dem Smartphone anzeigen"
+
+#: src/ui/prefs/mobile-page.ts:35
+msgid "Mobile"
+msgstr "Mobil"
+
+#: src/ui/prefs/mobile-page.ts:71
+msgid "Help"
+msgstr "Hilfe"
+
+#: src/ui/prefs/mobile-page.ts:73
+msgid "Mobile setup and troubleshooting"
+msgstr "Mobilgeräte einrichten und Probleme beheben"
+
+#: src/ui/prefs/mobile-page.ts:74
+msgid "Find firewall, VPN, and privacy guidance in the user guide."
+msgstr "Das Benutzerhandbuch enthält Hinweise zu Firewall, VPN und Datenschutz."
+
+#: src/ui/prefs/mobile-page.ts:78
+msgid "Open guide"
+msgstr "Handbuch öffnen"
+
+#: src/ui/prefs/mobile-pairing-group.ts:48
+msgid "Pair a device"
+msgstr "Gerät koppeln"
+
+#: src/ui/prefs/mobile-pairing-group.ts:49
+msgid "Anyone who scans the QR before it expires can pair a device."
+msgstr "Wer den QR-Code vor Ablauf scannt, kann ein Gerät koppeln."
+
+#: src/ui/prefs/mobile-pairing-group.ts:52
+msgid "Generate pairing QR"
+msgstr "Kopplungs-QR-Code erzeugen"
+
+#: src/ui/prefs/mobile-pairing-group.ts:64
+msgid "Regenerate"
+msgstr "Neu erzeugen"
+
+#: src/ui/prefs/mobile-pairing-group.ts:79
+msgid "Could not cancel the pairing QR."
+msgstr "Der Kopplungs-QR-Code konnte nicht ungültig gemacht werden."
+
+#: src/ui/prefs/mobile-pairing-group.ts:128 src/ui/prefs/mobile-pairing-group.ts:165
+msgid "Could not generate a pairing QR for this address and desktop name."
+msgstr "Für diese Adresse und diesen Rechnernamen konnte kein Kopplungs-QR-Code erzeugt werden."
+
+#: src/ui/prefs/mobile-pairing-group.ts:136
+msgid "QR expires in %s"
+msgstr "QR-Code läuft in %s ab"
+
+#: src/ui/prefs/mobile-pairing-group.ts:163
+msgid "Could not save the pairing QR."
+msgstr "Der Kopplungs-QR-Code konnte nicht gespeichert werden."
+
+#: src/ui/prefs/mobile-pairing-group.ts:185
+msgid "Device limit reached. Revoke a device to pair another."
+msgstr "Gerätelimit erreicht. Sperren Sie ein Gerät, um ein anderes zu koppeln."
+
+#: src/ui/prefs/mobile-pairing-group.ts:187
+msgid "Select Local network to pair a phone."
+msgstr "Wählen Sie Lokales Netzwerk, um ein Smartphone zu koppeln."
+
+#: src/ui/prefs/mobile-server-group.ts:47
+msgid "Server"
+msgstr "Server"
+
+#: src/ui/prefs/mobile-server-group.ts:49
+msgid "Enable Mobile server"
+msgstr "Mobilen Server aktivieren"
+
+#: src/ui/prefs/mobile-server-group.ts:50
+msgid "Shares Monitor usage on the selected network. Provider credentials stay on this computer."
+msgstr "Teilt die Monitornutzung im ausgewählten Netzwerk. Die Anmeldedaten der Anbieter bleiben auf diesem Rechner."
+
+#: src/ui/prefs/mobile-server-group.ts:56
+msgid "Network scope"
+msgstr "Netzwerkbereich"
+
+#: src/ui/prefs/mobile-server-group.ts:57
+msgid "This computer only"
+msgstr "Nur dieser Rechner"
+
+#: src/ui/prefs/mobile-server-group.ts:57
+msgid "Local network"
+msgstr "Lokales Netzwerk"
+
+#: src/ui/prefs/mobile-server-group.ts:66
+msgid "Port"
+msgstr "Port"
+
+#: src/ui/prefs/mobile-server-group.ts:69
+msgid "Server status"
+msgstr "Serverstatus"
+
+#: src/ui/prefs/mobile-server-group.ts:70
+msgid "Loopback address"
+msgstr "Loopback-Adresse"
+
+#: src/ui/prefs/mobile-server-group.ts:72
+msgid "Pairing address"
+msgstr "Kopplungsadresse"
+
+#: src/ui/prefs/mobile-server-group.ts:152
+msgid "No LAN or VPN address detected."
+msgstr "Keine LAN- oder VPN-Adresse gefunden."
+
+#: src/ui/prefs/mobile-server-group.ts:163
+msgid "Listening at %s"
+msgstr "Erreichbar unter %s"
+
+#: src/ui/prefs/mobile-server-group.ts:164
+msgid "Listening on port %d"
+msgstr "Lauscht auf Port %d"
+
+#: src/ui/prefs/mobile-server-group.ts:168
+msgid "This port is already in use. Choose a different port."
+msgstr "Dieser Port wird bereits verwendet. Wählen Sie einen anderen Port."
+
+#: src/ui/prefs/mobile-server-group.ts:171
+msgid "Could not start the server. Check the network scope and port."
+msgstr "Der Server konnte nicht gestartet werden. Prüfen Sie Netzwerkbereich und Port."
+
+#: src/ui/prefs/mobile-server-group.ts:174
+msgid "Stopped"
+msgstr "Gestoppt"
