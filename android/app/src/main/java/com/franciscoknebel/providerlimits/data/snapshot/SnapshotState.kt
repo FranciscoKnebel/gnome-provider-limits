@@ -3,8 +3,13 @@ package com.franciscoknebel.providerlimits.data.snapshot
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.MonitorDetail
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
+import com.franciscoknebel.providerlimits.data.remote.InfoResponse
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import kotlinx.serialization.Serializable
+
+internal const val MIN_POLL_SECONDS = 15
+internal const val MAX_POLL_SECONDS = 300
+internal const val DEFAULT_POLL_SECONDS = 30
 
 data class RepositoryState(
     val server: PairedServer? = null,
@@ -12,6 +17,7 @@ data class RepositoryState(
     val usage: UsageState = UsageState.Loading,
     val detail: DetailState? = null,
     val refreshing: Boolean = false,
+    val info: InfoResponse? = null,
 )
 
 sealed interface UsageState {

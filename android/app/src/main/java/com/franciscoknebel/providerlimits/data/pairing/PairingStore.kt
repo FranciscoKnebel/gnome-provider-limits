@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +21,8 @@ data class PairedServer(
     val baseUrl: String,
     val deviceId: String,
     val displayName: String,
+    val deviceName: String? = null,
+    val pairedAt: Long? = null,
 )
 
 interface PairingStore {
@@ -43,14 +47,28 @@ internal class PreferencesPairingStore(
     )
 
     override val server: Flow<PairedServer?> = dataStore.data.map(Preferences::pairedServer)
+    val widgetDefaults: Flow<Set<String>> = dataStore.data.map { it[widgetDefaultsKey].orEmpty() }
+
+    suspend fun setWidgetDefault(server: PairedServer, monitorId: String, selected: Boolean) {
+        dataStore.edit {
+            if (it.pairedServer() != server) return@edit
+            val ids = it[widgetDefaultsKey].orEmpty()
+            it[widgetDefaultsKey] = if (selected) ids + monitorId else ids - monitorId
+        }
+    }
 
     override suspend fun save(server: PairedServer, token: String) {
         val blob = withContext(Dispatchers.IO) { cipher.encrypt(token, server.binding()) }
         dataStore.edit {
+            if (it[serverIdKey] != server.serverId) it.remove(widgetDefaultsKey)
             it[serverIdKey] = server.serverId
             it[urlKey] = server.baseUrl
             it[deviceIdKey] = server.deviceId
             it[nameKey] = server.displayName
+            it.remove(deviceNameKey)
+            it.remove(pairedAtKey)
+            server.deviceName?.let { name -> it[deviceNameKey] = name }
+            server.pairedAt?.let { date -> it[pairedAtKey] = date }
             it[tokenKey] = blob
         }
     }
@@ -78,6 +96,9 @@ private val serverIdKey = stringPreferencesKey("server_id")
 private val urlKey = stringPreferencesKey("base_url")
 private val deviceIdKey = stringPreferencesKey("device_id")
 private val nameKey = stringPreferencesKey("label")
+private val deviceNameKey = stringPreferencesKey("device_name")
+private val pairedAtKey = longPreferencesKey("paired_at")
+private val widgetDefaultsKey = stringSetPreferencesKey("widget_defaults")
 private val tokenKey = stringPreferencesKey("encrypted_device_token")
 
 private fun Preferences.pairedServer(): PairedServer? {
@@ -87,6 +108,8 @@ private fun Preferences.pairedServer(): PairedServer? {
         baseUrl = this[urlKey] ?: return null,
         deviceId = this[deviceIdKey] ?: return null,
         displayName = this[nameKey] ?: return null,
+        deviceName = this[deviceNameKey],
+        pairedAt = this[pairedAtKey],
     )
 }
 

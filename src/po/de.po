@@ -1150,3 +1150,115 @@ msgstr "Einige Felder sind nicht verfügbar."
 #: android/app/src/main/res/values/strings.xml:68
 msgid "Refresh snapshot"
 msgstr "Datenstand aktualisieren"
+
+#: android/app/src/main/res/values/strings.xml:77
+msgid "Paired server"
+msgstr "Gekoppelter Server"
+
+#: android/app/src/main/res/values/strings.xml:78
+msgid "No desktop paired"
+msgstr "Kein Desktop gekoppelt"
+
+#: android/app/src/main/res/values/strings.xml:79
+msgid "Desktop paired"
+msgstr "Desktop gekoppelt"
+
+#: android/app/src/main/res/values/strings.xml:80
+msgid "Server address"
+msgstr "Serveradresse"
+
+#: android/app/src/main/res/values/strings.xml:81
+msgid "Device name"
+msgstr "Gerätename"
+
+#: android/app/src/main/res/values/strings.xml:82
+msgid "Device ID"
+msgstr "Geräte-ID"
+
+#: android/app/src/main/res/values/strings.xml:83
+msgid "Paired on"
+msgstr "Gekoppelt am"
+
+#: android/app/src/main/res/values/strings.xml:84
+msgid "Revoke this device in the extension’s Mobile tab. The app asks you to pair again when the desktop rejects access."
+msgstr "Widerrufe den Zugriff im Tab Mobil der Erweiterung. Die App fordert eine erneute Kopplung an, wenn der Desktop den Zugriff ablehnt."
+
+#: android/app/src/main/res/values/strings.xml:85
+msgid "Snapshot polling interval"
+msgstr "Abfrageintervall für Monitordaten"
+
+#: android/app/src/main/res/values/strings.xml:87
+msgid "The app checks for saved Monitor data while it is open. Provider Refresh stays on the desktop."
+msgstr "Die App fragt im geöffneten Zustand gespeicherte Monitordaten ab. Anbieter werden auf dem Desktop aktualisiert."
+
+#: android/app/src/main/res/values/strings.xml:88
+msgid "Widget defaults"
+msgstr "Widget-Vorgaben"
+
+#: android/app/src/main/res/values/strings.xml:89
+msgid "Select the Monitors to preselect for the next widget."
+msgstr "Wähle die Monitore aus, die beim nächsten Widget vorausgewählt sein sollen."
+
+#: android/app/src/main/res/values/strings.xml:90
+msgid "About"
+msgstr "Über die App"
+
+#: android/app/src/main/res/values/strings.xml:91
+msgid "App version"
+msgstr "App-Version"
+
+#: android/app/src/main/res/values/strings.xml:92
+msgid "Remote API version"
+msgstr "Version der Remote-API"
+
+#: android/app/src/main/res/values/strings.xml:93
+msgid "Extension version"
+msgstr "Version der Erweiterung"
+
+#: android/app/src/main/res/values/strings.xml:94
+msgid "Android API level"
+msgstr "Android-API-Level"
+
+#: android/app/src/main/res/values/strings.xml:95
+msgid "Mobile setup guide"
+msgstr "Anleitung zur mobilen Einrichtung"
+
+#: android/app/src/main/res/values/strings.xml:96
+msgid "GNOME extension repository"
+msgstr "Repository der GNOME-Erweiterung"
+
+#: android/app/src/main/res/values/strings.xml:97
+msgid "Privacy"
+msgstr "Datenschutz"
+
+#: android/app/src/main/res/values/strings.xml:98
+msgid "This app saves pairing details, preferences and the latest Monitor snapshot on this device. The Mobile Device Token is encrypted with a key held in Android Keystore. The pairing code is never saved."
+msgstr "Diese App speichert Kopplungsdaten, Einstellungen und die letzten Monitordaten auf diesem Gerät. Das Token des Mobilgeräts wird mit einem Schlüssel aus dem Android-Keystore verschlüsselt. Der Kopplungscode wird nie gespeichert."
+
+#: android/app/src/main/res/values/strings.xml:99
+msgid "Export diagnostics"
+msgstr "Diagnosedaten exportieren"
+
+#: android/app/src/main/res/values/strings.xml:100
+msgid "Share"
+msgstr "Teilen"
+
+#: android/app/src/main/res/values/strings.xml:101
+msgid "No app could open this action."
+msgstr "Keine App konnte diese Aktion öffnen."
+
+#: android/app/src/main/res/values/strings.xml:102
+msgid "Could not save settings."
+msgstr "Die Einstellungen konnten nicht gespeichert werden."
+
+#: android/app/src/main/res/values/strings.xml:86
+msgid "Seconds"
+msgstr "Sekunden"
+
+#: android/app/src/main/res/values/strings.xml:103
+msgid "%1$d to %2$d seconds"
+msgstr "%1$d bis %2$d Sekunden"
+
+#: android/app/src/main/res/values/strings.xml:104
+msgid "Apply"
+msgstr "Anwenden"

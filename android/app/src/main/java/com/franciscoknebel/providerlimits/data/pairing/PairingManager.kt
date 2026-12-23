@@ -42,6 +42,7 @@ class PairingManager(
     private val deviceName: String,
     private val appVersion: String,
     private val scope: CoroutineScope,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
     private val createApi: (
         RemoteOrigin,
         suspend () -> Unit,
@@ -93,6 +94,8 @@ class PairingManager(
             baseUrl = payload.origin.toString(),
             deviceId = response.deviceId,
             displayName = response.serverName.ifBlank { payload.serverName },
+            deviceName = deviceName,
+            pairedAt = nowMillis(),
         )
         try {
             store.save(record, response.deviceToken)

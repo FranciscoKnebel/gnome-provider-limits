@@ -9,6 +9,7 @@ import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class SnapshotRepository(
@@ -43,7 +45,8 @@ class SnapshotRepository(
 
     private val visible = MutableStateFlow(false)
     private val selectedMonitor = MutableStateFlow<String?>(null)
-    private val mutablePollInterval = MutableStateFlow(30)
+    private val settingsVisible = MutableStateFlow(false)
+    private val mutablePollInterval = MutableStateFlow(DEFAULT_POLL_SECONDS)
     val pollIntervalSeconds = mutablePollInterval.asStateFlow()
 
     private val refreshes = MutableSharedFlow<Unit>(
@@ -62,7 +65,11 @@ class SnapshotRepository(
     }
 
     fun setPollInterval(seconds: Int) {
-        mutablePollInterval.value = seconds.coerceIn(15, 300)
+        mutablePollInterval.value = seconds.coerceIn(MIN_POLL_SECONDS, MAX_POLL_SECONDS)
+    }
+
+    fun setSettingsVisible(isVisible: Boolean) {
+        settingsVisible.value = isVisible
     }
 
     fun selectMonitor(id: String?) {
@@ -110,6 +117,7 @@ class SnapshotRepository(
             coroutineScope {
                 launch { pollSnapshots(session) }
                 launch { observeDetail(session) }
+                launch { observeInfo(session) }
             }
         }
     }
@@ -190,6 +198,15 @@ class SnapshotRepository(
             )
         }
         cacheOrNull { cache.save(session.identity, snapshot) }
+    }
+
+    private suspend fun observeInfo(session: Session) {
+        settingsVisible.collectLatest { active ->
+            if (!active) return@collectLatest
+            request(session, fetch = { session.api.info() }) { result ->
+                if (result is ApiResult.Success) mutableState.update { it.copy(info = result.value) }
+            }
+        }
     }
 
     private suspend fun observeDetail(session: Session) {
@@ -279,10 +296,12 @@ class SnapshotRepository(
                     HttpFailureKind.RePair -> {
                         session.unauthorized = true
                         mutableState.update {
-                            it.copy(usage = UsageState.Unauthorized, detail = null, refreshing = false)
+                            it.copy(usage = UsageState.Unauthorized, detail = null, refreshing = false, info = null)
                         }
-                        cacheOrNull { cache.clear() }
-                        revoke(session.server)
+                        withContext(NonCancellable) {
+                            cacheOrNull { cache.clear() }
+                            revoke(session.server)
+                        }
                         return@withLock
                     }
                     HttpFailureKind.RateLimited -> {
