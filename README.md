@@ -91,11 +91,11 @@ cd gnome-provider-limits
 
 For experimental Mobile access, check that the clone includes `android/gradlew`
 and `src/ui/prefs/mobile-page.ts`. If either is missing, select the
-[Mobile preview](https://github.com/FranciscoKnebel/gnome-provider-limits/tree/05fbdc521c20a0ef3aca1f9c3c235ddf8bfc48e3)
+[Mobile preview](https://github.com/FranciscoKnebel/gnome-provider-limits/tree/eddb0532e2c05ea72370913fa55f7f799525a610)
 in the fresh clone before building both components.
 
 ```bash
-git fetch origin 05fbdc521c20a0ef3aca1f9c3c235ddf8bfc48e3
+git fetch origin eddb0532e2c05ea72370913fa55f7f799525a610
 git switch --detach FETCH_HEAD
 ```
 
