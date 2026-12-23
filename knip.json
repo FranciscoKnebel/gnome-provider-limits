@@ -12,6 +12,7 @@
     "tests/**/*.test.mjs",
     "tests/**/*-gjs.test.js",
     "tests/run-gjs-tests.mjs",
+    "tests/server/remote-log-probe.js",
     "tests/mocks/**/*.js",
     "tests/fixtures/**/*.mjs",
     "tests/helpers/assert.js",

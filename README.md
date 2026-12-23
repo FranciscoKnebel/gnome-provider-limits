@@ -116,6 +116,16 @@ From there you can:
 - Customize the display names and short labels.
 - Set the interface language (defaults to your system locale).
 
+### Mobile access
+
+The **Mobile** tab can share existing Monitor usage with a phone. The server
+is off by default and listens only on this computer until you select **Local
+network**. Pair by scanning the temporary QR code, choose which Monitors to
+share, and revoke devices in the same tab. Use a trusted LAN or a VPN such as
+WireGuard or Tailscale, since the extension uses HTTP. See the
+[Mobile setup guide](api/README.md#network-setup) and
+[security notes](SECURITY.md#mobile-remote-api).
+
 ### Provider dependencies
 
 The extension reads credentials and usage state that the official provider tools

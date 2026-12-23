@@ -1,3 +1,6 @@
+import Gio from "gi://Gio";
+import GLib from "gi://GLib";
+
 import { createCredential, isCredential } from "../../dist/server/credentials.js";
 import { DEVICE_LIMIT } from "../../dist/server/device-store.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
@@ -129,6 +132,9 @@ export async function run() {
     const expired = createCredential(credentialCrypto);
     handoff.write({ code: expired, expiresAt: Date.now() - 10, address: "http://192.0.2.5:47821" });
     assertError(await pair(expired), 410, "pairing_code_expired");
+    assertEqual(handoff.read().code, "");
+    assertEqual(handoff.read().expiresAt, 0);
+    assertEqual(handoff.read().address, "");
     const code = issueQr();
     assertError(
       await pair(code, { ...IDENTITY, platform: "unknown" }),
@@ -202,5 +208,18 @@ export async function run() {
     assertError(await pair("invalid"), 400, "invalid_pairing_code");
   });
 
+  const name = "access logs exclude pairing and authorization data";
+  try {
+    const dir = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
+    const path = GLib.build_filenamev([dir, "remote-log-probe.js"]);
+    const probe = Gio.Subprocess.new(
+      ["gjs", "-m", path],
+      Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE,
+    );
+    probe.wait_check(null);
+    results.push({ name, passed: true });
+  } catch {
+    results.push({ name, passed: false, error: "Mobile access log probe failed" });
+  }
   return results;
 }

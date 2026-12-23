@@ -8,6 +8,19 @@ import { request } from "./remote-http.js";
 const HEALTH = "/api/v1/health";
 const PAIR = "/api/v1/pair";
 
+function readOneByte(connection) {
+  const input = connection.get_input_stream();
+  return new Promise((resolve, reject) => {
+    input.read_bytes_async(1, GLib.PRIORITY_DEFAULT, null, (stream, result) => {
+      try {
+        resolve(stream.read_bytes_finish(result).get_size());
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+}
+
 export async function run() {
   const results = [];
   const test = async (name, body) => {
@@ -56,6 +69,8 @@ export async function run() {
     for (const path of [
       "/api/v1/unknown",
       "/api/v1/monitors/a/b",
+      "/api/v1/monitors/legacy.codex",
+      `/api/v1/monitors/${"a".repeat(1024)}`,
       "/api/v1/monitors/",
       `${HEALTH}/`,
     ]) {
@@ -127,19 +142,36 @@ export async function run() {
     assertEqual(server.start("loopback", 0), "listening");
     const connection = client.connect_to_host("127.0.0.1", server.port, null);
     try {
-      const input = connection.get_input_stream();
-      const length = await new Promise((resolve, reject) => {
-        input.read_bytes_async(1, GLib.PRIORITY_DEFAULT, null, (stream, result) => {
-          try {
-            resolve(stream.read_bytes_finish(result).get_size());
-          } catch (error) {
-            reject(error);
-          }
-        });
-      });
-      assertEqual(length, 0);
+      assertEqual(await readOneByte(connection), 0);
     } finally {
       connection.close(null);
+      server.stop();
+    }
+  });
+
+  await test("idle connections count against capacity and the request deadline frees their slot", async () => {
+    const server = new RemoteApiServer(undefined, 300, undefined, 1);
+    const client = new Gio.SocketClient({ timeout: 1, enable_proxy: false });
+    assertEqual(server.start("loopback", 0), "listening");
+    try {
+      const first = client.connect_to_host("127.0.0.1", server.port, null);
+      try {
+        const second = client.connect_to_host("127.0.0.1", server.port, null);
+        try {
+          assertEqual(await readOneByte(second), 0);
+        } finally {
+          second.close(null);
+        }
+        assertEqual(
+          first.get_socket().condition_check(GLib.IOCondition.IN | GLib.IOCondition.HUP),
+          0,
+        );
+        assertEqual(await readOneByte(first), 0);
+      } finally {
+        first.close(null);
+      }
+      assertEqual((await request(server)).status, 200);
+    } finally {
       server.stop();
     }
   });
