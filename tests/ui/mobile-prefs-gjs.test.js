@@ -124,6 +124,11 @@ export async function run() {
     widgetNamed(page, Adw.PreferencesGroup, "Monitors shared with all paired devices");
     assertEqual(generate.sensitive, false);
     assertEqual(status.subtitle, "Stopped");
+    const hiddenId = store.add("claude");
+    const hidden = widgetNamed(page, Adw.SwitchRow, "Claude");
+    assertEqual(hidden.active, true);
+    hidden.active = false;
+    assertEqual(store.get(hiddenId).mobileVisible, false);
     enabled.active = true;
     assertEqual(prefs.get_boolean("mobile-server-enabled"), true);
     assertEqual(status.subtitle, "Listening at http://127.0.0.1:47821");
@@ -172,6 +177,12 @@ export async function run() {
     const deviceRow = widgetNamed(page, Adw.ActionRow, DEVICE.deviceName);
     assert(deviceRow.subtitle.includes("Never connected"), "expected an initial last-seen state");
     const headers = { Authorization: `Bearer ${paired.body.deviceToken}` };
+    const firstUsage = await http({ headers, path: "/api/v1/usage" });
+    assertEqual(firstUsage.status, 200);
+    assertDeepEqual(
+      firstUsage.body.monitors.map((monitor) => monitor.id),
+      [id],
+    );
     const monitors = { headers, path: "/api/v1/monitors" };
     const initial = await http(monitors);
     assertEqual(initial.status, 200);

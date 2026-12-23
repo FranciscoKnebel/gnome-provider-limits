@@ -3,9 +3,10 @@
 ## Release announcement
 
 Provider Limits adds experimental remote monitoring in the **Mobile** tab.
-Enable the server to share the usage already collected on the desktop.
+Before enabling the server, turn off **Show on mobile** for any Monitor
+you want to keep private. Then turn on **Enable Mobile server**.
 Pair a phone by scanning a single-use QR that expires in 120 seconds.
-Choose which Monitors to share and revoke a device at any time. The phone reads
+You can revoke a device at any time. The phone reads
 snapshots and cannot trigger a Provider Refresh or change Monitor settings.
 
 The server is off by default and defaults to IPv4 loopback when enabled.

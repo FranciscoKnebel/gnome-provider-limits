@@ -15,15 +15,21 @@ Monitors or start a Provider Refresh.
    gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
    ```
 
-2. Open **Mobile** and turn on **Enable Mobile server**. The server is off by
-   default. Leave **Network scope** on **This computer only** for local testing,
-   or choose **Local network** to connect a phone.
-3. Keep **Port** at TCP 47821 or choose a free port. In **Local network** mode,
+2. Open **Mobile**. The server is off by default. Before turning it on,
+   review the names under **Monitors shared with all paired devices**.
+   Turn off **Show on mobile** for every Monitor you want to keep private.
+   By default, every paired device can see all Monitors. The Android Client
+   can save its first snapshot as soon as you pair.
+3. Turn on **Enable Mobile server**. Leave **Network scope** on
+   **This computer only** for local testing, or choose **Local network**
+   to connect a phone. Local network mode uses unencrypted HTTP on all IPv4
+   interfaces. Use a trusted LAN or [restrict access to a VPN](#firewall-and-vpn).
+4. Keep **Port** at TCP 47821 or choose a free port. In **Local network** mode,
    choose the desktop IPv4 address your phone can reach under **Pairing address**.
    For Wi-Fi or Ethernet, select the address on the phone's network. Compare the
    choices with the IPv4 addresses shown by `ip -4 -br addr` on the desktop.
    For a VPN, choose the desktop's VPN address.
-4. Confirm that **Server status** shows the listener address and port. On the
+5. Confirm that **Server status** shows the listener address and port. On the
    desktop, you can test the default loopback address:
 
    ```sh
@@ -57,10 +63,10 @@ metadata and last use. Select **Revoke** next to a device or **Revoke all** to
 clear the list. A revoked device is refused on its next request and needs a new
 QR to reconnect.
 
-Under **Monitors shared with all paired devices**, turn off **Show on mobile** for each Monitor
-you want to hide from the app and widgets. The server omits it from subsequent
-snapshots, and its detail endpoint returns 404. A phone that is offline can
-still hold an older snapshot until it reconnects.
+Check that the phone lists only the Monitors you chose. If you turn off
+**Show on mobile** later, the server omits that Monitor from subsequent
+snapshots and its detail endpoint returns 404. An offline phone can still
+hold an older snapshot until it reconnects.
 
 ## Add a home-screen widget
 

@@ -6,8 +6,8 @@ only POST. The API offers no provider Refresh or configuration operations.
 
 ## Network setup
 
-Use the [Mobile setup guide](remote-monitoring.md) to enable the listener, select
-an address, scan the QR and manage paired devices.
+Use the [Mobile setup guide](remote-monitoring.md) to choose which Monitors
+to share before enabling the listener, then select an address and pair a phone.
 
 ## QR pairing and authentication
 

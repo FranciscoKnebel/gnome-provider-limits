@@ -66,6 +66,21 @@ test("public Mobile docs join the shared checks without generated Android output
 
 const read = (file) => readFileSync(new URL("../../" + file, import.meta.url), "utf8");
 
+test("Mobile setup instructions review sharing before enabling the server", () => {
+  for (const file of [
+    "README.md",
+    "api/gnome-release.md",
+    "api/remote-monitoring.md",
+    "android/README.md",
+    "android/RELEASE_NOTES.md",
+  ]) {
+    const guide = read(file);
+    const visibility = guide.indexOf("**Show on mobile**");
+    const enable = guide.indexOf("**Enable Mobile server**");
+    assert.ok(visibility >= 0 && visibility < enable, file);
+  }
+});
+
 test("both Mobile clients link to the same versioned setup guide", () => {
   const desktop = read("src/ui/prefs/mobile-page.ts");
   const android = read(

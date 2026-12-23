@@ -6,8 +6,11 @@ SDK is 26. The compile and target SDK are 36.
 
 To [pair a phone](../api/remote-monitoring.md#enable-the-server-and-check-the-address),
 use a trusted LAN or restrict access to a VPN. Open **Mobile** in the extension
-preferences, turn on **Enable Mobile server** and set **Network scope** to
-**Local network**. Under **Pairing address**, select the desktop IPv4 address
+preferences. Turn off **Show on mobile** for any Monitor you want to keep
+private. All Monitors are shared by default with every paired device.
+
+Turn on **Enable Mobile server** and set **Network scope** to **Local
+network**. Under **Pairing address**, select the desktop IPv4 address
 the phone can reach. Choose **Generate pairing QR**. Tap **Scan QR code** in
 the app, allow camera access and confirm the desktop address.
 
