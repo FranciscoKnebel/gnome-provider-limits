@@ -85,7 +85,7 @@ msgstr ""
 msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
 msgstr ""
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
 msgstr ""
 
@@ -153,7 +153,7 @@ msgstr ""
 msgid "Display language for the extension."
 msgstr ""
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:13
 msgid "System"
 msgstr ""
 
@@ -185,7 +185,7 @@ msgstr ""
 msgid "Panel fields"
 msgstr ""
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:7
 msgid "Settings"
 msgstr ""
 
@@ -674,6 +674,7 @@ msgstr ""
 msgid "State directory"
 msgstr ""
 
+#: android/app/src/main/res/values/strings.xml:5
 msgid "Monitors"
 msgstr ""
 
@@ -891,4 +892,40 @@ msgstr ""
 
 #: src/ui/prefs/mobile-server-group.ts:174
 msgid "Stopped"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:4
+msgid "Setup"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:6
+msgid "Monitor details"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:8
+msgid "No desktop paired"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:9
+msgid "No Monitors available"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:10
+msgid "No Monitor selected"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:11
+msgid "Back"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:12
+msgid "Theme"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:14
+msgid "Light"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:15
+msgid "Dark"
 msgstr ""
