@@ -32,19 +32,19 @@ internal fun publishSingleMonitorWidget(context: Context, widgetId: Int, model: 
 internal fun singleMonitorViews(context: Context, widgetId: Int, model: WidgetRenderState): RemoteViews {
     val palette = WidgetPalette(context, model.configuration?.theme ?: ThemeMode.System)
     return when (val snapshot = model.snapshot) {
-        WidgetSnapshot.Setup -> placeholder(
+        WidgetSnapshot.Setup -> widgetPlaceholder(
             context, palette, R.string.widget_monitor, R.string.widget_configure, configureMonitorWidget(context, widgetId),
         )
-        WidgetSnapshot.Revoked -> placeholder(
+        WidgetSnapshot.Revoked -> widgetPlaceholder(
             context, palette, R.string.widget_revoked, R.string.widget_pair_again, repairMonitorWidget(context, widgetId),
         )
-        is WidgetSnapshot.Unavailable -> placeholder(
+        is WidgetSnapshot.Unavailable -> widgetPlaceholder(
             context, palette, snapshot.problem?.message() ?: R.string.widget_waiting, R.string.widget_open_app,
             openMonitorWidget(context, widgetId),
         )
         is WidgetSnapshot.Monitors -> {
             val monitor = snapshot.rows.singleOrNull()
-            if (monitor == null) placeholder(
+            if (monitor == null) widgetPlaceholder(
                 context, palette, R.string.snapshot_monitor_unavailable, R.string.widget_configure,
                 configureMonitorWidget(context, widgetId),
             ) else monitorViews(context, widgetId, monitor, snapshot, palette, model.configuration?.showResetTime != false)
@@ -52,7 +52,7 @@ internal fun singleMonitorViews(context: Context, widgetId: Int, model: WidgetRe
     }
 }
 
-private fun placeholder(
+internal fun widgetPlaceholder(
     context: Context,
     palette: WidgetPalette,
     title: Int,
@@ -100,9 +100,9 @@ private fun monitorLayout(
     setTextColor(R.id.widget_title, palette.text)
     setInt(R.id.widget_health, "setColorFilter", palette.health(text.healthId))
 
-    line(R.id.widget_percent, text.used, palette.text)
+    widgetLine(R.id.widget_percent, text.used, palette.text)
     setTextViewTextSize(R.id.widget_percent, TypedValue.COMPLEX_UNIT_SP, if (wide) 21f else 16f)
-    line(R.id.widget_remaining, text.remaining.takeIf { wide }, palette.muted)
+    widgetLine(R.id.widget_remaining, text.remaining.takeIf { wide }, palette.muted)
     val used = monitor.usedPercent
     setViewVisibility(R.id.widget_progress, if (used != null) View.VISIBLE else View.GONE)
     if (used != null) setProgressBar(R.id.widget_progress, 1_000, (used * 10).roundToInt(), false)
@@ -110,13 +110,13 @@ private fun monitorLayout(
     val reset = if (wide) listOfNotNull(text.resetShort, text.resetDue).joinToString(" · ").ifEmpty { null }
         else text.resetShort ?: text.resetDue
     val footer = if (wide) text.updated else text.staleCompact ?: text.resetDue.takeIf { text.resetShort != null }
-    line(R.id.widget_reset, reset, palette.muted)
-    line(R.id.widget_updated, footer, if (text.staleCompact != null) palette.accent else palette.muted)
+    widgetLine(R.id.widget_reset, reset, palette.muted)
+    widgetLine(R.id.widget_updated, footer, if (text.staleCompact != null) palette.accent else palette.muted)
     setContentDescription(android.R.id.background, text.description)
     setOnClickPendingIntent(android.R.id.background, action)
 }
 
-private fun RemoteViews.line(id: Int, label: String?, color: Int) {
+internal fun RemoteViews.widgetLine(id: Int, label: String?, color: Int) {
     setViewVisibility(id, if (label == null) View.GONE else View.VISIBLE)
     setTextViewText(id, label.orEmpty())
     setTextColor(id, color)

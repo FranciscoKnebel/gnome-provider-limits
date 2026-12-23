@@ -37,7 +37,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestedWidget = if (savedInstanceState == null) widgetLaunch(intent) else {
             savedInstanceState.getInt("requested_widget").takeIf { it > 0 }
-                ?.let { WidgetLaunch(it, savedInstanceState.getBoolean("requested_repair")) }
+                ?.let {
+                    WidgetLaunch(it, savedInstanceState.getBoolean("requested_repair"), savedInstanceState.getString("requested_monitor"))
+                }
         }
         setContent {
             val settings by container.settings.collectAsState()
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
         requestedWidget?.let {
             outState.putInt("requested_widget", it.id)
             outState.putBoolean("requested_repair", it.repair)
+            outState.putString("requested_monitor", it.monitorId)
         }
     }
 }
