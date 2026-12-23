@@ -1013,3 +1013,103 @@ msgstr ""
 #: android/app/src/main/res/values/strings.xml:37
 msgid "Could not load Monitor data."
 msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:38
+msgid "Loading Monitors"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:39
+msgid "Stale data"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:40
+msgid "Snapshot from %1$s"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:41
+msgid "Configure Monitors in the GNOME extension and enable Show on mobile in the Mobile tab."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:42
+msgid "All Monitors are disabled. Turn on Show disabled in Settings to view them."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:43
+msgid "Show disabled"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:44
+msgid "Retry"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:46
+msgid "Updated %1$s"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:47
+msgid "%1$s used"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:48
+msgid "Resets in %1$s"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:49
+msgid "Reset due"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:50
+msgid "Health: %1$s"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:51
+msgid "Healthy"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:52
+msgid "Warning"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:53
+msgid "Critical"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:57
+msgid "Waiting for first refresh"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:58
+msgid "Disabled"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:59
+msgid "Unknown"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:60
+msgid "Codex"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:61
+msgid "Claude"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:62
+msgid "OpenCode Go"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:63
+msgid "Grok"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:64
+msgid "Cursor"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:65
+msgid "Google"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:66
+msgid "Unknown Provider"
+msgstr ""
