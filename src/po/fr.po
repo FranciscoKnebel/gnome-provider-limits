@@ -1262,3 +1262,67 @@ msgstr "De %1$d à %2$d secondes"
 #: android/app/src/main/res/values/strings.xml:104
 msgid "Apply"
 msgstr "Appliquer"
+
+#: android/app/src/main/res/values/strings.xml:105
+msgid "Monitor widget"
+msgstr "Widget de moniteur"
+
+#: android/app/src/main/res/values/strings.xml:106
+msgid "Usage, health and reset time for one Monitor."
+msgstr "Utilisation, état et heure de réinitialisation d’un moniteur."
+
+#: android/app/src/main/res/values/strings.xml:107
+msgid "Configure widget"
+msgstr "Configurer le widget"
+
+#: android/app/src/main/res/values/strings.xml:108
+msgid "Access revoked"
+msgstr "Accès révoqué"
+
+#: android/app/src/main/res/values/strings.xml:109
+msgid "Pair again"
+msgstr "Associer à nouveau"
+
+#: android/app/src/main/res/values/strings.xml:110
+msgid "Waiting for Monitor data"
+msgstr "En attente des données du moniteur"
+
+#: android/app/src/main/res/values/strings.xml:111
+msgid "Open app"
+msgstr "Ouvrir l’application"
+
+#: android/app/src/main/res/values/strings.xml:112
+msgid "%1$s left"
+msgstr "%1$s restant"
+
+#: android/app/src/main/res/values/strings.xml:113
+msgid "Reset at %1$s"
+msgstr "Réinitialisation à %1$s"
+
+#: android/app/src/main/res/values/strings.xml:114
+msgid "Stale · %1$s"
+msgstr "Périmé · %1$s"
+
+#: android/app/src/main/res/values/strings.xml:115
+msgid "Pair a desktop to configure this widget."
+msgstr "Associez un ordinateur pour configurer ce widget."
+
+#: android/app/src/main/res/values/strings.xml:116
+msgid "Choose a Monitor"
+msgstr "Choisir un moniteur"
+
+#: android/app/src/main/res/values/strings.xml:117
+msgid "This Monitor is unavailable. Choose another."
+msgstr "Ce moniteur est indisponible. Choisissez-en un autre."
+
+#: android/app/src/main/res/values/strings.xml:118
+msgid "Show reset times"
+msgstr "Afficher les heures de réinitialisation"
+
+#: android/app/src/main/res/values/strings.xml:119
+msgid "Save widget"
+msgstr "Enregistrer le widget"
+
+#: android/app/src/main/res/values/strings.xml:120
+msgid "Could not save the widget. Check the paired desktop and Monitor."
+msgstr "Impossible d’enregistrer le widget. Vérifiez l’ordinateur associé et le moniteur."

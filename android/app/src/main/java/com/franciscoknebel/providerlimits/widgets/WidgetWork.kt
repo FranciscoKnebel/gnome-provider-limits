@@ -28,10 +28,9 @@ private val connected = Constraints.Builder().setRequiredNetworkType(NetworkType
 internal class WidgetWork(private val manager: WorkManager) {
     fun schedulePeriodic() = manager.enqueueUniquePeriodicWork(
         WIDGET_PERIODIC_WORK,
-        ExistingPeriodicWorkPolicy.KEEP,
+        ExistingPeriodicWorkPolicy.UPDATE,
         PeriodicWorkRequestBuilder<WidgetSnapshotWorker>(WIDGET_INTERVAL_MINUTES, TimeUnit.MINUTES)
             .setInitialDelay(WIDGET_INTERVAL_MINUTES, TimeUnit.MINUTES)
-            .setConstraints(connected)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .setInputData(workDataOf(PERIODIC_TICK to true))
             .build(),

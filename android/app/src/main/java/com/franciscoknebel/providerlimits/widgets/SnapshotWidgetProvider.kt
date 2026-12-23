@@ -5,13 +5,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import com.franciscoknebel.providerlimits.ProviderLimitsApplication
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Use platform widget updates to redraw cache freshness while the device is offline. */
 internal abstract class SnapshotWidgetProvider : AppWidgetProvider() {
     final override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != REDRAW_WIDGETS) {
@@ -36,7 +36,11 @@ internal abstract class SnapshotWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    protected abstract suspend fun render(context: Context, widgetId: Int, snapshot: WidgetSnapshot)
+    final override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        handle(context) { widgets -> renderAll(context, intArrayOf(id), widgets) }
+    }
+
+    protected abstract suspend fun render(context: Context, widgetId: Int, model: WidgetRenderState)
 
     private suspend fun renderAll(context: Context, ids: IntArray, widgets: WidgetPipeline) {
         val manager = AppWidgetManager.getInstance(context)

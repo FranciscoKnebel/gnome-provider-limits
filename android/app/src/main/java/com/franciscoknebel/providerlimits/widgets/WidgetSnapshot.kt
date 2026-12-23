@@ -20,6 +20,7 @@ internal sealed interface WidgetSnapshot {
     data class Monitors(
         val rows: List<WidgetMonitor>,
         val fetchedAt: Long,
+        val clockSkewMillis: Long,
         val stale: Boolean,
         val problem: SnapshotProblem?,
     ) : WidgetSnapshot
@@ -72,6 +73,7 @@ internal fun widgetSnapshot(
             )
         },
         fetchedAt = snapshot.fetchedAt,
+        clockSkewMillis = snapshot.clockSkewMillis,
         stale = stored.problem != null || snapshot.ageAt(now) >= TimeUnit.MINUTES.toMillis(WIDGET_INTERVAL_MINUTES),
         problem = stored.problem,
     )

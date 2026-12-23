@@ -57,7 +57,7 @@ internal class WidgetPipeline(
         updateWork(current != null && installedWidgets().isNotEmpty(), refresh = true)
     }
 
-    suspend fun renderWidgets(ids: Set<Int>, publish: suspend (Int, WidgetSnapshot) -> Unit) {
+    suspend fun renderWidgets(ids: Set<Int>, publish: suspend (Int, WidgetRenderState) -> Unit) {
         if (ids.isEmpty()) return
         rendering.withLock {
             val state = try {
@@ -74,13 +74,14 @@ internal class WidgetPipeline(
             for (id in ids) {
                 val model = try {
                     val configuration = configurations.read(id)
-                    when {
+                    val snapshot = when {
                         configuration == null -> WidgetSnapshot.Setup
                         state == null -> WidgetSnapshot.Unavailable(SnapshotProblem.CredentialsUnavailable)
                         else -> widgetSnapshot(configuration, state, stored, now)
                     }
+                    WidgetRenderState(snapshot, configuration)
                 } catch (_: IOException) {
-                    WidgetSnapshot.Unavailable(SnapshotProblem.CredentialsUnavailable)
+                    WidgetRenderState(WidgetSnapshot.Unavailable(SnapshotProblem.CredentialsUnavailable), null)
                 }
                 publish(id, model)
             }
@@ -108,3 +109,5 @@ internal class WidgetPipeline(
             if (ids.isEmpty()) null else info.provider to ids
         }
 }
+
+internal data class WidgetRenderState(val snapshot: WidgetSnapshot, val configuration: WidgetConfiguration?)
