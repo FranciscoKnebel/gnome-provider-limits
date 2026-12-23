@@ -28,6 +28,31 @@ manifest permits cleartext at the app level, and the HTTP client applies the
 paired-origin restriction. These implementation details are in the public
 [security notes](../SECURITY.md#mobile-remote-api).
 
+### Design records and QR verification on December 12
+
+An initialized private `docs` submodule at the previous revision lacked
+both design records from #104. The restored revision contains the same
+file tree as the original design review in #136. With access to the
+submodule, see `docs/adr/0025-opt-in-read-only-http-api.md` and
+`docs/plans/mobile-remote-monitoring.md`. The tooling suite checks for
+both files when the submodule is initialized. Public checkouts can still
+run the suite without access to private documents.
+
+The original ADR describes the design. The separate documentation
+follow-up still needs review for the storage details above, the LAN
+listener scope and the rate limits. ADR-0022 permits reading an existing
+Provider credential from an unlocked keyring. Pairing and snapshot reads
+do not use that permission. The extension stores Mobile Device Token
+hashes under the exception recorded in ADR-0025.
+
+For #137 and #113, ZXing-C++ decoded the short address, the shared
+pairing URI and the long hostname from GTK4/Cairo output in memory.
+The Mobile tab tests exercised address selection, regeneration, expiry,
+consumption, revocation and the eight-device limit. Loopback QR generation
+remains available for the [local API checks](README.md) and the
+[USB test](mobile-e2e.md). A phone connecting over the network needs
+the desktop's LAN or VPN address.
+
 ## Dependency and package checks
 
 - The full npm audit initially reported six entries. Compatible lockfile

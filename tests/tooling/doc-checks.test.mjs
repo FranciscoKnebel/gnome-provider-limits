@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -75,4 +75,16 @@ test("both Mobile clients link to the same versioned setup guide", () => {
   const guide = desktop.match(guidePath)?.[0];
   assert.ok(guide);
   assert.equal(android.match(guidePath)?.[0], guide);
+});
+
+test("the initialized docs submodule includes the Mobile design records", (t) => {
+  if (!existsSync(new URL("../../docs/.git", import.meta.url))) {
+    t.skip("Private docs submodule is not initialized");
+    return;
+  }
+  const records = ["adr/0025-opt-in-read-only-http-api.md", "plans/mobile-remote-monitoring.md"];
+  const missing = records.filter(
+    (file) => !existsSync(new URL("../../docs/" + file, import.meta.url)),
+  );
+  assert.deepEqual(missing, [], "Missing Mobile design records in the docs submodule");
 });
