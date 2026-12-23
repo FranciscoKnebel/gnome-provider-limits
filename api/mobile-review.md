@@ -156,7 +156,7 @@ or imply that a branch has merged.
 | #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
 | #125  | An earlier Android 16 host run covered compact and wide layouts, launcher restart, reboot, offline data, hidden Monitor and QR recovery. See #184 for the design change.                      |
 | #126  | Pixel Launcher preserved order and opened the selected Monitor. See [launcher scope](mobile-e2e.md#launcher-scope).                                                                           |
-| #127  | [LG and isolated results](mobile-e2e.md). The maintainer approved TalkBack on the LG. Physical VPN and matched battery trials are deferred. Desktop suspend and LAN request logs remain open. |
+| #127  | [LG evidence](mobile-e2e.md). The maintainer accepted TalkBack and automatic recovery after unlock. Physical VPN testing and matched battery runs are deferred. LAN request logs remain open. |
 | #128  | R8, local signing, checksum and backup exclusions checked. Tag, production signing and GitHub Release remain pending.                                                                         |
 | #129  | Implementation reviewed against ADR-0025. Final approval depends on #127 and #128.                                                                                                            |
 | #137  | Local QR encoder, reference decoding and physical camera scan exercised.                                                                                                                      |
@@ -612,9 +612,9 @@ without another tap. A [separate offline check](mobile-e2e.md#lg-network-loss-an
 confirmed stale and offline labels after an update with no default network.
 TalkBack highlighted the two widgets. That run did not verify row
 navigation or speech. The [USB request check](mobile-e2e.md#lg-usb-request-logging-on-december-15)
-used a disposable pairing and captured five request records. The installed
-Shell journal during LAN use, physical VPN and actual desktop suspend and
-wake still need verification.
+used a disposable pairing and captured five request records. At that
+point, LAN request logs, physical VPN and desktop suspend and wake
+still needed verification.
 
 ### Physical LG follow-up on December 22
 
@@ -628,6 +628,12 @@ request line. The separate loopback logs cover the installed server
 code and the reviewed source. Physical VPN testing is deferred
 for this round. See the [remaining checks](mobile-e2e.md#remaining-validation)
 for the limits of this evidence.
+
+### LG recovery on December 23
+
+The maintainer accepted [automatic recovery after unlock](mobile-e2e.md#lg-recovery-after-unlock-on-december-23).
+All four rows retained cached readings and cleared their stale warnings
+after an authenticated read. The kernel recorded no system suspend.
 
 ### Deferred work
 

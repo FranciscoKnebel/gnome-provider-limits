@@ -32,7 +32,7 @@ the Android Client on the LAN.
 | Different VLAN              | The client on VLAN 128 could not connect. Restoring VLAN 127 restored connectivity.                                                                                                          |
 | Firewall blocks port        | Dropping TCP port 47823 in the isolated namespace blocked the client. Removing that rule restored access. The setup guide covers checking the bind address, route and firewall zone.         |
 | WireGuard                   | Authenticated curl and the Android 16 app reached the Shell through the kernel tunnel. The handshake was observed, and the firewall blocked direct TCP to the LAN address.                   |
-| Desktop asleep              | Loss of desktop connectivity in an Android 16 host run retained the widget rows and a stale timestamp. Physical suspend and wake remain open.                                                |
+| Desktop asleep              | An Android 16 host retained stale rows when disconnected. The maintainer accepted [LG recovery after unlock](#lg-recovery-after-unlock-on-december-23). No system suspend was recorded.      |
 | Shell restart               | An intentional Shell restart brought the listener back. The existing device credential still returned 200.                                                                                   |
 | Device revoked              | The revoked credential returned 401 on all four protected GET routes. The Android 16 widget host replaced its rows with **Pair again** after receiving 401, and that action opened QR setup. |
 | Expired QR                  | The installed Shell returned 410 for an expired handoff. The Android 16 emulator displayed the expiry notice after the full 120 seconds.                                                     |
@@ -325,6 +325,23 @@ only the method, route, status and duration after the log prefix. The
 in-memory log checks also verified that the Pairing Code, Mobile Device
 Token and test cookie were absent.
 
+## LG recovery after unlock on December 23
+
+The maintainer accepted the LG list widget's automatic recovery for
+this round. GNOME Shell recorded an unlock at 10:49 local time. The
+kernel reported zero suspends since boot, so this observation covers
+recovery after unlock. A physical sleep cycle was unverified.
+
+The LG reached the health endpoint over Wi-Fi at 10:51. At 10:51:56,
+all four rows still showed cached percentages and reading times between
+00:18 and 00:22. Each row had a visible warning and an accessibility
+description indicating stale data.
+
+The desktop recorded an authenticated read at 10:52:45. By 10:52:53,
+all four rows showed times between 10:49 and 10:52. Both the visible
+warnings and the stale descriptions had cleared without tapping
+**Update** or pairing again. The Shell process stayed up.
+
 ## Remaining validation
 
 The maintainer deferred the matched battery comparison. If resumed,
@@ -333,10 +350,8 @@ server availability and a matched run without widgets.
 Track validated reads, widget submissions and visible updates separately.
 
 The maintainer deferred physical VPN testing for this round. The
-WireGuard result above covers the isolated setup. Suspend and resume
-the desktop and verify that cached readings show their original times
-and recover without another tap. Capture a journal sample with Mobile
-request lines from the installed Shell during Android Client use on the
-LAN when request logging is available.
+WireGuard result above covers the isolated setup. Capture a journal
+sample with Mobile request lines from the installed Shell while the
+Android Client uses the LAN.
 Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
 open and link the completed evidence from the epic.
