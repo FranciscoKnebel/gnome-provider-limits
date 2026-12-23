@@ -423,6 +423,23 @@ These checks use fixture data and Android view hosts. They do not assess
 physical launcher gestures or speech. The changes add no fetch, timer or
 background work.
 
+### Legacy list paging through the widget service (#185)
+
+The earlier launcher test applied `showNext` directly to a ViewFlipper.
+On Android 8.0, 8.1 and 11, a bound AppWidgetHost instead received a
+merged update that still displayed the first page after **Next**. The
+provider now sends the target page and installs the next action in the
+same partial update. A full redraw starts at the first page. Paging
+does not fetch data or reschedule widget work.
+
+The [widget service test](../android/README.md#test-the-next-button-through-the-android-widget-service)
+binds the list provider on a disposable emulator. At 195 by 110 dp it
+clicks **Next** for selections of two through six Monitors and checks
+the configured order and wraparound. A separate test clicks each row
+and checks the Monitor ID received by the activity. The widget service
+test requires an explicit argument and a temporary binding grant. The
+ordinary test suite does not request that grant.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.

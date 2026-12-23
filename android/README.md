@@ -81,6 +81,37 @@ device and the app version and is removed when the pairing changes or the
 server is forgotten. The Monitor list shows a saved summary while the detail
 request is in progress.
 
+### Test the Next button through the Android widget service
+
+On Android 8 through 11, the widget service merges a page change into
+the existing RemoteViews. Applying the change directly to a test view
+can miss a failure in that step. The optional host test clicks **Next**
+and waits for the system to deliver each page, including the wrap back
+to the first page.
+
+Use one disposable emulator on API 26 through 30 with no saved pairing
+or widgets. Build the debug and instrumentation APKs as described above.
+The following commands temporarily grant the test installation permission
+to bind a widget. The app does not request this permission in its manifest.
+
+```sh
+(
+  set -e
+  adb="$ANDROID_HOME/platform-tools/adb"
+  app=com.franciscoknebel.providerlimits
+  "$adb" -e install -r -t app/build/outputs/apk/debug/app-debug.apk
+  "$adb" -e install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+  trap '"$adb" -e shell appwidget revokebind --package "$app" --user 0' EXIT
+  "$adb" -e shell appwidget grantbind --package "$app" --user 0
+  "$adb" -e shell am instrument -w -e widgetHost true \
+    -e class "$app.widgets.MonitorListWidgetTest#legacyNextAdvancesThroughTheWidgetService" \
+    "$app.test/androidx.test.runner.AndroidJUnitRunner"
+)
+```
+
+Expect `OK (1 test)`. The regular suite still checks row order and launch
+destinations without binding a widget.
+
 ## Release and install
 
 The first distribution channel is APK sideload through GitHub Releases.

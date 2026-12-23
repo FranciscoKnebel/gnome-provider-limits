@@ -16,8 +16,11 @@ internal abstract class SnapshotWidgetProvider : AppWidgetProvider() {
     final override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == NEXT_WIDGET_PAGE) {
             val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            val count = intent.getIntExtra(WIDGET_PAGE_COUNT, 0)
+            val page = intent.getIntExtra(WIDGET_PAGE, -1)
+            if (count !in WidgetKind.List.selectionSize || page !in 0 until count) return
             if (widgetKind(context, id) == WidgetKind.List) {
-                AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id, nextPageViews(context))
+                AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id, pageViews(context, id, page, count))
             }
             return
         }
