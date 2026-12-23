@@ -20,10 +20,10 @@
     "lastError": null,
     "primary": {
       "field": "used_percent_primary",
-      "label": "Used % (5h)",
+      "label": "Used % (5h window)",
       "usedPercent": 42.5,
       "remainingPercent": 57.5,
-      "resetAt": 1764970000000,
+      "resetAt": 1764960030000,
       "status": "ok"
     },
     "statusFields": ["used_percent_primary", "reset_at_primary"],
@@ -31,7 +31,7 @@
     "fields": [
       {
         "name": "used_percent_primary",
-        "label": "Used % (5h)",
+        "label": "Used % (5h window)",
         "type": "percent",
         "category": "limit",
         "valueKind": "used",
@@ -39,20 +39,20 @@
         "value": 42.5,
         "status": "ok",
         "error": null,
-        "displayValue": "42.5%",
-        "resetAt": 1764970000000
+        "displayValue": "43%",
+        "resetAt": 1764960030000
       },
       {
         "name": "reset_at_primary",
-        "label": "Reset (5h)",
+        "label": "Reset at (5h window)",
         "type": "timestamp",
         "category": "limit",
         "valueKind": null,
         "resetField": null,
-        "value": 1764970000000,
+        "value": 1764960030000,
         "status": "ok",
         "error": null,
-        "displayValue": "Dec 5, 9:26 PM",
+        "displayValue": "now",
         "resetAt": null
       }
     ]

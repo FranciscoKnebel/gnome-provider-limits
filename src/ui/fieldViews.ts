@@ -38,7 +38,7 @@ export interface FieldView {
   readonly resetName: string | null;
 }
 
-function usedPercentOf(valueKind: FieldValueKind | undefined, value: FieldValue): number {
+export function usedPercentOf(valueKind: FieldValueKind | undefined, value: FieldValue): number {
   const num = Number(value);
   return valueKind === "remaining" ? 100 - num : num;
 }

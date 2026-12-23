@@ -25,7 +25,7 @@ export interface PairResponse {
   readonly deviceToken: string;
 }
 
-interface SnapshotMetadata {
+export interface SnapshotMetadata {
   readonly apiVersion: 1;
   readonly serverTime: number;
   readonly lastRefreshAt: number | null;
