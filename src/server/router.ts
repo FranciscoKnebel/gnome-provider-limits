@@ -1,7 +1,11 @@
 import type { ApiErrorCode, ErrorResponse, HealthResponse } from "./api-contract.js";
 
 const MAX_PATH_LENGTH = 1_024;
-const monitorPath = /^\/api\/v1\/monitors\/([a-zA-Z0-9_-]+)$/;
+const DETAIL_PREFIX = "/api/v1/monitors/";
+
+export function isRemoteMonitorId(id: string): boolean {
+  return id.length <= MAX_PATH_LENGTH - DETAIL_PREFIX.length && /^[A-Za-z0-9_-]+$/.test(id);
+}
 
 export type ProtectedRoute =
   | { readonly path: "/api/v1/monitors/{id}"; readonly id: string }
@@ -29,8 +33,9 @@ export function matchRoute(path: string): ApiRoute | null {
     case "/api/v1/usage":
       return { path };
     default: {
-      const id = monitorPath.exec(path)?.[1];
-      return id ? { path: "/api/v1/monitors/{id}", id } : null;
+      if (!path.startsWith(DETAIL_PREFIX)) return null;
+      const id = path.slice(DETAIL_PREFIX.length);
+      return isRemoteMonitorId(id) ? { path: "/api/v1/monitors/{id}", id } : null;
     }
   }
 }

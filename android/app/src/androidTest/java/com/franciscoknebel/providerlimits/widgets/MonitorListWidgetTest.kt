@@ -148,6 +148,21 @@ class MonitorListWidgetTest {
     }
 
     @Test
+    fun offlineRowsWithoutReadingTimesIdentifyTheSnapshot() {
+        instrumentation.runOnMainSync {
+            val view = inflate(snapshot.copy(rows = rows.map { it.copy(lastUpdated = null) }), offline = true)
+            val list = view.findViewById<ListView>(R.id.widget_list_rows)
+            val row = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) list.adapter.getView(0, null, list)
+                else view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
+            val description = row.findViewById<View>(R.id.widget_list_row).contentDescription
+            assertTrue(description.contains(context.getString(R.string.widget_no_reading)))
+            assertTrue(description.contains(context.getString(R.string.monitors_snapshot_time, "").trim()))
+            val caption = row.findViewById<TextView>(R.id.widget_row_updated).text
+            assertTrue(caption.contains(context.getString(R.string.widget_stale_snapshot, "").trim()))
+        }
+    }
+
+    @Test
     fun allSixRowsStayAvailableInConfiguredOrder() {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
         instrumentation.runOnMainSync {

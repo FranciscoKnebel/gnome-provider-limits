@@ -52,17 +52,23 @@ export class GSettingsDevices implements DevicePersistence {
       for (const id of ids) {
         const device = this._open(id);
         const signal = device.connect("changed::token-hash", sync);
-        device.get_string("token-hash");
         watches.push(() => device.disconnect(signal));
+        device.get_string("token-hash");
       }
       if (current.length !== ids.length) this._settings.set_strv(ORDER, ids);
     };
     const orderSignal = this._settings.connect("changed::mobile-device-order", sync);
-    sync();
-    return () => {
+    const stop = () => {
       this._settings.disconnect(orderSignal);
       clear();
     };
+    try {
+      sync();
+      return stop;
+    } catch (error) {
+      stop();
+      throw error;
+    }
   }
 
   read(id: string): StoredDevice | null {

@@ -93,7 +93,7 @@ internal fun SnapshotList(
             }
             if (snapshot != null) {
                 items(items = monitors, key = { it.id }) { monitor ->
-                    MonitorRow(monitor, snapshot, { onSelect(monitor.id) }, nowMillis)
+                    MonitorRow(monitor, snapshot, usage is UsageState.Stale, { onSelect(monitor.id) }, nowMillis)
                 }
             }
         }

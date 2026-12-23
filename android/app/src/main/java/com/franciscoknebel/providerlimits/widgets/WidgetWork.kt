@@ -71,13 +71,22 @@ class WidgetSnapshotWorker(context: Context, parameters: WorkerParameters) : Cor
                 return Result.success()
             }
             if (inputData.getBoolean(PERIODIC_TICK, false)) {
+                WidgetTrial.Tick.record()
                 widgets.redraw()
                 widgets.requestRefresh().await()
                 return Result.success()
             }
-            return when (widgets.fetchSnapshot(container.snapshots::refreshForWidget)) {
-                WidgetRefreshResult.Completed -> Result.success()
-                WidgetRefreshResult.Retry -> retryIfAvailable()
+            WidgetTrial.Attempt.record()
+            val outcome = try {
+                widgets.fetchSnapshot(container.snapshots::refreshForWidget)
+            } catch (_: IOException) {
+                widgets.redraw()
+                WidgetRefreshResult.Retry
+            }
+            return when (outcome) {
+                WidgetRefreshResult.Read -> Result.success().also { WidgetTrial.Read.record() }
+                WidgetRefreshResult.Completed -> Result.success().also { WidgetTrial.NoRead.record() }
+                WidgetRefreshResult.Retry -> retryIfAvailable().also { WidgetTrial.Retry.record() }
             }
         } catch (_: IOException) {
             widgets.redraw()

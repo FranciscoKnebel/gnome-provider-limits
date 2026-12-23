@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -62,4 +62,17 @@ test("public Mobile docs join the shared checks without generated Android output
     return file;
   });
   assert.deepEqual(markdownFiles(root), paths.slice(0, 2));
+});
+
+const read = (file) => readFileSync(new URL("../../" + file, import.meta.url), "utf8");
+
+test("both Mobile clients link to the same versioned setup guide", () => {
+  const desktop = read("src/ui/prefs/mobile-page.ts");
+  const android = read(
+    "android/app/src/main/java/com/franciscoknebel/providerlimits/ui/settings/SettingsScreen.kt",
+  );
+  const guidePath = /\/blob\/[0-9a-f]{40}\/api\/remote-monitoring\.md/;
+  const guide = desktop.match(guidePath)?.[0];
+  assert.ok(guide);
+  assert.equal(android.match(guidePath)?.[0], guide);
 });

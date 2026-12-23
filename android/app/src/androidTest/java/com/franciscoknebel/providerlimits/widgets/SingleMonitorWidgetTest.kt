@@ -49,6 +49,17 @@ class SingleMonitorWidgetTest {
     }
 
     @Test
+    fun missingReadingUsesTheSnapshotClockWithoutInventingAnUpdate() {
+        val pending = cached.copy(rows = listOf(monitor.copy(lastUpdated = null)))
+        val view = inflate(pending, configuration)
+        val clock = SimpleDateFormat("HH:mm", context.resources.configuration.locales[0]).format(Date(pending.fetchedAt))
+        assertEquals(context.getString(R.string.widget_stale_snapshot, clock),
+            view.findViewById<TextView>(R.id.widget_updated).text.toString())
+        assertTrue(view.contentDescription.contains(context.getString(R.string.widget_no_reading)))
+        assertTrue(view.contentDescription.contains(context.getString(R.string.monitors_snapshot_time, "").trim()))
+    }
+
+    @Test
     fun resetVisibilityAndTheChosenThemeApplyToRemoteViews() {
         val first = inflate(cached.copy(stale = false), configuration.copy(theme = ThemeMode.Light))
         val second = inflate(cached.copy(stale = false), configuration.copy(theme = ThemeMode.Dark, showResetTime = false))

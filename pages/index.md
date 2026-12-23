@@ -37,7 +37,8 @@ This extension reads the local files that AI tools already save to your disk, su
 - Allows you to configure which fields show up in the status bar and panel, and customize their order for each provider.
 - Adjusts the refresh frequency automatically, polling every 10 seconds during active usage and slowing to 120 seconds when stable.
 - Falls back gracefully to disk files or CLI output if the primary API is unavailable, showing partial data instead of failing.
-- Discards auth tokens and cookies immediately after each check. The extension does not store credentials.
+- Discards Provider tokens and cookies after each check. Provider credentials stay out of Mobile snapshots.
+- The optional Mobile server is off by default. It stores a short-lived Pairing Code and a token digest per device. Local network mode shares Monitor data over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN.
 - Multilanguage support.
 
 ## Provider support

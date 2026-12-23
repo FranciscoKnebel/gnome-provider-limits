@@ -1,8 +1,8 @@
 # Mobile remote monitoring
 
 Provider Limits can share the latest usage snapshot from GNOME with an Android
-phone and its home-screen widgets. You choose which Monitors to share. Provider
-credentials and raw Provider responses stay on the desktop. The phone reads
+phone and its home-screen widgets. You choose which Monitors to share. The Remote
+API excludes Provider credentials and raw Provider responses. The phone reads
 results from the desktop's existing Refresh cycle. It cannot configure
 Monitors or start a Provider Refresh.
 
@@ -47,6 +47,11 @@ receives its own token so you can revoke it individually. Generate a fresh QR
 for each phone. Use **Cancel** if you change your mind or **Regenerate** if you
 need a new code.
 
+![The unpaired Android Setup screen with the Scan QR code button](../pages/assets/images/mobile-android-setup.png)
+
+Check the desktop name and address on the confirmation screen before you
+select **Pair device**. Cancel if the address differs from the one you expect.
+
 Under **Paired devices**, verify that the phone appears. The list shows device
 metadata and last use. Select **Revoke** next to a device or **Revoke all** to
 clear the list. A revoked device is refused on its next request and needs a new
@@ -66,8 +71,9 @@ widget opens the corresponding Monitor detail on tap. On Android 8 through
 11, tap **Next** to cycle through the selected rows. On Android 12 and later,
 scroll to reach additional rows.
 
-Each Monitor shows its own last update. A warning symbol flags saved or
-offline readings. A stale row can belong to a recently
+Each Monitor shows its own last update in phone time. A warning symbol flags
+saved or offline readings. If a stale reading has no timestamp, the widget
+labels the snapshot time separately. A stale row can belong to a recently
 fetched snapshot. The list footer shows when the phone fetched that snapshot.
 If enabled, the reset time is a clock time. A widget shows **Reset due** on
 the first render at or after that time if the desktop still reports that

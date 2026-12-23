@@ -135,7 +135,8 @@ export class RemoteApiController {
         }
       }
     } catch {
-      this._server.stop();
+      status = "bind-failed";
+      this._stopListener();
     }
     this._setStatus(status);
     if (status !== "listening") {

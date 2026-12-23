@@ -122,8 +122,7 @@ paths:
         - name: id
           in: path
           required: true
-          schema:
-            { type: string, minLength: 1, maxLength: 1007, pattern: '^[A-Za-z0-9_-]+(?![\s\S])' }
+          schema: { $ref: "#/components/schemas/MonitorId" }
           description: The full route is limited to 1024 characters. Hidden and unknown IDs return the same 404.
         - { $ref: "#/components/parameters/IfNoneMatch" }
       responses:
@@ -530,6 +529,7 @@ components:
         serverTime: { type: integer, minimum: 0 }
         lastRefreshAt: { type: [integer, "null"], minimum: 0 }
         monitor: { $ref: "#/components/schemas/MonitorDetail" }
+    MonitorId: { type: string, minLength: 1, maxLength: 1007, pattern: '^[A-Za-z0-9_-]+(?![\s\S])' }
     MonitorBase:
       type: object
       required:
@@ -548,7 +548,7 @@ components:
           primary,
         ]
       properties:
-        id: { type: string, minLength: 1 }
+        id: { $ref: "#/components/schemas/MonitorId" }
         provider: { type: string, enum: [codex, claude, opencode, grok, cursor, google] }
         displayName: { type: string }
         shortDisplayName: { type: string }
