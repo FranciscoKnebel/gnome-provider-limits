@@ -3,8 +3,6 @@ import { RefreshCoordinator } from "../../dist/helpers/refresh-coordinator.js";
 import { FieldStatus, ReaderStatus } from "../../dist/readers/base.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../dist/readers/fields.js";
 import { isCredential } from "../../dist/server/credentials.js";
-import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
-import { publishPairingCode } from "../../dist/server/pairing.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
 import { remoteFixture, TEST_EXTENSION_VERSION } from "./remote-fixture.js";
 
@@ -118,18 +116,12 @@ export async function run() {
     let fixture;
     try {
       fixture = remoteFixture((now) => snapshot.readSnapshot(now));
-      const handoff = publishPairingCode(
-        fixture.handoff,
-        credentialCrypto,
-        "http://192.0.2.5:47821",
-        Date.now(),
-      );
-      assert(handoff, "expected a pairing QR");
+      const code = fixture.issueQr();
       const paired = await fixture.http({
         path: "/api/v1/pair",
         method: "POST",
         body: JSON.stringify({
-          code: handoff.code,
+          code,
           deviceName: "Example phone",
           platform: "android",
           appVersion: "1.0.0",
@@ -146,7 +138,7 @@ export async function run() {
         });
         const serialized = JSON.stringify(reply.body);
         assert(!serialized.includes(token), "a snapshot response contains a device token");
-        assert(!serialized.includes(handoff.code), "a snapshot response contains a pairing code");
+        assert(!serialized.includes(code), "a snapshot response contains a pairing code");
         assert(!serialized.includes(PRIVATE_PATH), "a snapshot response contains a private path");
         return reply;
       };

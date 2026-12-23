@@ -1,11 +1,18 @@
 import type { ProviderName } from "../constants.js";
 import { formatField } from "../formatters.js";
 import type { MonitorConfig, MonitorId } from "../helpers/monitor-identity.js";
-import { FieldStatus, ReaderStatus, type FieldResult, type ReaderResult } from "../readers/base.js";
+import {
+  FieldStatus,
+  isHardStatus,
+  isLimitReached,
+  ReaderStatus,
+  type FieldResult,
+  type ReaderResult,
+} from "../readers/base.js";
 import type { FieldDef } from "../readers/fieldTypes.js";
 import { coerceFieldValue, coercePercent, coerceTimestamp } from "../readers/fieldValues.js";
-import { deriveDisplayModel } from "../ui/displayModel.js";
 import { usedPercentOf } from "../ui/fieldViews.js";
+import { deriveHealthFacts, fieldHealth } from "../ui/providerHealth.js";
 import { deriveResetPairings, type ResetPairing } from "../ui/resetModel.js";
 import type {
   InfoResponse,
@@ -102,19 +109,7 @@ function projectMonitor(source: SnapshotSource, monitor: MonitorConfig): Monitor
     visibility: monitor.visibility,
     status,
   };
-  const model =
-    enabled &&
-    result &&
-    deriveDisplayModel(monitor.id, monitor.provider, result, {
-      fieldDefs,
-      statusFields,
-      panelFields,
-      displayName,
-      shortDisplayName,
-      locale: source.locale,
-      t: source.t,
-    });
-  if (!model || !result) {
+  if (!enabled || !result) {
     return {
       summary: {
         ...identity,
@@ -130,7 +125,7 @@ function projectMonitor(source: SnapshotSource, monitor: MonitorConfig): Monitor
     };
   }
 
-  const selected = [...new Set([...statusFields, ...panelFields])];
+  const selected = new Set([...statusFields, ...panelFields]);
   const order = new Set([...selected, ...result.fields.map((field) => field.name)]);
   const allFields: FieldDef[] = [];
   for (const name of order) {
@@ -148,11 +143,22 @@ function projectMonitor(source: SnapshotSource, monitor: MonitorConfig): Monitor
         type,
         resetName: resetField ?? null,
       })),
-      selected,
+      [...selected],
       panelFields,
     ),
   };
-  const { severity, displayStatus, state } = model.facts.health;
+  const limitReached = isLimitReached(result.fields);
+  const { severity, displayStatus, state } = deriveHealthFacts({
+    fields: result.fields,
+    status: result.status,
+    fromCache: result.fromCache,
+    fieldDefs,
+    views: isHardStatus(result.status)
+      ? []
+      : allFields
+          .filter((def) => selected.has(def.name))
+          .map((def) => fieldHealth(def, values.results.get(def.name), limitReached)),
+  });
   return {
     summary: {
       ...identity,
@@ -163,7 +169,7 @@ function projectMonitor(source: SnapshotSource, monitor: MonitorConfig): Monitor
           : null,
       fromCache: result.fromCache,
       lastError: reviewedText("diagnostic", result.lastError),
-      primary: primaryField(values, new Set(selected), source.t),
+      primary: primaryField(values, selected, source.t),
     },
     statusFields,
     panelFields,

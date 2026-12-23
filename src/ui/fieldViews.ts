@@ -12,15 +12,14 @@ import type { FieldValue } from "../readers/fieldValues.js";
 import { emptyMeter, gaugeArc } from "./cairoDrawing.js";
 import type { DisplayStatus } from "./displayStatus.js";
 import type { FieldTone } from "./fieldRows.js";
-import { fieldTone } from "./fieldRows.js";
 import type { GaugeSpec } from "./gaugeTypes.js";
-import { UNAVAILABLE_TAG } from "./providerHealth.js";
+import { fieldHealth, type FieldHealth, UNAVAILABLE_TAG } from "./providerHealth.js";
 
 /**
  * The one formatted projection of a field. Text is rendered at derivation for
  * the view's zone, so renderers consume it directly without a second stage.
  */
-export interface FieldView {
+export interface FieldView extends FieldHealth {
   readonly name: string;
   readonly type: FieldType;
   readonly category: FieldCategory;
@@ -28,9 +27,6 @@ export interface FieldView {
   readonly labelText: string;
   readonly valueText: string;
   readonly accessibleText: string;
-  readonly hasValue: boolean;
-  readonly status: FieldStatus;
-  readonly tone?: FieldTone;
   readonly errorText?: string;
   readonly ratio: number | null;
   readonly usageRatio: number | null;
@@ -70,7 +66,8 @@ export function deriveFieldViews(
 
     const field = fieldByName.get(name);
     const value = field?.value ?? null;
-    const hasValue = field?.status === FieldStatus.OK;
+    const health = fieldHealth(def, field, limitReached);
+    const { hasValue } = health;
 
     let usageRatio: number | null = null;
     let ratio: number | null = null;
@@ -84,12 +81,6 @@ export function deriveFieldViews(
       ratio = fillPercent === undefined ? null : fillPercent / 100;
     }
 
-    const tone =
-      limitReached && (name === "limit_reached" || def.type === "percent")
-        ? "critical"
-        : def.type === "percent"
-          ? fieldTone(def.valueKind, value)
-          : undefined;
     const errorText =
       field?.status === FieldStatus.ERROR || result.status === ReaderStatus.ERROR
         ? (field?.error ?? result.lastError ?? "Provider error")
@@ -105,9 +96,7 @@ export function deriveFieldViews(
       labelText,
       valueText,
       accessibleText: `${labelText}: ${valueText}`,
-      hasValue,
-      status: field?.status ?? FieldStatus.UNAVAILABLE,
-      ...(tone ? { tone } : {}),
+      ...health,
       ...(errorText ? { errorText } : {}),
       ratio,
       usageRatio,
