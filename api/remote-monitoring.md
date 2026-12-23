@@ -57,6 +57,18 @@ you want to hide from the app and widgets. The server omits it from subsequent
 snapshots, and its detail endpoint returns 404. A phone that is offline can
 still hold an older snapshot until it reconnects.
 
+## Add a home-screen widget
+
+After pairing, open your launcher’s widget picker and find **Provider Limits**.
+Add **Monitor widget** for one Monitor or **Monitor list widget** for two to
+six. Choose the Monitors, theme and reset-time visibility, then save. The
+widget opens the corresponding Monitor detail on tap.
+
+The list widget’s **Update** button re-fetches the desktop snapshot, at most
+once every 30 seconds. When the desktop is unavailable, a widget can show
+saved data with a stale timestamp. **Pair again** opens QR setup after
+revocation.
+
 ## Firewall and VPN
 
 In **Local network** mode the listener binds to the desktop's IPv4 interfaces.
@@ -107,6 +119,8 @@ and [Tailscale device addresses](https://tailscale.com/docs/how-to/connect-to-de
 
 The [end-to-end validation report](mobile-e2e.md) records the isolated LAN,
 firewall, and WireGuard outcomes and the physical device cases still open.
+The [implementation review](mobile-review.md) lists the release checks and
+follow-up work.
 
 ## Turn off mobile access
 
