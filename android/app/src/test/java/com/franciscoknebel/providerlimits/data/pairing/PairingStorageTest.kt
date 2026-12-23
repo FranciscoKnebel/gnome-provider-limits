@@ -102,7 +102,7 @@ class PairingStorageTest {
             )
             assertEquals(PairingState(null, revoked = true), reopened.pairingState.first())
             assertNull(reopened.readToken(server))
-            val manager = PairingManager(reopened, "Test phone", "1.0", reopenedScope)
+            val manager = PairingManager(reopened, "Test phone", reopenedScope, exchange = { error("Unexpected pairing") })
             manager.restoreNotice()
             assertEquals(PairingProblem.Revoked, manager.notice.value)
 

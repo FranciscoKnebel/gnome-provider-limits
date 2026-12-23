@@ -460,6 +460,29 @@ or an unexpected 304 and keeps the previous reading marked as cached.
 A 404, removal or disabled Monitor still clears the detail. The disk
 cache, polling schedule and widget work are unchanged.
 
+### Android Remote API access (#118, #119 and #120)
+
+The Android 16 emulator read a synthetic QR generated with the extension's
+URI builder and QR encoder. Denying camera access displayed instructions
+and a link to app settings. The local fixture server received no request
+before confirmation. It then received one unauthenticated pairing POST
+followed by authenticated usage and detail reads. The app log check found
+no pairing URI prefix, Bearer header or credential-shaped value in the 72
+lines inspected. These checks used disposable credentials.
+
+A server that closed idle connections reproduced a failed detail read
+after the list loaded. This happened both through ADB reverse and through
+the emulator's host address. MockWebServer reproduced the failure by
+closing the socket after the list response. With idle connections disabled,
+the first detail request succeeded after the server closed the list socket.
+The manual refresh also succeeded. A separate test drops the pairing
+response and verifies that the client sends the Pairing Code only once.
+
+On the emulator, Forget server emptied the pairing and usage DataStore
+files. After pairing again, one HTTP 401 cleared the cache and returned
+the app to Setup. The revocation notice survived a cold start without
+another request. Physical LAN, VPN and battery measurements are separate.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.

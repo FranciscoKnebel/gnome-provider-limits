@@ -3,15 +3,15 @@ package com.franciscoknebel.providerlimits.data.pairing
 import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.DeviceTokenSource
-import com.franciscoknebel.providerlimits.data.remote.FakeProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.PairRequest
 import com.franciscoknebel.providerlimits.data.remote.PairResponse
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.PairingUriResult
-import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
+import com.franciscoknebel.providerlimits.data.remote.apiJson
 import com.franciscoknebel.providerlimits.data.remote.parsePairingUri
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotRepository
 import java.io.IOException
 import java.net.InetAddress
 import java.net.URLEncoder
@@ -39,14 +39,11 @@ class PairingManagerTest {
         val requestReceived = CompletableDeferred<Unit>()
         val response = CompletableDeferred<ApiResult<PairResponse>>()
         var attempts = 0
-        val api = object : ProviderLimitsApi by FakeProviderLimitsApi() {
-            override suspend fun pair(request: PairRequest): ApiResult<PairResponse> {
-                attempts++
-                requestReceived.complete(Unit)
-                return response.await()
-            }
-        }
-        val manager = PairingManager(store, "Test phone", "1.0", this) { _, _, _ -> api }
+        val manager = PairingManager(store, "Test phone", this, exchange = {
+            attempts++
+            requestReceived.complete(Unit)
+            response.await()
+        })
         val scanned = payload("http://127.0.0.1:47821")
         val screen = launch {
             manager.startPairing(scanned)
@@ -73,7 +70,7 @@ class PairingManagerTest {
         val server = PairedServer("existing", "http://127.0.0.1:47821", "old-device", "Desktop")
         store.save(server, testCredential())
         var storageAvailable = false
-        val manager = PairingManager(store, "Test phone", "1.0", this, forgetPairing = {
+        val manager = PairingManager(store, "Test phone", this, ::exchange, forgetPairing = {
             if (!storageAvailable) throw IOException()
             store.clear()
         })
@@ -92,10 +89,10 @@ class PairingManagerTest {
         val previous = PairedServer("previous", "http://127.0.0.1:47821", "old-device", "Old")
         val previousToken = testCredential()
         store.save(previous, previousToken)
-        val fake = FakeProviderLimitsApi()
+        var reply: ApiResult<PairResponse> = ApiResult.Failure(ApiFailure.Network)
         var forgotten = false
-        val manager = PairingManager(store, "Test phone", "1.0", this, nowMillis = { 12_345L },
-            forgetPairing = { forgotten = true; store.clear() }) { _, _, _ -> fake }
+        val manager = PairingManager(store, "Test phone", this, exchange = { reply }, nowMillis = { 12_345L },
+            forgetPairing = { forgotten = true; store.clear() })
         val payload = payload("http://127.0.0.1:47821")
 
         assertEquals(PairingProblem.Unreachable, manager.pair(payload))
@@ -103,12 +100,12 @@ class PairingManagerTest {
         assertTrue(store.readToken(previous) == previousToken)
 
         val newToken = testCredential()
-        fake.pairResult = ApiResult.Success(PairResponse(1, "different", "New", "new-device", newToken), null)
+        reply = ApiResult.Success(PairResponse(1, "different", "New", "new-device", newToken), null)
         assertEquals(PairingProblem.InvalidQr, manager.pair(payload))
         assertEquals(previous, store.server.value)
 
         val response = PairResponse(1, payload.serverId, "New", "new-device", newToken)
-        fake.pairResult = ApiResult.Success(response, null)
+        reply = ApiResult.Success(response, null)
         assertNull(manager.pair(payload))
         val saved = checkNotNull(store.server.value)
         assertEquals("new-device", saved.deviceId)
@@ -123,45 +120,61 @@ class PairingManagerTest {
     }
 
     @Test
-    fun revokedCredentialClearsOnTheFirst401AndStale401DoesNotClearReplacement() = runBlocking {
+    fun staleRevocationCannotClearAReplacementPairing() = runBlocking {
+        val store = MemoryPairingStore()
+        val manager = PairingManager(store, "Test phone", this, ::exchange)
+        val previous = PairedServer("server", "http://127.0.0.1:47821", "old-device", "Desktop")
+        val replacement = previous.copy(deviceId = "new-device")
+        store.save(previous, testCredential())
+        store.save(replacement, testCredential())
+        manager.revoke(previous)
+        assertEquals(replacement, store.server.value)
+        assertNull(manager.notice.value)
+        manager.revoke(replacement)
+        assertNull(store.server.value)
+        assertEquals(PairingProblem.Revoked, manager.notice.value)
+    }
+
+    @Test
+    fun repairUsesOnlyTheConfirmedOriginAndNeverReadsThePreviousToken() = runBlocking {
         MockWebServer().use { desktop ->
             desktop.start()
             val store = MemoryPairingStore()
-            val manager = PairingManager(store, "Test phone", "1.0", this)
-            val url = checkNotNull(RemoteOrigin.parse(desktop.url("/").toString())).toString()
-            val previous = PairedServer("server", url, "old-device", "Desktop")
-            val replacement = previous.copy(deviceId = "new-device")
+            val previous = PairedServer("previous", "http://127.0.0.1:47821", "old-device", "Old")
             store.save(previous, testCredential())
-            val oldApi = checkNotNull(manager.apiFor(previous))
-            store.save(replacement, testCredential())
-            desktop.enqueue(MockResponse.Builder().code(401).build())
-            oldApi.info()
-            assertEquals(replacement, store.server.value)
-            assertNull(manager.notice.value)
-
-            desktop.enqueue(MockResponse.Builder().code(401).build())
-            checkNotNull(manager.apiFor(replacement)).info()
-            assertNull(store.server.value)
-            assertEquals(PairingProblem.Revoked, manager.notice.value)
-            assertEquals(2, desktop.requestCount)
+            val manager = PairingManager(store, "Test phone", this, ::exchange)
+            val scanned = payload(desktop.url("/").toString())
+            assertEquals(0, desktop.requestCount)
+            val token = testCredential()
+            val response = PairResponse(1, scanned.serverId, "New", "new-device", token)
+            desktop.enqueue(MockResponse.Builder().body(apiJson.encodeToString(PairResponse.serializer(), response)).build())
+            assertNull(manager.pair(scanned))
+            assertEquals(0, store.tokenReads)
+            assertEquals(1, desktop.requestCount)
+            val sent = desktop.takeRequest()
+            assertEquals("POST", sent.method)
+            assertEquals("/api/v1/pair", sent.target)
+            assertTrue(sent.headers["Authorization"] == null)
+            val body = apiJson.decodeFromString(PairRequest.serializer(), checkNotNull(sent.body).utf8())
+            assertTrue(body == PairRequest(scanned.code, "Test phone", "1.0"))
+            val replacement = checkNotNull(store.server.value)
+            assertEquals(scanned.origin.toString(), replacement.baseUrl)
+            assertTrue(store.readToken(replacement) == token)
         }
     }
 
     @Test
-    fun secureStoreFailureDoesNotSendARequestOrRevokeTheDevice() = runBlocking {
+    fun secureStoreFailureDoesNotSendARequest() = runBlocking {
         MockWebServer().use { desktop ->
             desktop.start()
-            var revoked = false
             val api = HttpProviderLimitsApi(
                 checkNotNull(RemoteOrigin.parse(desktop.url("/").toString())),
-                onRevoked = { revoked = true },
                 tokenSource = DeviceTokenSource { throw java.io.IOException("storage unavailable") },
             )
             assertEquals(
                 ApiResult.Failure(ApiFailure.CredentialUnavailable),
                 api.info(),
             )
-            assertFalse(revoked)
             assertEquals(0, desktop.requestCount)
         }
     }
@@ -171,7 +184,7 @@ class PairingManagerTest {
         MockWebServer().use { desktop ->
             desktop.start()
             val store = MemoryPairingStore()
-            val manager = PairingManager(store, "Test phone", "1.0", this)
+            val manager = PairingManager(store, "Test phone", this, ::exchange)
             val scanned = payload(desktop.url("/").toString())
             val cases = listOf(
                 400 to PairingProblem.InvalidQr,
@@ -197,7 +210,7 @@ class PairingManagerTest {
             ).build())
             assertEquals(
                 ApiResult.Failure(ApiFailure.UnsupportedVersion),
-                checkNotNull(manager.apiFor(record)).info(),
+                HttpProviderLimitsApi(scanned.origin) { store.readToken(record) }.info(),
             )
             assertEquals(record, store.server.value)
             assertEquals(6, desktop.requestCount)
@@ -217,6 +230,9 @@ class PairingManagerTest {
         assertTrue(requiresNetworkWarning(origin) { emptyArray() })
     }
 
+    private suspend fun exchange(payload: PairingPayload) =
+        SnapshotRepository.exchangePairingCode(payload, "Test phone", "1.0")
+
     private fun payload(url: String): PairingPayload {
         val encoded = URLEncoder.encode(url, Charsets.UTF_8.name())
         val result = parsePairingUri(
@@ -230,6 +246,7 @@ private class MemoryPairingStore : PairingStore {
     override val server = MutableStateFlow<PairedServer?>(null)
     override val pairingState = MutableStateFlow(PairingState(null))
     private var token: String? = null
+    var tokenReads = 0
 
     override suspend fun save(server: PairedServer, token: String) {
         this.token = token
@@ -237,7 +254,10 @@ private class MemoryPairingStore : PairingStore {
         pairingState.value = PairingState(server)
     }
 
-    override suspend fun readToken(server: PairedServer): String? = token.takeIf { this.server.value == server }
+    override suspend fun readToken(server: PairedServer): String? {
+        tokenReads++
+        return token.takeIf { this.server.value == server }
+    }
 
     override suspend fun clear(expected: PairedServer?, revoked: Boolean): Boolean {
         if (expected != null && expected != server.value) return false
