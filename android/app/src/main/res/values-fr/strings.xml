@@ -100,7 +100,7 @@
     <string name="settings_share">Partager</string>
     <string name="settings_open_error">Aucune application n’a pu ouvrir cette action.</string>
     <string name="settings_save_error">Impossible d’enregistrer les paramètres.</string>
-    <string name="settings_poll_bounds">De %1$d à %2$d secondes</string>
+    <string name="settings_poll_bounds">De %1$d à %2$d</string>
     <string name="settings_apply">Appliquer</string>
     <string name="widget_monitor">Widget de moniteur</string>
     <string name="widget_monitor_description">Utilisation, état et heure de réinitialisation d’un moniteur.</string>
