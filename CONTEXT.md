@@ -39,6 +39,11 @@ The opt-in HTTP interface for reading the extension's current Monitor snapshot
 over a LAN or VPN. Pairing is its only write operation. The wire format is
 defined in [the v1 contract](api/README.md).
 
+**Mobile tab**:
+The extension preferences page for enabling the Remote API, choosing its
+network scope and port, generating pairing QR codes, revoking paired devices
+and setting Mobile Visibility.
+
 **Pairing Code**:
 A single-use value encoded in a QR generated in the Mobile tab. It expires
 after 120 seconds and is exchanged for a Mobile Device Token by the app.
@@ -48,6 +53,16 @@ A credential issued once to a paired device. The app sends it as a Bearer
 token to read the Remote API. The extension stores its SHA-256 hash with the
 device record and invalidates the token when the device is revoked.
 _Avoid_: API key, provider credential.
+
+**Android Client**:
+The Android app that scans a pairing QR, holds its Mobile Device Token and
+reads Monitor snapshots from the Remote API. Configuration of Monitors and
+Provider Refresh remain on the desktop.
+
+**Widget Snapshot**:
+The cached projection of the latest Monitor data read by the Android Client
+for its home-screen widgets. It carries freshness information so widgets can
+distinguish a current snapshot from stale data.
 
 **Reader**:
 Component of the extension that knows where and how to read a specific
