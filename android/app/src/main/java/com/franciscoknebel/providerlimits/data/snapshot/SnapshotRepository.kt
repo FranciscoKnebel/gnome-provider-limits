@@ -264,13 +264,12 @@ class SnapshotRepository(
                     val summary = snapshot.response.monitors.firstOrNull { it.id == detail.monitorId }
                     when {
                         detail.problem == SnapshotProblem.NotFound -> detail
-                        summary == null && (detail.monitor != null || detail.summary != null) -> detail.copy(
+                        summary == null && (detail.snapshot != null || detail.summary != null) -> detail.copy(
                             summary = null,
-                            monitor = null,
+                            snapshot = null,
                             problem = SnapshotProblem.NotFound,
-                            clockSkewMillis = null,
                         )
-                        summary?.enabled == false -> detail.copy(summary = summary, monitor = null, clockSkewMillis = null)
+                        summary?.enabled == false -> detail.copy(summary = summary, snapshot = null)
                         else -> detail.copy(summary = summary)
                     }
                 },
@@ -310,10 +309,9 @@ class SnapshotRepository(
             current.copy(detail = DetailState(
                 monitorId = monitorId,
                 summary = summary,
-                monitor = previous?.monitor,
-                loading = previous?.monitor == null,
+                snapshot = previous?.snapshot,
+                loading = previous?.snapshot == null,
                 problem = previous?.problem,
-                clockSkewMillis = previous?.clockSkewMillis,
                 refreshing = true,
             ))
         }
@@ -361,23 +359,25 @@ class SnapshotRepository(
     private fun DetailState.withResult(result: ApiResult<MonitorResponse>, now: Long): DetailState = when (result) {
         is ApiResult.Success -> {
             if (result.value.monitor.id == monitorId) copy(
-                monitor = result.value.monitor,
+                snapshot = DetailSnapshot(
+                    monitor = result.value.monitor,
+                    fetchedAt = now,
+                    clockSkewMillis = result.value.serverTime - now,
+                ),
                 problem = null,
-                clockSkewMillis = result.value.serverTime - now,
             )
-            else copy(monitor = null, problem = SnapshotProblem.InvalidResponse, clockSkewMillis = null)
+            else copy(problem = SnapshotProblem.InvalidResponse)
         }
         is ApiResult.Failure -> {
             val problem = result.error.toProblem()
             val hidden = problem == SnapshotProblem.NotFound
             copy(
                 summary = summary.takeUnless { hidden },
-                monitor = monitor.takeUnless { hidden },
+                snapshot = snapshot.takeUnless { hidden },
                 problem = problem,
-                clockSkewMillis = clockSkewMillis.takeUnless { hidden },
             )
         }
-        is ApiResult.NotModified -> copy(monitor = null, problem = SnapshotProblem.InvalidResponse, clockSkewMillis = null)
+        is ApiResult.NotModified -> copy(problem = SnapshotProblem.InvalidResponse)
     }
 
     private suspend fun <T> request(
