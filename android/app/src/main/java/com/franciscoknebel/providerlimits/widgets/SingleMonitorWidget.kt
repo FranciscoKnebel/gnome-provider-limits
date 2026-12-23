@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
 import android.util.SizeF
-import android.util.TypedValue
 import android.widget.RemoteViews
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
@@ -72,7 +71,6 @@ private fun monitorLayout(
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor).apply {
     palette.background(this)
     bindReading(text, palette)
-    setTextViewTextSize(R.id.widget_percent, TypedValue.COMPLEX_UNIT_SP, if (wide) 21f else 16f)
     widgetLine(R.id.widget_remaining, text.secondaryPercentage.takeIf { wide }, palette.muted)
     widgetLine(R.id.widget_updated, text.compactUpdated, if (text.stale) palette.accent else palette.muted)
     setContentDescription(android.R.id.background, text.description)

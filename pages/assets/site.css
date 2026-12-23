@@ -35,6 +35,10 @@
   box-sizing: border-box;
 }
 
+code {
+  overflow-wrap: anywhere;
+}
+
 body {
   background: var(--paper);
   color: var(--ink);

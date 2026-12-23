@@ -5,6 +5,9 @@ Reviewed the stack through `dc0071c` and its follow-up changes for
 on December 11, 2026. The implementation and the release gates are tracked in
 [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103).
 
+See the [integration and rollback procedure](mobile-integration.md) before
+retargeting or combining branches.
+
 ## ADR-0025 implementation checks
 
 | Decision or check                    | Evidence                                                                                                                                                                                                                                                                                                 |
@@ -30,20 +33,15 @@ paired-origin restriction. These implementation details are in the public
 
 ### Design records and QR verification on December 12
 
-An initialized private `docs` submodule at the previous revision lacked
-both design records from #104. The restored revision contains the same
-file tree as the original design review in #136. With access to the
-submodule, see `docs/adr/0025-opt-in-read-only-http-api.md` and
-`docs/plans/mobile-remote-monitoring.md`. The tooling suite checks for
-both files when the submodule is initialized. Public checkouts can still
-run the suite without access to private documents.
+Restoring the private `docs` tree reviewed in #136 recovered both #104
+design records. The tooling suite checks for
+`docs/adr/0025-opt-in-read-only-http-api.md` and
+`docs/plans/mobile-remote-monitoring.md` in initialized checkouts.
+Public checkouts can run the suite without access to private documents.
 
-The original ADR describes the design. The separate documentation
-follow-up still needs review for the storage details above, the LAN
-listener scope and the rate limits. ADR-0022 permits reading an existing
-Provider credential from an unlocked keyring. Pairing and snapshot reads
-do not use that permission. The extension stores Mobile Device Token
-hashes under the exception recorded in ADR-0025.
+ADR-0022 permits reading an existing Provider credential from an unlocked
+keyring. Pairing and snapshot reads do not use that permission. ADR-0025
+allows the extension to store Mobile Device Token hashes.
 
 For #137 and #113, ZXing-C++ decoded the short address, the shared
 pairing URI and the long hostname from GTK4/Cairo output in memory.
@@ -132,7 +130,7 @@ or imply that a branch has merged.
 | Issue | Evidence and remaining scope                                                                                                                                                                  |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #103  | Epic remains open for physical validation, release and final sign-off.                                                                                                                        |
-| #104  | The original documentation review merged separately. The plan and ADR have a follow-up for implementation details.                                                                            |
+| #104  | The private repository merged the ADR and plan updates. The proposed tree pins the reviewed revision.                                                                                         |
 | #105  | OpenAPI, QR and shared examples are checked against the contract.                                                                                                                             |
 | #107  | Schema defaults, digest storage and eight valid device slots are tested.                                                                                                                      |
 | #108  | Packaged Shell lifecycle covers binding, stopping and restarting.                                                                                                                             |
@@ -153,7 +151,7 @@ or imply that a branch has merged.
 | #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
 | #125  | An earlier Android 16 host run covered compact and wide layouts, launcher restart, reboot, offline data, hidden Monitor and QR recovery. See #184 for the design change.                      |
 | #126  | Pixel Launcher preserved order and opened the selected Monitor. See [launcher scope](mobile-e2e.md#launcher-scope).                                                                           |
-| #127  | [LG and isolated results](mobile-e2e.md) plus journal check below. Repeat with uninterrupted service, direct observations and a no-widget control. Physical VPN and real suspend remain open. |
+| #127  | [LG evidence](mobile-e2e.md). The maintainer accepted TalkBack and automatic recovery after unlock. Physical VPN testing, matched battery trials and LAN request log collection are deferred. |
 | #128  | R8, local signing, checksum and backup exclusions checked. Tag, production signing and GitHub Release remain pending.                                                                         |
 | #129  | Implementation reviewed against ADR-0025. Final approval depends on #127 and #128.                                                                                                            |
 | #137  | Local QR encoder, reference decoding and physical camera scan exercised.                                                                                                                      |
@@ -533,7 +531,7 @@ advisories for the 131 resolved Maven coordinates on the release runtime
 classpath. These results apply to the dependency versions and advisory
 data checked on December 14, 2026.
 
-The separate ADR clarification still needs integration. The physical
+The ADR clarification was pending on December 14. The physical
 checks in [Remaining validation](mobile-e2e.md#remaining-validation)
 and the production signature, upgrade, publication and checksum checks
 remain open. No release artifact was published during this review.
@@ -552,6 +550,96 @@ remain open. No release artifact was published during this review.
   records the Pixel result and the canceled check. The physical VPN,
   suspend and wake, logging, offline widget and accessibility checks remain
   open. The matched battery comparison is deferred.
+
+### Pre-merge review on December 14
+
+The Project #2 inventory now covers 46 classified items, including #203
+and #206. The recorded statuses were 45 in Todo and #137 in Done.
+The earlier counts describe the inventory on their respective dates.
+The 41 public pull requests through #216 had 350 successful checks, 41
+skipped Pages jobs and no unresolved review threads at the time of review.
+Drafts and the private ADR review were pending at that point.
+
+A local merge-tree simulation started with `main` and the integration
+branch at `c40f5ea`. Processing the reviewed heads in
+[dependency order](mobile-integration.md#integration-order) yielded the
+tree of #216, including the LG evidence and the landing page. There was
+no update to either branch.
+
+The review covered the listener, throttles, pairing and revocation,
+snapshot filtering and diagnostic redaction, Android origin restrictions,
+response limits, token storage, backup exclusions and widget cache handling.
+The npm audits returned no findings. OSV returned no matches for the 131
+resolved release runtime Maven coordinates. The optimized APK passed seven
+artifact tests using disposable keys. No new security blocker was identified
+in this scope. Plain HTTP still requires a trusted network, and the physical
+journal check and release provenance remain open.
+
+The earlier five-second failure on the list request before a detail read
+did not recur in 120 local repetitions or 120 more during emulator startup.
+The slowest successful cycles took 51 ms and 99 ms respectively. These
+runs do not establish the cause of the timeout. The host test now reports
+the failure category without printing requests or response contents.
+No retry, production deadline or pairing behavior changed.
+
+At 200% font scale, Android 12 and 16 clipped the cached clock in a
+110 by 110 dp widget and could not advance reliably through the list in
+a 52 dp viewport. Rows could exceed the viewport. The updated layouts
+reserve space for each line and fit text within it. The accessible
+description keeps the full reading. The new clock test failed on the
+previous layout and passed on the revised one. The list test checks
+the rendered title before opening each Monitor. These changes do not
+schedule work or change refresh cadence.
+
+The clean Android build passed lint and 68 host tests. The 54-test
+instrumentation suite passed at 200% font scale in dark mode on Android
+11, 12 and 16, including Brazilian Portuguese on Android 16. The separate
+Android 11 widget service run passed with a temporary binding grant.
+These are emulator checks. See the [LG retest](mobile-e2e.md#lg-retest-on-december-14)
+for the physical device results.
+
+### Physical widget recovery on December 15
+
+For #103, #127 and #184, the [LG launcher retest](mobile-e2e.md#lg-launcher-and-recovery-on-december-15)
+confirmed that both widgets opened the expected details, preserved
+timestamps when the desktop listener was unavailable and recovered
+without another tap. A [separate offline check](mobile-e2e.md#lg-network-loss-and-talkback-on-december-15)
+confirmed stale and offline labels after an update with no default network.
+TalkBack highlighted the two widgets. That run did not verify row
+navigation or speech. The [USB request check](mobile-e2e.md#lg-usb-request-logging-on-december-15)
+used a disposable pairing and captured five request records. At that
+point, LAN request logs, physical VPN and desktop suspend and wake
+still needed verification.
+
+### Physical LG follow-up on December 22
+
+The [LG list and LAN checks](mobile-e2e.md#lg-list-navigation-and-lan-logs-on-december-22)
+verified all four row targets and their accessibility descriptions on
+the existing test build. The maintainer approved TalkBack on the LG
+launcher after a separate manual check.
+
+Neither sample from the installed Shell journal contained a Mobile
+request line. The separate loopback logs cover the installed server
+code and the reviewed source. Physical VPN testing is deferred
+for this round. See the [remaining checks](mobile-e2e.md#remaining-validation)
+for the limits of this evidence.
+
+### LG recovery on December 23
+
+The maintainer accepted [automatic recovery after unlock](mobile-e2e.md#lg-recovery-after-unlock-on-december-23).
+All four rows retained cached readings and cleared their stale warnings
+after an authenticated read. The kernel recorded no system suspend.
+The maintainer [deferred the LAN journal capture](mobile-e2e.md#remaining-validation).
+Redaction of request logs on the installed Shell remains unverified.
+
+### Design records and release scope on December 23
+
+The `docs` submodule now pins the merged ADR-0025 and Mobile plan at
+`b04c1e6`. They clarify storage, LAN scope and rate limits. The workflow
+in #167 prepares Android releases. Keep #128 open for the signed APK,
+installation, pairing, upgrade, publication and checksum verification.
+The implementation review in #174 records evidence for #129. Final
+approval still depends on #114, #127, #128 and the remaining issue decisions.
 
 ### Deferred work
 
