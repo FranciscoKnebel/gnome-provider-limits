@@ -105,6 +105,9 @@ and [Tailscale device addresses](https://tailscale.com/docs/how-to/connect-to-de
 | The phone was revoked                           | Confirm the device is gone from **Paired devices**, then generate and scan a fresh QR.                                                                              |
 | Usage is stale                                  | Check the phone's connection and the Monitor's last update on the desktop. The app can fetch the current snapshot, and only the desktop runs the Provider Refresh.  |
 
+The [end-to-end validation report](mobile-e2e.md) records the isolated LAN,
+firewall, and WireGuard outcomes and the physical device cases still open.
+
 ## Turn off mobile access
 
 Turn off **Enable Mobile server** to stop listening and cancel the pending QR.
