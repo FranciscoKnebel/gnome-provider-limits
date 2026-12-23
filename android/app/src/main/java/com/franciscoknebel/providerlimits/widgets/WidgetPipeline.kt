@@ -38,6 +38,20 @@ internal class WidgetPipeline(
     private val activeFetches = AtomicInteger()
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
+    suspend fun saveConfiguration(id: Int, configuration: WidgetConfiguration): Boolean = rendering.withLock {
+        val server = pairing.server.first() ?: return@withLock false
+        if (!configuration.matches(server)) return@withLock false
+        configurations.save(id, configuration)
+        true
+    }
+
+    suspend fun forgetPairing(): Boolean = rendering.withLock {
+        // Keep Forget available for retry until both dependent stores are clean.
+        configurations.clear()
+        cache.clear()
+        pairing.clear()
+    }
+
     suspend fun canRefresh(): Boolean = installedWidgets().isNotEmpty() && pairing.server.first() != null
 
     fun requestRefresh() = work.requestRefresh()

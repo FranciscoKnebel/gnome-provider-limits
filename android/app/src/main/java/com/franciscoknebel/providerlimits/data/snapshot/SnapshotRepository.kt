@@ -267,6 +267,7 @@ class SnapshotRepository(
                             problem = SnapshotProblem.NotFound,
                             clockSkewMillis = null,
                         )
+                        summary?.enabled == false -> detail.copy(summary = summary, monitor = null, clockSkewMillis = null)
                         else -> detail.copy(summary = summary)
                     }
                 },
@@ -316,6 +317,9 @@ class SnapshotRepository(
 
         try {
             request(session, fetch = { session.api.monitor(monitorId) }) { result ->
+                if (result is ApiResult.Failure && result.error.toProblem() == SnapshotProblem.NotFound) {
+                    removeHiddenMonitor(session, monitorId)
+                }
                 mutableState.update { current ->
                     val detail = current.detail ?: return@update current
                     current.copy(detail = detail.withResult(result, clock.wallTime()))
@@ -330,6 +334,24 @@ class SnapshotRepository(
                     current
                 }
             }
+        }
+    }
+
+    private suspend fun removeHiddenMonitor(session: Session, id: String) {
+        val usage = mutableState.value.usage
+        val previous = usage.snapshot ?: return
+        val visible = previous.response.monitors.filterNot { it.id == id }
+        if (visible.size == previous.response.monitors.size) return
+        val filtered = previous.copy(response = previous.response.copy(monitors = visible), etag = null)
+        val next = when {
+            usage is UsageState.Stale -> usage.copy(snapshot = filtered)
+            visible.isEmpty() -> UsageState.Empty(filtered)
+            else -> UsageState.Ready(filtered)
+        }
+        mutableState.update { it.copy(usage = next) }
+        withContext(NonCancellable) {
+            if (cacheOrNull { cache.removeMonitor(session.identity, id) } == null) cacheOrNull { cache.clear() }
+            onUsageChanged()
         }
     }
 

@@ -25,6 +25,26 @@ class SnapshotCacheTest {
     private val snapshot = UsageSnapshot(response, response.serverTime, 50, "etag")
 
     @Test
+    fun hiddenMonitorRemovalSurvivesReopeningWithoutLosingBackoff() = runBlocking {
+        val hidden = response.monitors.first().id
+        useCache {
+            it.save(identity, snapshot)
+            it.markFailure(identity, SnapshotProblem.RateLimited, 1234L)
+            it.removeMonitor(identity.copy(deviceId = "old"), hidden)
+            assertEquals(snapshot, it.load(identity))
+            it.removeMonitor(identity, hidden)
+        }
+        useCache {
+            val restored = it.readState(identity)
+            val filtered = checkNotNull(restored.snapshot)
+            assertEquals(response.monitors.drop(1), filtered.response.monitors)
+            assertNull(filtered.etag)
+            assertEquals(SnapshotProblem.RateLimited, restored.problem)
+            assertEquals(1234L, restored.retryUntil)
+        }
+    }
+
+    @Test
     fun reopensTheSameSnapshotAndPurgesItAfterAnUpgrade() = runBlocking {
         useCache { it.save(identity, snapshot) }
         useCache {

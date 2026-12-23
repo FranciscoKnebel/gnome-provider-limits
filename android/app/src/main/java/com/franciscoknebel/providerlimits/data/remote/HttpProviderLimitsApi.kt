@@ -139,15 +139,21 @@ class HttpProviderLimitsApi(
             response.code != 200 -> ApiResult.Failure(response.toFailure())
             else -> {
                 val value = apiJson.decodeFromString(serializer, response.body.string())
-                if (value.apiVersion == 1) ApiResult.Success(value, etag)
-                else ApiResult.Failure(ApiFailure.UnsupportedVersion)
+                if (value.apiVersion != 1) return ApiResult.Failure(ApiFailure.UnsupportedVersion)
+                if (value is MonitorsResponse) {
+                    val ids = mutableSetOf<String>()
+                    if (value.monitors.any { !monitorId.matches(it.id) || !ids.add(it.id) }) {
+                        return ApiResult.Failure(ApiFailure.InvalidResponse)
+                    }
+                }
+                ApiResult.Success(value, etag)
             }
         }
     }
 
     private companion object {
         val jsonMediaType = "application/json".toMediaType()
-        val monitorId = Regex("[A-Za-z0-9_-]+")
+        val monitorId = Regex("[A-Za-z0-9_-]{1,1007}")
     }
 }
 
@@ -189,6 +195,8 @@ private fun Response.toFailure(): ApiFailure.Http {
     val errorCode = try {
         apiJson.decodeFromString(ErrorEnvelope.serializer(), body.string()).error.code
     } catch (_: SerializationException) {
+        null
+    } catch (_: IOException) {
         null
     }
     val retryAfter = if (code == 429) {

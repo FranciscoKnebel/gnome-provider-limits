@@ -30,6 +30,7 @@ export class RemoteApiController {
   private readonly _signalIds: number[] = [];
   private readonly _pairing: PairingCode;
   private readonly _server: Listener;
+  private _stopOrder: (() => void) | null = null;
   private _expirySource: number | null = null;
   private _running: { auth: RemoteApiAuth; startedAt: number } | null = null;
 
@@ -61,8 +62,7 @@ export class RemoteApiController {
 
   destroy(): void {
     for (const id of this._signalIds.splice(0)) this._settings.disconnect(id);
-    this._server.stop();
-    this._running = null;
+    this._stopListener();
     this._cancelExpiry();
     this._pairing.clear();
     this._setStatus("stopped");
@@ -98,10 +98,16 @@ export class RemoteApiController {
       : apiError(500, "internal_error", "Internal server error.");
   }
 
-  private _restart(): void {
-    const wasListening = this._server.port !== null;
+  private _stopListener(): void {
+    this._stopOrder?.();
+    this._stopOrder = null;
     this._server.stop();
     this._running = null;
+  }
+
+  private _restart(): void {
+    const wasListening = this._server.port !== null;
+    this._stopListener();
     this._cancelExpiry();
     if (wasListening) this._pairing.clear();
 
@@ -123,7 +129,10 @@ export class RemoteApiController {
         );
         const auth = new RemoteApiAuth(devices, this._pairing);
         status = this._server.start(bind, port);
-        if (status === "listening") this._running = { auth, startedAt: Date.now() };
+        if (status === "listening") {
+          this._stopOrder = persistence.maintainOrder();
+          this._running = { auth, startedAt: Date.now() };
+        }
       }
     } catch {
       this._server.stop();

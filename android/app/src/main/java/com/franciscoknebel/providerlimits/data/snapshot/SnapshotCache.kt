@@ -41,6 +41,7 @@ interface SnapshotCache {
     suspend fun load(identity: SnapshotIdentity): UsageSnapshot? = loadState(identity).snapshot
     suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot)
     suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long? = null)
+    suspend fun removeMonitor(identity: SnapshotIdentity, id: String)
     suspend fun clear()
 }
 
@@ -93,6 +94,17 @@ internal class PreferencesSnapshotCache(private val dataStore: DataStore<Prefere
             it[failureKey] = apiJson.encodeToString(
                 CacheFailure.serializer(),
                 CacheFailure(identity, problem, retryUntil ?: previousRetry),
+            )
+        }
+    }
+
+    override suspend fun removeMonitor(identity: SnapshotIdentity, id: String) {
+        dataStore.edit { preferences ->
+            val entry = preferences.entry()?.takeIf { it.identity == identity } ?: return@edit
+            val response = entry.snapshot.response
+            val filtered = response.copy(monitors = response.monitors.filterNot { it.id == id })
+            preferences[entryKey] = apiJson.encodeToString(
+                CacheEntry.serializer(), entry.copy(snapshot = entry.snapshot.copy(response = filtered, etag = null)),
             )
         }
     }

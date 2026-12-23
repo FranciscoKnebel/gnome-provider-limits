@@ -74,6 +74,11 @@ Keep Monitor configuration and Provider Refresh in the extension. The
 [Remote API contract](api/README.md) permits snapshot reads and the QR pairing
 exchange. Android tests use local fixtures or test servers. Keep Pairing Codes
 and Mobile Device Tokens out of logs, backups, APK fixtures, and release notes.
+Keep Provider text allowlists and the shared request fixtures aligned with
+the Remote API contract. GNOME Shell owns the Device Store order. Preferences
+revoke individual records. Test both processes when changing this boundary.
+Use an emulator or isolated profile for destructive tests. Keep physical
+battery measurements separate from scheduling and rendering tests.
 
 ### Landing page (GitHub Pages)
 
@@ -185,7 +190,7 @@ The suite is split between two runners:
   `npm run test:coverage` runs both suites with the same c8 coverage data.
 - **GJS** (`npm run test:gjs`): builds `dist/` and runs
   `tests/run-gjs-tests.mjs` against the specs in `tests/helpers`,
-  `tests/readers`, and `tests/ui`. Covers gi-dependent modules; CI runs it
+  `tests/readers`, `tests/ui`, `tests/server` and `tests/qr`. CI runs it
   with `gjs` and `gi://Soup`. The prefs UI test reports SKIP when the
   Gtk/Adw typelibs or a display are unavailable. `npm run check:all` runs
   `npm run check` followed by this suite, and `npm run test:gjs` skips

@@ -768,8 +768,8 @@ msgid "Each phone must scan a new pairing QR to reconnect."
 msgstr "Cada teléfono deberá escanear un nuevo código QR para volver a conectarse."
 
 #: src/ui/prefs/mobile-monitors-group.ts:22
-msgid "Monitors on this phone"
-msgstr "Monitores en este teléfono"
+msgid "Monitors shared with all paired devices"
+msgstr "Monitores compartidos con todos los dispositivos vinculados"
 
 #: src/ui/prefs/mobile-monitors-group.ts:49
 msgid "Show on mobile"
@@ -844,8 +844,8 @@ msgid "Enable Mobile server"
 msgstr "Activar el servidor móvil"
 
 #: src/ui/prefs/mobile-server-group.ts:50
-msgid "Shares Monitor usage on the selected network. Provider credentials stay on this computer."
-msgstr "Comparte el uso de los monitores en la red seleccionada. Las credenciales de los proveedores permanecen en este equipo."
+msgid "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL."
+msgstr "La red local comparte el uso de los Monitores por HTTP sin cifrar en todas las interfaces IPv4. Usa una LAN de confianza o limita el acceso a una VPN. La dirección de vinculación solo define la URL del QR."
 
 #: src/ui/prefs/mobile-server-group.ts:56
 msgid "Network scope"

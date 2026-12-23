@@ -318,6 +318,34 @@ describe("Remote API snapshot", () => {
     }
   });
 
+  it("allows only reviewed Provider text in usage, list and detail", () => {
+    const cfg = monitor("codex", { statusFields: ["plan_type"] });
+    const example = readJson("tests/fixtures/server/unreviewed-text.json");
+    if (
+      !example ||
+      typeof example !== "object" ||
+      !("values" in example) ||
+      !Array.isArray(example.values)
+    )
+      throw new Error("Missing examples");
+    for (const value of example.values) {
+      if (typeof value !== "string") throw new Error("Expected text");
+      const data = result("codex", [field("plan_type", value, FieldStatus.OK, value)], {
+        lastError: value,
+      });
+      const snapshot = source([[cfg, data]]);
+      const output = JSON.stringify([
+        snapshotMonitors(snapshot),
+        snapshotMonitor(snapshot, cfg.id),
+      ]);
+      expect(output).not.toContain(value);
+      expect(detail(cfg, data)?.fields[0].displayValue).toBe("<redacted>");
+    }
+    expect(detail(cfg, result("codex", [field("plan_type", "Plus")]))?.fields[0].value).toBe(
+      "Plus",
+    );
+  });
+
   it("projects normalized fixture data from all six Providers", () => {
     const codex = normalizeCodexOauthPayload(providerFixture("codex-oauth-usage"))?.rate_limits
       ?.primary;

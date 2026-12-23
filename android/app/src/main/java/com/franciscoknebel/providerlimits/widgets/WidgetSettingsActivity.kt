@@ -122,7 +122,7 @@ class WidgetSettingsActivity : ComponentActivity() {
         }
 
         return try {
-            container.widgets.configurations.save(widgetId, configuration)
+            if (!container.widgets.saveConfiguration(widgetId, configuration)) return false
             container.widgets.renderWidgets(setOf(widgetId)) { boundId, renderState ->
                 when (kind) {
                     WidgetKind.Single -> publishSingleMonitorWidget(this, boundId, renderState)
@@ -185,7 +185,7 @@ private fun ConfiguredWidgetSettings(
     onSave: suspend (WidgetConfiguration) -> Boolean,
 ) {
     var selected by rememberSaveable(server.serverId, server.deviceId) {
-        mutableStateOf(ArrayList(saved?.monitorIds.orEmpty()))
+        mutableStateOf<List<String>>(ArrayList(saved?.monitorIds.orEmpty()))
     }
     var touched by rememberSaveable(server.serverId, server.deviceId) { mutableStateOf(false) }
     var theme by rememberSaveable { mutableStateOf(saved?.theme ?: defaultTheme) }

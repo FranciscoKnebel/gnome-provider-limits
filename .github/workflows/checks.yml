@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
 
       - name: Install validation tooling
-        run: sudo apt-get update && sudo apt-get install -y gettext python3-venv
+        run: bash scripts/ci-install-ubuntu.sh gettext python3-venv
 
       - name: Typecheck
         run: npm run typecheck
@@ -78,7 +78,7 @@ jobs:
       - run: npm ci
 
       - name: Install catalog tooling
-        run: sudo apt-get update && sudo apt-get install -y gettext
+        run: bash scripts/ci-install-ubuntu.sh gettext
 
       - name: Catalog tests
         run: npm run test:catalogs
@@ -106,7 +106,7 @@ jobs:
       - run: npm ci
 
       - name: Install GJS runtime dependencies
-        run: sudo apt-get update && sudo apt-get install -y gjs gir1.2-soup-3.0 gettext libglib2.0-bin zip gir1.2-gtk-4.0 gir1.2-adw-1 xvfb python3-venv
+        run: bash scripts/ci-install-ubuntu.sh gjs gir1.2-soup-3.0 gettext libglib2.0-bin zip gir1.2-gtk-4.0 gir1.2-adw-1 xvfb python3-venv
 
       - name: Install QR test decoder
         run: |
@@ -133,7 +133,7 @@ jobs:
       - run: npm ci
 
       - name: Install packaging dependencies
-        run: sudo apt-get update && sudo apt-get install -y gettext libglib2.0-bin zip python3
+        run: bash scripts/ci-install-ubuntu.sh gettext libglib2.0-bin zip python3
 
       - name: Build and validate extension package
         run: npm run pack

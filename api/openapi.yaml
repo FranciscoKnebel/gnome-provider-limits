@@ -122,8 +122,9 @@ paths:
         - name: id
           in: path
           required: true
-          schema: { type: string, minLength: 1 }
-          description: Monitor ID. Hidden and unknown IDs return the same 404.
+          schema:
+            { type: string, minLength: 1, maxLength: 1007, pattern: '^[A-Za-z0-9_-]+(?![\s\S])' }
+          description: The full route is limited to 1024 characters. Hidden and unknown IDs return the same 404.
         - { $ref: "#/components/parameters/IfNoneMatch" }
       responses:
         "200":
@@ -476,15 +477,19 @@ components:
       properties:
         apiVersion: { type: integer, const: 1 }
         status: { const: ok }
+    PairMetadata:
+      type: string
+      description: Count Unicode code points before trimming ECMAScript whitespace. Reject blank values, controls and unpaired surrogates after trimming.
+      pattern: '^[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*[^\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff\u0000-\u001f\u007f-\u009f\ud800-\udfff][^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*(?![\s\S])'
     PairRequest:
       type: object
       additionalProperties: false
       required: [code, deviceName, platform, appVersion]
       properties:
         code: { type: string, pattern: "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" }
-        deviceName: { type: string, minLength: 1, maxLength: 80 }
+        deviceName: { $ref: "#/components/schemas/PairMetadata", maxLength: 80 }
         platform: { const: android }
-        appVersion: { type: string, minLength: 1, maxLength: 40 }
+        appVersion: { $ref: "#/components/schemas/PairMetadata", maxLength: 40 }
     PairResponse:
       type: object
       additionalProperties: false
