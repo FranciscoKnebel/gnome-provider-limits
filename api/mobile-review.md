@@ -483,6 +483,27 @@ files. After pairing again, one HTTP 401 cleared the cache and returned
 the app to Setup. The revocation notice survived a cold start without
 another request. Physical LAN, VPN and battery measurements are separate.
 
+### Large text in confirmations (#123 and #194)
+
+At 200% font scale in dark mode with a 320 dp landscape height, the
+diagnostic preview clipped the report on Android 12 and Android 16.
+Swiping did not reveal the last line. On Android 16 the pairing dialog
+also left no visible space for the desktop name in the test fixture.
+
+The dialogs now use the available width and scroll the heading and
+message together. Cancel and the confirmation action stay in place.
+On isolated Android 12 (English) and Android 16 (Brazilian Portuguese)
+emulators, all three lines of the unpaired report were readable in
+portrait and landscape. Cancel returned to Settings without sharing.
+Switching from the system dark theme to light and back took effect
+immediately.
+
+At the same scale and landscape height, Compose tests on both emulators
+checked the exact four-line paired report, cancellation and confirmation
+of Forget server, and access to the pairing destination and network
+warning. These checks used fixture data. They did not exercise physical
+TalkBack navigation of the updated dialogs or Samsung One UI.
+
 ### Deferred work
 
 - [#168](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/168) tracks mDNS discovery.
