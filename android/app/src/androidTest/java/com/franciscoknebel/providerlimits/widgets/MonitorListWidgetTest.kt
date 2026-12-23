@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.view.View
@@ -22,9 +21,6 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.ui.monitorTime
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -219,90 +215,60 @@ class MonitorListWidgetTest {
         error("Widget host did not reach $expected")
     }
 
-    private fun layoutAtMinimumSize(view: View) {
-        val density = context.resources.displayMetrics.density
-        val width = (195 * density).toInt()
-        val height = (110 * density).toInt()
-        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-        view.layout(0, 0, width, height)
-    }
+    private fun minimumList(locale: Locale, state: WidgetSnapshot, offline: Boolean = false): ViewGroup =
+        minimumWidget(context, locale, 195) {
+            monitorListViews(it, 512, WidgetRenderState(state, configuration, offline = offline))
+        }
 
-    private val widgetLocales = listOf(
-        Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("es"), Locale.forLanguageTag("pt-BR"),
-    )
-
-    private fun minimumList(locale: Locale, state: WidgetSnapshot): ViewGroup {
-        val large = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
-            setLocale(locale)
-            fontScale = 2f
-        })
-        val view = monitorListViews(large, 512, WidgetRenderState(state, configuration))
-            .apply(large, AppWidgetHostView(large)) as ViewGroup
-        assertEquals(2f, view.resources.configuration.fontScale)
-        layoutAtMinimumSize(view)
-        return view
-    }
-
-    private fun assertTextFits(label: TextView) {
-        assertEquals(View.VISIBLE, label.visibility)
-        val layout = label.layout
-        assertTrue("Clipped height for ${label.text}", layout.height <= label.height)
-        assertTrue("Truncated text for ${label.text}", layout.lineCount > 0 &&
-            (0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 } &&
-            layout.getLineEnd(layout.lineCount - 1) == label.text.length)
+    private fun View.firstRow(): View {
+        val row = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            findViewById<ListView>(R.id.widget_list_rows).getChildAt(0)
+        } else {
+            findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
+        }
+        return row.findViewById(R.id.widget_list_row)
     }
 
     @Test
     fun weeklyResetShowsTheClockAtMinimumSizeAndAnnouncesTheFullTime() {
-        val reset = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, 7)
-            set(Calendar.HOUR_OF_DAY, 19)
-            set(Calendar.MINUTE, 37)
-        }.timeInMillis
+        val reset = localEvening(7)
         val skew = 3_600_000L
         val weekly = snapshot.copy(clockSkewMillis = skew, rows = rows.map { it.copy(resetAt = reset + skew) })
         instrumentation.runOnMainSync {
             for (locale in widgetLocales) {
-                val view = minimumList(locale, weekly)
-                val row = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    view.findViewById<ListView>(R.id.widget_list_rows).getChildAt(0)
-                } else {
-                    view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
-                }
-                val label = row.findViewById<TextView>(R.id.widget_reset)
-                assertTextFits(label)
-                assertTrue(label.text.contains("19:37"))
-                val date = android.text.format.DateFormat.getBestDateTimePattern(locale, "Md")
-                assertTrue(label.text.contains(SimpleDateFormat(date, locale).format(Date(reset))))
-                val target = row.findViewById<View>(R.id.widget_list_row)
-                assertTrue(target.contentDescription.contains(
-                    view.resources.getString(R.string.widget_reset_at, monitorTime(reset, locale)),
-                ))
+                assertWeeklyReset(minimumList(locale, weekly).firstRow(), reset, locale)
             }
         }
     }
 
-    private fun ViewGroup.textBounds(id: Int, action: Boolean = false): Rect {
-        val label = findViewById<TextView>(id)
-        assertTextFits(label)
-        if (action) {
-            val target = (48 * resources.displayMetrics.density).toInt()
-            assertTrue(label.hasOnClickListeners())
-            assertTrue(label.width >= target && label.height >= target)
-        }
-        return Rect(0, 0, label.width, label.height).also {
-            offsetDescendantRectToMyCoords(label, it)
-            assertTrue("Outside widget: ${label.text}", Rect(0, 0, width, height).contains(it))
+    @Test
+    fun yesterdaySnapshotClockFitsBesideTheListActionsAtMinimumSize() {
+        val yesterday = localEvening(-1)
+        instrumentation.runOnMainSync {
+            for (locale in widgetLocales) {
+                for (stale in listOf(true, false)) {
+                    val view = minimumList(locale, snapshot.copy(fetchedAt = yesterday, stale = stale))
+                    val clock = view.textBounds(R.id.widget_updated)
+                    val timestamp = view.findViewById<TextView>(R.id.widget_updated)
+                    assertClockAndDate(timestamp, yesterday, locale)
+                    val warning = view.resources.getString(R.string.widget_cached_time, "").trim()
+                    assertEquals(stale, timestamp.text.contains(warning))
+                    val label = if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time
+                    assertEquals(view.resources.getString(label, monitorTime(yesterday, locale)), timestamp.contentDescription)
+                    val update = view.textBounds(R.id.widget_list_update, action = true)
+                    assertTrue(!Rect.intersects(clock, update))
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        val next = view.textBounds(R.id.widget_list_next, action = true)
+                        assertTrue(!Rect.intersects(clock, next) && !Rect.intersects(next, update))
+                    }
+                }
+            }
         }
     }
 
     @Test
     fun emptyListMessagesAndBothActionsFitAtMinimumSize() {
-        val states = listOf(
-            WidgetSnapshot.Unavailable(SnapshotProblem.SnapshotTooLarge),
-            snapshot.copy(rows = emptyList()),
-        )
+        val states = SnapshotProblem.entries.map { WidgetSnapshot.Unavailable(it) } + snapshot.copy(rows = emptyList())
         instrumentation.runOnMainSync {
             for (locale in widgetLocales) {
                 for (state in states) {
@@ -417,16 +383,19 @@ class MonitorListWidgetTest {
 
     @Test
     fun offlineRowsWithoutReadingTimesIdentifyTheSnapshot() {
+        val pending = snapshot.copy(fetchedAt = localEvening(-1), rows = rows.map { it.copy(lastUpdated = null) })
         instrumentation.runOnMainSync {
-            val view = inflate(snapshot.copy(rows = rows.map { it.copy(lastUpdated = null) }), offline = true)
-            val list = view.findViewById<ListView>(R.id.widget_list_rows)
-            val row = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) list.adapter.getView(0, null, list)
-                else view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
-            val description = row.findViewById<View>(R.id.widget_list_row).contentDescription
-            assertTrue(description.contains(context.getString(R.string.widget_no_reading)))
-            assertTrue(description.contains(context.getString(R.string.monitors_snapshot_time, "").trim()))
-            val caption = row.findViewById<TextView>(R.id.widget_row_updated).text
-            assertTrue(caption.contains(context.getString(R.string.widget_stale_snapshot, "").trim()))
+            for (locale in widgetLocales) {
+                val view = minimumList(locale, pending, offline = true)
+                val row = view.firstRow()
+                val description = row.contentDescription
+                assertTrue(description.contains(view.resources.getString(R.string.widget_no_reading)))
+                assertTrue(description.contains(view.resources.getString(R.string.monitors_snapshot_time, "").trim()))
+                val caption = row.findViewById<TextView>(R.id.widget_row_updated)
+                assertTextFits(caption)
+                assertEquals(view.resources.getString(R.string.widget_stale_snapshot, "19:37"), caption.text)
+                view.textBounds(R.id.widget_updated)
+            }
         }
     }
 
@@ -474,7 +443,8 @@ class MonitorListWidgetTest {
             assertTrue(update.text.contains(context.getString(R.string.widget_updating)))
             val offline = inflate(offline = true).findViewById<TextView>(R.id.widget_updated)
             assertTrue(offline.text.contains(context.getString(R.string.widget_offline)))
-            assertTrue(offline.text.contains(context.getString(R.string.widget_stale_at, "").trim()))
+            assertTrue(offline.text.contains(context.getString(R.string.widget_cached_time, "").trim()))
+            assertTrue(offline.contentDescription.contains(context.getString(R.string.widget_stale_at, "").trim()))
             for ((problem, message) in mapOf(
                 SnapshotProblem.AlreadyRefreshing to R.string.detail_already_refreshing,
                 SnapshotProblem.RateLimited to R.string.snapshot_rate_limited,

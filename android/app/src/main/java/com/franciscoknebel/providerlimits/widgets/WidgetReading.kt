@@ -6,7 +6,6 @@ import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.ui.monitorHealthLabel
 import com.franciscoknebel.providerlimits.ui.monitorPercent
 import com.franciscoknebel.providerlimits.ui.monitorTime
-import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -16,7 +15,7 @@ internal class WidgetReading(
     snapshot: WidgetSnapshot.Monitors,
     showReset: Boolean,
     offline: Boolean,
-    compactReset: Boolean = false,
+    stackResetDate: Boolean = false,
 ) {
     private val locale = context.resources.configuration.locales[0]
     val stale = snapshot.stale || monitor.fromCache || offline
@@ -34,8 +33,8 @@ internal class WidgetReading(
     private val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
     private val resetTimestamp = monitor.resetAt?.takeIf { showReset && resetDue == null }?.minus(snapshot.clockSkewMillis)
     val reset = resetDue ?: resetTimestamp?.let {
-        if (compactReset) context.getString(R.string.widget_reset_clock, compactTime(context, it, "\n"))
-        else context.getString(R.string.widget_reset_at, shortWidgetTime(context, it))
+        val time = compactTime(context, it, if (stackResetDate) "\n" else " ")
+        context.getString(R.string.widget_reset_clock, time)
     }
     private val resetAt = resetTimestamp?.let {
         context.getString(R.string.widget_reset_at, monitorTime(it, locale))
@@ -53,13 +52,7 @@ internal class WidgetReading(
     ).joinToString(", ")
 }
 
-internal fun shortWidgetTime(context: Context, timestamp: Long): String {
-    val locale = context.resources.configuration.locales[0]
-    return if (DateUtils.isToday(timestamp)) DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(timestamp))
-        else monitorTime(timestamp, locale)
-}
-
-private fun readingTime(context: Context, timestamp: Long, stale: Boolean): String {
+internal fun readingTime(context: Context, timestamp: Long, stale: Boolean): String {
     val time = compactTime(context, timestamp, " ")
     return if (stale) context.getString(R.string.widget_cached_time, time) else time
 }

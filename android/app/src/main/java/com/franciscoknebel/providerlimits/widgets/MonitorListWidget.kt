@@ -157,11 +157,10 @@ private fun RemoteViews.showTimestamp(
     palette: WidgetPalette,
 ) {
     val stale = snapshot.stale || model.offline
-    val timestamp = shortWidgetTime(context, snapshot.fetchedAt)
-    val freshness = context.getString(if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time, timestamp)
+    val timestamp = readingTime(context, snapshot.fetchedAt, stale)
     val status = model.statusLabel(snapshot.problem)?.let(context::getString)
     val label = if (snapshot.rows.isEmpty()) R.id.widget_empty_updated else R.id.widget_updated
-    widgetLine(label, listOfNotNull(freshness, status).joinToString("\n"), palette.muted)
+    widgetLine(label, listOfNotNull(timestamp, status).joinToString("\n"), palette.muted)
     setContentDescription(
         label,
         listOfNotNull(
@@ -204,7 +203,7 @@ private fun listRow(
     offline: Boolean,
     palette: WidgetPalette,
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list_row).apply {
-    val text = WidgetReading(context, monitor, snapshot, showReset, offline, compactReset = true)
+    val text = WidgetReading(context, monitor, snapshot, showReset, offline, stackResetDate = true)
     widgetLine(R.id.widget_row_updated, text.compactUpdated, if (text.stale) palette.accent else palette.muted)
     bindReading(text, palette)
     setContentDescription(R.id.widget_list_row, text.description)

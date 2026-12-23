@@ -1,6 +1,5 @@
 package com.franciscoknebel.providerlimits.widgets
 
-import android.content.res.Configuration
 import android.os.Build
 import android.view.View
 import android.widget.FrameLayout
@@ -52,27 +51,62 @@ class SingleMonitorWidgetTest {
     }
 
     @Test
-    fun minimumWidgetPreservesTheCachedClockAtDoubleFontScale() {
-        val large = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
-            fontScale = 2f
-        })
+    fun weeklyResetFitsTheSingleWidgetAndRetainsTheSpokenTime() {
+        val reset = localEvening(7)
+        val skew = 3_600_000L
+        val weekly = cached.copy(clockSkewMillis = skew, rows = listOf(monitor.copy(resetAt = reset + skew)))
         instrumentation.runOnMainSync {
-            val views = singleMonitorViews(large, 512, WidgetRenderState(cached, configuration))
-            val view = views.apply(large, FrameLayout(large))
-            assertEquals(2f, view.resources.configuration.fontScale)
-            assertCachedClockFits(view)
+            for (locale in widgetLocales) {
+                val view = minimumWidget(context, locale, 110) {
+                    singleMonitorViews(it, 512, WidgetRenderState(weekly, configuration))
+                }
+                assertWeeklyReset(view, reset, locale)
+            }
+        }
+    }
+
+    @Test
+    fun warningsAndRecoveryActionsFitTheMinimumSingleWidget() {
+        val states = SnapshotProblem.entries.map { WidgetSnapshot.Unavailable(it) } + listOf(
+            WidgetSnapshot.Revoked,
+            WidgetSnapshot.Setup,
+            cached.copy(rows = emptyList()),
+        )
+        instrumentation.runOnMainSync {
+            for (locale in widgetLocales) {
+                for (state in states) {
+                    val view = minimumWidget(context, locale, 110) {
+                        singleMonitorViews(it, 512, WidgetRenderState(state, configuration))
+                    }
+                    val title = view.textBounds(R.id.widget_title)
+                    val action = view.textBounds(R.id.widget_action)
+                    assertTrue(title.bottom <= action.top)
+                    assertTrue(view.hasOnClickListeners())
+                    for (id in listOf(R.id.widget_title, R.id.widget_action)) {
+                        assertTrue(view.contentDescription.contains(view.findViewById<TextView>(id).text))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun minimumWidgetPreservesTheCachedClockAtDoubleFontScale() {
+        instrumentation.runOnMainSync {
+            for (locale in widgetLocales) {
+                val view = minimumWidget(context, locale, 110) {
+                    singleMonitorViews(it, 512, WidgetRenderState(cached, configuration))
+                }
+                assertCachedClockFits(view)
+            }
         }
     }
 
     private fun assertCachedClockFits(view: View) {
         val resources = view.resources
-        val size = (110 * resources.displayMetrics.density).toInt()
-        val exact = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
-        view.measure(exact, exact)
-        view.layout(0, 0, size, size)
         val updated = view.findViewById<TextView>(R.id.widget_updated)
         assertTrue(updated.height >= updated.layout.height)
-        assertTrue(updated.bottom <= size)
+        assertTrue(updated.bottom <= view.height)
         val visible = updated.text.length - updated.layout.getEllipsisCount(0)
         val time = SimpleDateFormat("HH:mm", resources.configuration.locales[0])
             .format(Date(requireNotNull(monitor.lastUpdated)))
@@ -86,7 +120,10 @@ class SingleMonitorWidgetTest {
         assertEquals(425, view.findViewById<ProgressBar>(R.id.widget_progress).progress)
         val timestamp = requireNotNull(monitor.lastUpdated)
         val locale = context.resources.configuration.locales[0]
-        instrumentation.runOnMainSync { assertCachedClockFits(view) }
+        instrumentation.runOnMainSync {
+            layoutAtMinimumSize(view, 110)
+            assertCachedClockFits(view)
+        }
         assertTrue(view.contentDescription.contains(context.getString(R.string.widget_stale_at, monitorTime(timestamp, locale))))
         val label = context.getString(R.string.monitors_health, context.getString(R.string.monitors_health_healthy))
         assertTrue(view.contentDescription.contains(label))
@@ -130,7 +167,9 @@ class SingleMonitorWidgetTest {
         val locale = context.resources.configuration.locales[0]
         val reset = context.getString(R.string.widget_reset_at, monitorTime(requireNotNull(monitor.resetAt), locale))
         val due = context.getString(R.string.monitors_reset_due)
-        assertEquals(reset, before.findViewById<TextView>(R.id.widget_reset).text.toString())
+        assertTrue(before.contentDescription.contains(reset))
+        val clock = SimpleDateFormat("HH:mm", locale).format(Date(requireNotNull(monitor.resetAt)))
+        assertTrue(before.findViewById<TextView>(R.id.widget_reset).text.contains(clock))
         for (view in listOf(after, stale)) {
             assertEquals(due, view.findViewById<TextView>(R.id.widget_reset).text.toString())
             assertEquals(View.VISIBLE, view.findViewById<TextView>(R.id.widget_updated).visibility)
