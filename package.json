@@ -53,7 +53,8 @@
     "check:docs": "npm run check:doc-commands && npm run lint:markdown && npm run check:links",
     "check:doc-commands": "node scripts/check-doc-commands.mjs",
     "check:links": "node scripts/check-links.mjs",
-    "lint:markdown": "markdownlint-cli2"
+    "lint:markdown": "markdownlint-cli2",
+    "test:api-contract": "python3 tests/server/api-contract-test.py"
   },
   "devDependencies": {
     "@girs/adw-1": "^5.6.0",

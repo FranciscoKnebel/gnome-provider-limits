@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "pairing_disabled",
+    "message": "Pairing is disabled."
+  }
+}

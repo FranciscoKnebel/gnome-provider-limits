@@ -1,0 +1,60 @@
+{
+  "apiVersion": 1,
+  "serverTime": 1764960000000,
+  "lastRefreshAt": 1764959990000,
+  "monitor": {
+    "id": "legacy-codex",
+    "provider": "codex",
+    "displayName": "Codex",
+    "shortDisplayName": "codex",
+    "enabled": true,
+    "visibility": "both",
+    "status": "ok",
+    "health": {
+      "severity": "ok",
+      "displayStatus": "ok",
+      "state": "ok"
+    },
+    "lastUpdated": 1764959990000,
+    "fromCache": false,
+    "lastError": null,
+    "primary": {
+      "field": "used_percent_primary",
+      "label": "Used % (5h)",
+      "usedPercent": 42.5,
+      "remainingPercent": 57.5,
+      "resetAt": 1764970000000,
+      "status": "ok"
+    },
+    "statusFields": ["used_percent_primary", "reset_at_primary"],
+    "panelFields": [],
+    "fields": [
+      {
+        "name": "used_percent_primary",
+        "label": "Used % (5h)",
+        "type": "percent",
+        "category": "limit",
+        "valueKind": "used",
+        "resetField": "reset_at_primary",
+        "value": 42.5,
+        "status": "ok",
+        "error": null,
+        "displayValue": "42.5%",
+        "resetAt": 1764970000000
+      },
+      {
+        "name": "reset_at_primary",
+        "label": "Reset (5h)",
+        "type": "timestamp",
+        "category": "limit",
+        "valueKind": null,
+        "resetField": null,
+        "value": 1764970000000,
+        "status": "ok",
+        "error": null,
+        "displayValue": "Dec 5, 9:26 PM",
+        "resetAt": null
+      }
+    ]
+  }
+}

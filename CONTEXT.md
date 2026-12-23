@@ -29,6 +29,26 @@ the panel and a filtered projection for the status bar, so a panel-only Monitor
 still refreshes and still appears in the panel.
 _Avoid_: Enabled (which controls whether a Monitor is read at all), zone.
 
+**Mobile Visibility**:
+Per-Monitor `mobile-visible` setting that controls whether paired devices can
+read the Monitor through the Remote API. It defaults to true and is managed in
+the Mobile tab. A mobile-visible Monitor can be disabled.
+
+**Remote API**:
+The opt-in HTTP interface for reading the extension's current Monitor snapshot
+over a LAN or VPN. Pairing is its only write operation. The wire format is
+defined in [the v1 contract](api/README.md).
+
+**Pairing Code**:
+A single-use value encoded in a QR generated in the Mobile tab. It expires
+after 120 seconds and is exchanged for a Mobile Device Token by the app.
+
+**Mobile Device Token**:
+A credential issued once to a paired device. The app sends it as a Bearer
+token to read the Remote API. The extension stores its SHA-256 hash with the
+device record and invalidates the token when the device is revoked.
+_Avoid_: API key, provider credential.
+
 **Reader**:
 Component of the extension that knows where and how to read a specific
 provider's local state, and normalize it to the common shape displayed in the

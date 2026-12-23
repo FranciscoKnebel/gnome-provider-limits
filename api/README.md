@@ -1,0 +1,111 @@
+# Provider Limits Remote API v1
+
+[OpenAPI 3.1](openapi.yaml) defines the six operations under `/api/v1`. GET
+operations serve the extension's existing snapshot. The pairing exchange is the
+only POST. The API offers no provider Refresh or configuration operations.
+
+## QR pairing and authentication
+
+The Mobile tab generates a QR with this URI shape:
+
+`providerlimits://pair?v=1&url=<base-url>&code=<pairing-code>&server=<server-id>&name=<server-name>`
+
+The `v` parameter versions the QR format independently of the HTTP API. The
+URL and display name are percent-encoded query values. The base URL is the
+desktop's HTTP origin, including its port. Pair on a trusted LAN or over a VPN.
+The extension listener requires opt-in and defaults to loopback.
+
+The QR contains a single-use pairing code generated from 32 random bytes in
+unpadded base64url. The code expires after 120 seconds. The app sends the code,
+device name, `android` platform, and app version to `POST /api/v1/pair` as JSON.
+A successful exchange consumes the code and returns the server and device
+identities and a per-device token, also 32 random bytes in unpadded base64url.
+The server returns that token once. It stores only its SHA-256 hash alongside
+the device metadata, for at most eight devices. The listener clears the
+transient pairing data after use, expiry, or when the listener is disabled.
+
+Clients send `Authorization: Bearer <device-token>` on every data request.
+Revocation in the Mobile tab invalidates the next request from that device.
+Missing, malformed, unknown, and revoked tokens share the same 401 response.
+Per remote address, the server allows five pairing attempts or ten failed
+device authentications per 60 seconds before throttling the corresponding
+operation.
+The server rejects requests with an `Origin` header and uses neither CORS nor
+cookies. Credentials are accepted only through the pairing JSON or Bearer
+header as appropriate.
+
+## Monitor snapshots
+
+All timestamps are Unix epoch milliseconds in UTC. Authenticated GET bodies
+include `serverTime` for clock skew correction and `lastRefreshAt`, which is
+`null` until the first completed Refresh. A Monitor's `lastUpdated` is when
+its data was read. Cached results keep their original timestamp.
+
+The Mobile tab owns `mobile-visible`, which defaults to true. List and usage
+include only mobile-visible Monitors, in Monitor order. A hidden Monitor and
+an unknown Monitor ID both receive the same 404 on the detail route.
+`visibility` reports the desktop's Status Bar and Panel visibility.
+
+A mobile-visible disabled Monitor appears with `enabled: false` and
+`status: "disabled"`. An enabled Monitor awaiting its first read has
+`status: "pending"`. Both states have null health, last updated and primary
+values, and an empty detail `fields` array. Health for other Monitors follows
+the panel's severity, display status and state. Field metadata follows the
+Field Catalog. `displayValue` is formatted in the extension locale. The raw
+value is a number, boolean, string or null, depending on the Field. Where a
+value is absent, both the raw and display values are null.
+
+Select `primary` from the first percent Field with a finite value and status
+`ok` in the configured Status Bar order, then in the Panel order, then among
+Limit Fields in result order. A used Field sets `usedPercent` to the value and
+`remainingPercent` to 100 minus that value. A remaining Field sets
+`remainingPercent` to the value and `usedPercent` to 100 minus it.
+For example, 42.5 used yields 42.5 used and 57.5 remaining, and 25 remaining
+yields 75 used and 25 remaining. If there is no qualifying percent, `primary`
+is null. A missing paired reset timestamp yields `resetAt: null`.
+
+Diagnostics are redacted before serialization. Responses exclude
+`pathsTried`, provider credentials, cookies, raw provider payloads, account
+identifiers, email addresses and filesystem paths.
+
+## HTTP responses
+
+JSON responses use `application/json; charset=utf-8`, `Cache-Control: no-store`
+and `X-Content-Type-Options: nosniff`. Successful GET responses include an
+opaque ETag. A weak snapshot validator can stay the same when only
+`serverTime` changes. Authenticate before checking `If-None-Match`. A match returns 304
+without a body, with the ETag and cache policy. The client retains its previous
+snapshot and clock offset.
+
+Success response bodies declare `apiVersion: 1`. Errors use only
+`{"error":{"code":"...","message":"..."}}`. Clients branch on `code` rather
+than parsing `message`.
+
+| Status   | Code                                   |
+| -------- | -------------------------------------- |
+| 400, 413 | `invalid_pairing_code`                 |
+| 401      | `unauthorized`                         |
+| 403      | `forbidden_origin`, `pairing_disabled` |
+| 404      | `not_found`                            |
+| 405      | `method_not_allowed`                   |
+| 409      | `too_many_devices`                     |
+| 410      | `pairing_code_expired`                 |
+| 429      | `pairing_rate_limited`, `rate_limited` |
+| 500      | `internal_error`                       |
+
+401 carries `WWW-Authenticate: Bearer`. 405 carries `Allow` with the route's
+method. 429 carries `Retry-After` in seconds.
+
+## Shared examples
+
+The JSON files in [examples](examples/) are synthetic, contract-derived
+fixtures for both extension and Android tests. They use a documentation-only
+network address and fabricated pairing credentials. The `not_found` example
+applies to hidden Monitors. The list and usage examples omit hidden Monitors.
+
+Create a Python virtual environment and activate it before validating locally:
+
+```sh
+python -m pip install -r tests/server/api-contract-requirements.txt
+npm run test:api-contract
+```

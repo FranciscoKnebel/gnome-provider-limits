@@ -1,0 +1,639 @@
+openapi: 3.1.0
+info:
+  { title: Provider Limits Remote API, version: "1", description: Read-only Monitor snapshots. The
+      pairing exchange is the only POST. No provider Refresh endpoint exists. Unknown routes return 404
+      and unsupported methods return 405. Requests carrying Origin are rejected before routing. }
+externalDocs: { description: Pairing and snapshot semantics, url: ./README.md }
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Check liveness
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: Check liveness
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+              examples:
+                health: { externalValue: ./examples/health.json }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "403": { $ref: "#/components/responses/ForbiddenOrigin" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/pair:
+    post:
+      operationId: pairDevice
+      summary: Exchange a single-use QR pairing code
+      security: []
+      requestBody:
+        required: true
+        description: Maximum 4 KiB.
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PairRequest" }
+            examples:
+              pair-request: { externalValue: ./examples/pair-request.json }
+      responses:
+        "200":
+          description: Pairing succeeded. The device token is returned once.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PairResponse" }
+              examples:
+                pair-response: { externalValue: ./examples/pair-response.json }
+        "400": { $ref: "#/components/responses/BadPairing" }
+        "403": { $ref: "#/components/responses/ForbiddenPairing" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/TooManyDevices" }
+        "410": { $ref: "#/components/responses/ExpiredPairing" }
+        "413": { $ref: "#/components/responses/PairBodyTooLarge" }
+        "429": { $ref: "#/components/responses/PairingRateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/info:
+    get:
+      operationId: getInfo
+      summary: Read extension and server metadata
+      security:
+        - { DeviceToken: [] }
+      parameters:
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: Read extension and server metadata
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InfoResponse" }
+              examples:
+                info: { externalValue: ./examples/info.json }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenOrigin" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/monitors:
+    get:
+      operationId: listMonitors
+      summary: List mobile-visible Monitors in Monitor order
+      security:
+        - { DeviceToken: [] }
+      parameters:
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: List mobile-visible Monitors in Monitor order
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonitorsResponse" }
+              examples:
+                monitors: { externalValue: ./examples/monitors.json }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenOrigin" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/monitors/{id}:
+    get:
+      operationId: getMonitor
+      summary: Read one mobile-visible Monitor
+      security:
+        - { DeviceToken: [] }
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+          description: Monitor ID. Hidden and unknown IDs return the same 404.
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: Read one mobile-visible Monitor
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonitorResponse" }
+              examples:
+                monitor: { externalValue: ./examples/monitor.json }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenOrigin" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/usage:
+    get:
+      operationId: getUsage
+      summary: Read the aggregate snapshot for widgets
+      security:
+        - { DeviceToken: [] }
+      parameters:
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: Read the aggregate snapshot for widgets
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonitorsResponse" }
+              examples:
+                usage: { externalValue: ./examples/usage.json }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ForbiddenOrigin" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+components:
+  securitySchemes:
+    DeviceToken: { type: http, scheme: bearer, bearerFormat: Unpadded base64url }
+  parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      schema: { type: string }
+      description: Return 304 when the current representation matches.
+  headers:
+    CacheControl:
+      description: Responses describe the current session.
+      required: true
+      schema: { const: no-store }
+    NoSniff:
+      description: Use the declared Content-Type without sniffing.
+      required: true
+      schema: { const: nosniff }
+    ETag:
+      description: Opaque validator for the current representation.
+      required: true
+      schema: { type: string }
+  responses:
+    NotModified:
+      description: The current representation matches If-None-Match. No body.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+        ETag: { $ref: "#/components/headers/ETag" }
+    BadPairing:
+      description: The code or request is invalid, or the code has already been used.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [invalid_pairing_code] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            invalid_pairing_code: { externalValue: ./examples/invalid_pairing_code.json }
+    Unauthorized:
+      description: The device token is missing or invalid.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+        WWW-Authenticate:
+          description: Bearer challenge.
+          required: true
+          schema: { const: Bearer }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [unauthorized] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            unauthorized: { externalValue: ./examples/unauthorized.json }
+    ForbiddenOrigin:
+      description: Origin-bearing requests are rejected.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [forbidden_origin] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            forbidden_origin: { externalValue: ./examples/forbidden_origin.json }
+    ForbiddenPairing:
+      description: Pairing is disabled or the request carries Origin.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [forbidden_origin, pairing_disabled] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            forbidden_origin: { externalValue: ./examples/forbidden_origin.json }
+            pairing_disabled: { externalValue: ./examples/pairing_disabled.json }
+    NotFound:
+      description: The route or Monitor does not exist, or the Monitor is hidden.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [not_found] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            not_found: { externalValue: ./examples/not_found.json }
+    MethodNotAllowed:
+      description: The route does not support this method.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+        Allow:
+          description: The route's supported method.
+          required: true
+          schema: { type: string, enum: [GET, POST] }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [method_not_allowed] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            method_not_allowed: { externalValue: ./examples/method_not_allowed.json }
+    TooManyDevices:
+      description: The server has eight paired devices.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [too_many_devices] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            too_many_devices: { externalValue: ./examples/too_many_devices.json }
+    ExpiredPairing:
+      description: The pairing code has expired.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [pairing_code_expired] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            pairing_code_expired: { externalValue: ./examples/pairing_code_expired.json }
+    PairBodyTooLarge:
+      description: The request exceeds 4 KiB.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [invalid_pairing_code] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            invalid_pairing_code: { externalValue: ./examples/invalid_pairing_code.json }
+    PairingRateLimited:
+      description: The pairing attempt limit has been reached.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+        Retry-After:
+          description: Seconds until the next permitted attempt.
+          required: true
+          schema: { type: integer, minimum: 0 }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [pairing_rate_limited] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            pairing_rate_limited: { externalValue: ./examples/pairing_rate_limited.json }
+    RateLimited:
+      description: The failed authentication limit has been reached.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+        Retry-After:
+          description: Seconds until the next permitted attempt.
+          required: true
+          schema: { type: integer, minimum: 0 }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            rate_limited: { externalValue: ./examples/rate_limited.json }
+    InternalError:
+      description: The request could not be completed.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        X-Content-Type-Options: { $ref: "#/components/headers/NoSniff" }
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [internal_error] }
+                  message: { type: string, minLength: 1 }
+          examples:
+            internal_error: { externalValue: ./examples/internal_error.json }
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, status]
+      properties:
+        apiVersion: { type: integer, const: 1 }
+        status: { const: ok }
+    PairRequest:
+      type: object
+      additionalProperties: false
+      required: [code, deviceName, platform, appVersion]
+      properties:
+        code: { type: string, pattern: "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" }
+        deviceName: { type: string, minLength: 1 }
+        platform: { const: android }
+        appVersion: { type: string, minLength: 1 }
+    PairResponse:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, serverId, serverName, deviceId, deviceToken]
+      properties:
+        apiVersion: { type: integer, const: 1 }
+        serverId: { type: string, minLength: 1 }
+        serverName: { type: string }
+        deviceId: { type: string, minLength: 1 }
+        deviceToken: { type: string, pattern: "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" }
+    InfoResponse:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, serverTime, lastRefreshAt, extensionVersion, startedAt]
+      properties:
+        apiVersion: { type: integer, const: 1 }
+        serverTime: { type: integer, minimum: 0 }
+        lastRefreshAt: { type: [integer, "null"], minimum: 0 }
+        extensionVersion: { type: string, minLength: 1 }
+        startedAt: { type: integer, minimum: 0 }
+    MonitorsResponse:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, serverTime, lastRefreshAt, monitors]
+      properties:
+        apiVersion: { type: integer, const: 1 }
+        serverTime: { type: integer, minimum: 0 }
+        lastRefreshAt: { type: [integer, "null"], minimum: 0 }
+        monitors:
+          type: array
+          items: { $ref: "#/components/schemas/MonitorSummary" }
+    MonitorResponse:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, serverTime, lastRefreshAt, monitor]
+      properties:
+        apiVersion: { type: integer, const: 1 }
+        serverTime: { type: integer, minimum: 0 }
+        lastRefreshAt: { type: [integer, "null"], minimum: 0 }
+        monitor: { $ref: "#/components/schemas/MonitorDetail" }
+    MonitorBase:
+      type: object
+      required:
+        [
+          id,
+          provider,
+          displayName,
+          shortDisplayName,
+          enabled,
+          visibility,
+          status,
+          health,
+          lastUpdated,
+          fromCache,
+          lastError,
+          primary,
+        ]
+      properties:
+        id: { type: string, minLength: 1 }
+        provider: { type: string, enum: [codex, claude, opencode, grok, cursor, google] }
+        displayName: { type: string }
+        shortDisplayName: { type: string }
+        enabled: { type: boolean }
+        visibility: { type: string, enum: [both, panel-only] }
+        status: { type: string, enum: [ok, partial, error, unavailable, disabled, pending] }
+        health: { anyOf: [{ $ref: "#/components/schemas/MonitorHealth" }, { type: "null" }] }
+        lastUpdated: { type: [integer, "null"], minimum: 0 }
+        fromCache: { type: boolean }
+        lastError: { type: [string, "null"] }
+        primary: { anyOf: [{ $ref: "#/components/schemas/PrimaryField" }, { type: "null" }] }
+    MonitorSummary:
+      $ref: "#/components/schemas/MonitorBase"
+      unevaluatedProperties: false
+    MonitorDetail:
+      $ref: "#/components/schemas/MonitorBase"
+      unevaluatedProperties: false
+      required: [statusFields, panelFields, fields]
+      properties:
+        statusFields:
+          type: array
+          items: { type: string, minLength: 1 }
+        panelFields:
+          type: array
+          items: { type: string, minLength: 1 }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/SnapshotField" }
+    MonitorHealth:
+      type: object
+      additionalProperties: false
+      required: [severity, displayStatus, state]
+      properties:
+        severity:
+          {
+            type: string,
+            enum:
+              [
+                idle,
+                ok,
+                warning,
+                partial,
+                partial-warning,
+                cached,
+                cached-warning,
+                critical,
+                critical-partial,
+                error,
+                unavailable,
+              ],
+          }
+        displayStatus: { type: string, enum: [ok, partial, error, unavailable] }
+        state: { type: string, enum: [idle, ok, partial, cached, error, unavailable] }
+    PrimaryField:
+      type: object
+      additionalProperties: false
+      required: [field, label, usedPercent, remainingPercent, resetAt, status]
+      properties:
+        field: { type: string, minLength: 1 }
+        label: { type: string }
+        usedPercent: { type: number }
+        remainingPercent: { type: number }
+        resetAt: { type: [integer, "null"], minimum: 0 }
+        status: { const: ok }
+    SnapshotField:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          name,
+          label,
+          type,
+          category,
+          valueKind,
+          resetField,
+          value,
+          status,
+          error,
+          displayValue,
+          resetAt,
+        ]
+      properties:
+        name: { type: string, minLength: 1 }
+        label: { type: string }
+        type: { type: string, enum: [percent, count, tokens, cost, timestamp, bool, text] }
+        category: { type: string, enum: [limit, telemetry] }
+        valueKind: { enum: [used, remaining, null] }
+        resetField: { type: [string, "null"] }
+        value: { type: [number, boolean, string, "null"] }
+        status: { type: string, enum: [ok, unavailable, not_applicable, error] }
+        error: { type: [string, "null"] }
+        displayValue: { type: [string, "null"] }
+        resetAt: { type: [integer, "null"], minimum: 0 }
