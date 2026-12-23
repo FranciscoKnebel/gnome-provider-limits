@@ -9,13 +9,15 @@ import com.franciscoknebel.providerlimits.data.remote.PairRequest
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
+import com.franciscoknebel.providerlimits.data.settings.retryPreferenceReads
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -55,11 +57,9 @@ class PairingManager(
     private val mutableAttempt = MutableStateFlow<PairingAttempt>(PairingAttempt.Idle)
     val attempt = mutableAttempt.asStateFlow()
 
-    val server = store.server.catch { error ->
-        if (error !is IOException) throw error
-        mutableNotice.value = PairingProblem.StorageError
-        emit(null)
-    }
+    val server = store.server.retryPreferenceReads {
+        mutableNotice.compareAndSet(null, PairingProblem.StorageError)
+    }.onEach { mutableNotice.compareAndSet(PairingProblem.StorageError, null) }
 
     fun startPairing(payload: PairingPayload) {
         val previous = mutableAttempt.value
@@ -110,6 +110,14 @@ class PairingManager(
         }
     }
 
+    internal suspend fun restoreNotice() = changes.withLock {
+        try {
+            if (store.pairingState.first().revoked) mutableNotice.value = PairingProblem.Revoked
+        } catch (_: IOException) {
+            mutableNotice.value = PairingProblem.StorageError
+        }
+    }
+
     suspend fun forget() {
         clear(null, null)
     }
@@ -132,7 +140,7 @@ class PairingManager(
 
     private suspend fun clear(expected: PairedServer?, reason: PairingProblem?) = changes.withLock {
         try {
-            if (store.clear(expected)) {
+            if (store.clear(expected, revoked = reason == PairingProblem.Revoked)) {
                 clearPairingFailure()
                 mutableNotice.value = reason
             }

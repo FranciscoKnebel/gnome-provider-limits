@@ -1,0 +1,42 @@
+package com.franciscoknebel.providerlimits.widgets
+
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.Configuration
+import androidx.work.NetworkType
+import androidx.work.WorkManager
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class WidgetWorkTest {
+    @Test
+    fun widgetTriggersKeepOnePeriodicTimerAndOneSharedRefresh() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
+        )
+        val manager = WorkManager.getInstance(context)
+        val work = WidgetWork(manager)
+        try {
+            repeat(4) {
+                work.schedulePeriodic().result.get(5, TimeUnit.SECONDS)
+                work.requestRefresh().result.get(5, TimeUnit.SECONDS)
+            }
+
+            val periodic = manager.getWorkInfosForUniqueWork(WIDGET_PERIODIC_WORK).get(5, TimeUnit.SECONDS).single()
+            val refresh = manager.getWorkInfosForUniqueWork(WIDGET_REFRESH_WORK).get(5, TimeUnit.SECONDS).single()
+            assertEquals(TimeUnit.MINUTES.toMillis(15), periodic.periodicityInfo?.repeatIntervalMillis)
+            assertEquals(NetworkType.CONNECTED, periodic.constraints.requiredNetworkType)
+            assertEquals(NetworkType.CONNECTED, refresh.constraints.requiredNetworkType)
+            assertNull(refresh.periodicityInfo)
+            assertEquals(0, refresh.runAttemptCount)
+        } finally {
+            manager.cancelAllWork().result.get(5, TimeUnit.SECONDS)
+            WorkManagerTestInitHelper.closeWorkDatabase()
+        }
+    }
+}

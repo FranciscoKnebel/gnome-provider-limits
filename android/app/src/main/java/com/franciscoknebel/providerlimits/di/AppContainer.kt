@@ -15,6 +15,7 @@ import com.franciscoknebel.providerlimits.data.settings.retryPreferenceReads
 import com.franciscoknebel.providerlimits.data.snapshot.PreferencesSnapshotCache
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotClock
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotRepository
+import com.franciscoknebel.providerlimits.widgets.WidgetPipeline
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,12 +46,16 @@ class AppContainer(context: Context) {
         appVersion = BuildConfig.VERSION_NAME,
         scope = appScope,
     )
+    private val snapshotCache = PreferencesSnapshotCache(context)
+    internal val widgets = WidgetPipeline(context.applicationContext, pairingStore, snapshotCache, BuildConfig.VERSION_NAME)
+
     val snapshots = SnapshotRepository(
         scope = appScope,
         servers = pairing.server,
         apiFor = { pairing.apiFor(it, onRevoked = {}) },
         revoke = pairing::revoke,
-        cache = PreferencesSnapshotCache(context),
+        cache = snapshotCache,
+        onUsageChanged = widgets::redraw,
         appVersion = BuildConfig.VERSION_NAME,
         clock = object : SnapshotClock {
             override fun wallTime() = System.currentTimeMillis()
@@ -62,6 +67,18 @@ class AppContainer(context: Context) {
         appScope.launch {
             settings.map { it.pollSeconds }.distinctUntilChanged().collect(snapshots::setPollInterval)
         }
+        appScope.launch {
+            pairing.restoreNotice()
+            var previous: PairedServer? = null
+            pairingStore.pairingState.distinctUntilChanged().retryPreferenceReads().collect { state ->
+                widgets.pairingChanged(previous, state.server)
+                previous = state.server
+            }
+        }
+    }
+
+    fun requestWidgetsOnOpen() {
+        appScope.launch { widgets.appOpened() }
     }
 
     fun setTheme(theme: ThemeMode) = editSettings { settingsStore.setTheme(theme) }

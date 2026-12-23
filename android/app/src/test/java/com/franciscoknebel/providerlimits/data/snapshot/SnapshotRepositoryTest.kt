@@ -51,6 +51,67 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun widgetRefreshReadsAndUpdatesSharedCacheWithoutTheAppOpen() = runTest {
+        val h = Harness(this)
+        runCurrent()
+        assertEquals(0, h.api.validators.size)
+        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        assertEquals(usage, h.cache.entry?.second?.response)
+        assertEquals(1, h.widgetRedraws)
+
+        h.api.result = ApiResult.Failure(ApiFailure.Network)
+        assertEquals(WidgetRefreshResult.Retry, h.repository.refreshForWidget())
+        assertEquals(usage, h.cache.entry?.second?.response)
+        assertEquals(SnapshotProblem.Unreachable, h.cache.failure?.second?.problem)
+        assertEquals(2, h.widgetRedraws)
+    }
+
+    @Test
+    fun widgetRefreshStopsAfterUnauthorizedAndRedrawsWithTheCacheCleared() = runTest {
+        val h = Harness(this)
+        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        h.api.result = ApiResult.Failure(ApiFailure.Http(401, HttpFailureKind.RePair, ApiErrorCode.Unauthorized, null))
+        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        runCurrent()
+        assertEquals(UsageState.Unauthorized, h.state.usage)
+        assertEquals(listOf(firstServer), h.revoked)
+        assertNull(h.cache.entry)
+        assertEquals(2, h.widgetRedraws)
+        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        assertEquals(2, h.api.validators.size)
+    }
+
+    @Test
+    fun widgetRefreshHonorsRetryAfterAcrossRepositoryRecreation() = runTest {
+        val initial = Harness(this)
+        initial.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 120))
+        assertEquals(WidgetRefreshResult.Retry, initial.repository.refreshForWidget())
+        assertEquals(initial.clock.wallTime() + 120_000, initial.cache.failure?.second?.retryUntil)
+
+        val reopened = Harness(this, initial.cache)
+        advanceTimeBy(119_999)
+        assertEquals(WidgetRefreshResult.Retry, reopened.repository.refreshForWidget())
+        assertEquals(0, reopened.api.validators.size)
+
+        advanceTimeBy(1)
+        assertEquals(WidgetRefreshResult.Completed, reopened.repository.refreshForWidget())
+        assertEquals(1, reopened.api.validators.size)
+        assertNull(reopened.cache.failure)
+    }
+
+    @Test
+    fun widgetNetworkDeadlineKeepsThePreviousSnapshot() = runTest {
+        val h = Harness(this)
+        assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
+        h.api.usageOverride = { CompletableDeferred<ApiResult<UsageResponse>>().await() }
+        val start = currentTime
+        assertEquals(WidgetRefreshResult.Retry, h.repository.refreshForWidget())
+        assertEquals(5_000L, currentTime - start)
+        assertEquals(usage, h.cache.entry?.second?.response)
+        assertEquals(SnapshotProblem.TimedOut, h.cache.failure?.second?.problem)
+    }
+
+    @Test
     fun settingsLoadsServerInfoAndAnUnauthorizedReadClearsTheSession() = runTest {
         val h = Harness(this)
         val info = ContractFixtures.decode("info", InfoResponse.serializer())
@@ -387,11 +448,11 @@ class SnapshotRepositoryTest {
         assertNull(h.state.detail?.problem)
     }
 
-    private class Harness(scope: TestScope) {
+    private class Harness(scope: TestScope, val cache: TestCache = TestCache()) {
         val servers = MutableStateFlow<PairedServer?>(firstServer)
         val api = RecordingApi()
         val alternate = RecordingApi()
-        val cache = TestCache()
+        var widgetRedraws = 0
         val revoked = mutableListOf<PairedServer>()
         val clock = object : SnapshotClock {
             override fun wallTime() = usage.serverTime - 2_000 + scope.currentTime
@@ -408,6 +469,7 @@ class SnapshotRepositoryTest {
             cache,
             appVersion,
             clock,
+            onUsageChanged = { widgetRedraws++ },
         )
         val state get() = repository.state.value
     }
@@ -439,20 +501,35 @@ class SnapshotRepositoryTest {
 
     private class TestCache : SnapshotCache {
         var entry: Pair<SnapshotIdentity, UsageSnapshot>? = null
+        var failure: Pair<SnapshotIdentity, StoredUsage>? = null
         var beforeClear: suspend () -> Unit = {}
 
-        override suspend fun load(identity: SnapshotIdentity): UsageSnapshot? {
+        override suspend fun loadState(identity: SnapshotIdentity): StoredUsage {
             if (entry?.first != identity) entry = null
-            return entry?.second
+            if (failure?.first != identity) failure = null
+            return readState(identity)
+        }
+
+        override suspend fun readState(identity: SnapshotIdentity): StoredUsage {
+            val snapshot = entry?.takeIf { it.first == identity }?.second
+            val problem = failure?.takeIf { it.first == identity }?.second
+            return problem?.copy(snapshot = snapshot) ?: StoredUsage(snapshot)
         }
 
         override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot) {
             entry = identity to snapshot
+            failure = null
+        }
+
+        override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
+            val previous = readState(identity)
+            failure = identity to StoredUsage(problem = problem, retryUntil = retryUntil ?: previous.retryUntil)
         }
 
         override suspend fun clear() {
             beforeClear()
             entry = null
+            failure = null
         }
     }
 

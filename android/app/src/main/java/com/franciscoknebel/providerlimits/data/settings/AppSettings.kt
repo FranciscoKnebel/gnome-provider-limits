@@ -18,7 +18,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class ThemeMode { System, Light, Dark }
 
 data class AppSettings(
@@ -62,8 +64,9 @@ internal class AppSettingsStore(private val preferences: DataStore<Preferences>)
     }
 }
 
-internal fun <T> Flow<T>.retryPreferenceReads(): Flow<T> = retryWhen { error, attempt ->
+internal fun <T> Flow<T>.retryPreferenceReads(onFailure: () -> Unit = {}): Flow<T> = retryWhen { error, attempt ->
     if (error !is IOException) return@retryWhen false
+    onFailure()
     delay((attempt.coerceAtMost(29L) + 1L) * 1_000L)
     true
 }
