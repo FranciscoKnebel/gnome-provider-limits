@@ -70,6 +70,59 @@ class MonitorListWidgetTest {
     }
 
     @Test
+    fun bothWidgetsDistinguishOfflineUpdatingAndWaitingWithoutAReading() {
+        instrumentation.runOnMainSync {
+            val empty = WidgetSnapshot.Unavailable(null)
+            val states = listOf(
+                WidgetRenderState(empty, configuration, updating = true, offline = true) to R.string.widget_offline,
+                WidgetRenderState(empty, configuration, updating = true) to R.string.widget_updating,
+                WidgetRenderState(empty, configuration) to R.string.widget_waiting,
+            )
+            for ((state, label) in states) {
+                val single = singleMonitorViews(context, 512, state).apply(context, AppWidgetHostView(context))
+                val list = monitorListViews(context, 513, state).apply(context, AppWidgetHostView(context))
+                val expected = context.getString(label)
+                assertEquals(expected, single.findViewById<TextView>(R.id.widget_title).text.toString())
+                assertTrue(single.contentDescription.contains(expected))
+                assertEquals(expected, list.findViewById<TextView>(R.id.widget_title).text.toString())
+            }
+        }
+    }
+
+    private fun hostedList(): View {
+        val host = AppWidgetHostView(context)
+        return monitorListViews(context, 512, WidgetRenderState(snapshot, configuration))
+            .apply(context, host).also { host.addView(it) }
+    }
+
+    private fun View.rowCount(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        findViewById<ListView>(R.id.widget_list_rows).count
+    } else {
+        findViewById<ViewFlipper>(R.id.widget_list_legacy).childCount
+    }
+
+    @Test
+    fun reusedListDropsRowsWhenEmptyOrUnavailableAndRepopulatesOnRecovery() {
+        instrumentation.runOnMainSync {
+            val view = hostedList()
+            val empty = snapshot.copy(rows = emptyList())
+            val unavailable = WidgetSnapshot.Unavailable(null)
+            for (state in listOf(empty, unavailable)) {
+                assertEquals(6, view.rowCount())
+                monitorListViews(context, 512, WidgetRenderState(state, configuration)).reapply(context, view)
+                assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_list_empty).visibility)
+                assertEquals(0, view.rowCount())
+                if (state == unavailable) {
+                    assertTrue(view.findViewById<View>(R.id.widget_updated).contentDescription.isNullOrEmpty())
+                }
+                monitorListViews(context, 512, WidgetRenderState(snapshot, configuration)).reapply(context, view)
+                assertEquals(View.GONE, view.findViewById<View>(R.id.widget_list_empty).visibility)
+                assertEquals(6, view.rowCount())
+            }
+        }
+    }
+
+    @Test
     fun legacyPagesExposeEveryRowAtMinimumHeightAndWrap() {
         assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
         instrumentation.runOnMainSync {
@@ -95,17 +148,48 @@ class MonitorListWidgetTest {
     }
 
     @Test
-    fun legacyRowClicksLaunchTheConfiguredMonitor() {
-        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
-        val server = PairedServer("server", "http://127.0.0.1:47821", "device", "Desktop")
+    fun rowClicksLaunchTheConfiguredMonitorAfterVisibilityChanges() {
         lateinit var view: View
-        instrumentation.runOnMainSync { view = inflate() }
-        for (monitor in rows) {
+        instrumentation.runOnMainSync { view = hostedList() }
+        assertRowLaunches(view, rows)
+        val visible = rows.drop(2)
+        instrumentation.runOnMainSync {
+            val model = WidgetRenderState(snapshot.copy(rows = visible), configuration)
+            monitorListViews(context, 512, model).reapply(context, view)
+        }
+        assertRowLaunches(view, visible)
+    }
+
+    private fun visibleRow(view: View, index: Int): View {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
+        }
+        val list = view.findViewById<ListView>(R.id.widget_list_rows)
+        val density = context.resources.displayMetrics.density
+        val width = (175 * density).toInt()
+        val height = (52 * density).toInt()
+        list.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        list.layout(0, 0, width, height)
+        if (index == 0) {
+            repeat(list.firstVisiblePosition + 1) { list.scrollListBy(-height) }
+        } else {
+            list.scrollListBy(list.getChildAt(0).bottom + list.dividerHeight)
+        }
+        return checkNotNull(list.getChildAt(index - list.firstVisiblePosition)) {
+            "Missing row $index in ${list.firstVisiblePosition} to ${list.lastVisiblePosition} of ${list.count}"
+        }
+    }
+
+    private fun assertRowLaunches(view: View, expected: List<WidgetMonitor>) {
+        val server = PairedServer("server", "http://127.0.0.1:47821", "device", "Desktop")
+        for ((index, monitor) in expected.withIndex()) {
             val launches = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
             try {
                 instrumentation.runOnMainSync {
-                    val page = view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
-                    assertTrue(page.findViewById<View>(R.id.widget_list_row).performClick())
+                    val row = visibleRow(view, index)
+                    assertEquals(monitor.displayName, row.findViewById<TextView>(R.id.widget_title).text.toString())
+                    assertTrue(row.findViewById<View>(R.id.widget_list_row).performClick())
                 }
                 val activity = checkNotNull(launches.waitForActivityWithTimeout(5_000))
                 try {
@@ -115,7 +199,7 @@ class MonitorListWidgetTest {
                 } finally {
                     instrumentation.runOnMainSync {
                         activity.finish()
-                        nextPageViews(context).reapply(context, view)
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) nextPageViews(context).reapply(context, view)
                     }
                     instrumentation.waitForIdleSync()
                 }
