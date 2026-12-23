@@ -628,6 +628,7 @@ export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorVa
     provider,
     enabled: true,
     visibility: "both",
+    mobileVisible: true,
     displayName: defaults.displayName,
     shortDisplayName: defaults.shortDisplayName,
     authPath: "",

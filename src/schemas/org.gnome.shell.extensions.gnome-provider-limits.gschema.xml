@@ -15,6 +15,53 @@
       <description>Ordered monitor IDs shown in the status bar and panel. Empty until migration creates the first monitor.</description>
     </key>
 
+    <!-- Globals: Mobile -->
+    <key name="mobile-server-enabled" type="b">
+      <default>false</default>
+      <summary>Mobile server enabled</summary>
+      <description>Whether the Remote API listener is enabled.</description>
+    </key>
+    <key name="mobile-bind" type="s">
+      <choices>
+        <choice value="loopback"/>
+        <choice value="lan"/>
+      </choices>
+      <default>'loopback'</default>
+      <summary>Mobile network scope</summary>
+      <description>Bind the Remote API to loopback or the local network.</description>
+    </key>
+    <key name="mobile-port" type="i">
+      <range min="1024" max="65535"/>
+      <default>47821</default>
+      <summary>Mobile server port</summary>
+      <description>TCP port for the Remote API.</description>
+    </key>
+    <key name="mobile-server-id" type="s">
+      <default>''</default>
+      <summary>Mobile server ID</summary>
+      <description>Stable identity of this desktop for paired devices.</description>
+    </key>
+    <key name="mobile-pairing-code" type="s">
+      <default>''</default>
+      <summary>Mobile pairing code</summary>
+      <description>Transient single-use code shared with GNOME Shell until pairing or expiry.</description>
+    </key>
+    <key name="mobile-pairing-expires-at" type="x">
+      <default>0</default>
+      <summary>Mobile pairing expiry</summary>
+      <description>Pairing code expiry in Unix epoch milliseconds.</description>
+    </key>
+    <key name="mobile-pairing-address" type="s">
+      <default>''</default>
+      <summary>Mobile pairing address</summary>
+      <description>Base URL encoded in the active pairing QR.</description>
+    </key>
+    <key name="mobile-device-order" type="as">
+      <default>[]</default>
+      <summary>Paired device order</summary>
+      <description>Ordered IDs of devices paired with the Remote API.</description>
+    </key>
+
     <!-- Globals: adaptive refresh -->
     <key name="refresh-short-interval-seconds" type="i">
       <default>10</default>
@@ -322,6 +369,11 @@
       <summary>State directory</summary>
       <description>Per-monitor local state directory, such as CODEX_HOME or CLAUDE_CONFIG_DIR. Empty uses provider defaults.</description>
     </key>
+    <key name="mobile-visible" type="b">
+      <default>true</default>
+      <summary>Monitor mobile visibility</summary>
+      <description>Whether this monitor is shared with paired devices through the Remote API.</description>
+    </key>
     <key name="visibility" type="s">
       <choices>
         <choice value="both"/>
@@ -340,6 +392,39 @@
       <default>[]</default>
       <summary>Monitor panel fields</summary>
       <description>Fields shown for this monitor in the panel, in display order.</description>
+    </key>
+  </schema>
+
+  <schema id="org.gnome.shell.extensions.gnome-provider-limits.mobile-device">
+    <key name="name" type="s">
+      <default>''</default>
+      <summary>Device name</summary>
+      <description>Display name supplied at pairing.</description>
+    </key>
+    <key name="platform" type="s">
+      <default>''</default>
+      <summary>Device platform</summary>
+      <description>Operating system supplied at pairing.</description>
+    </key>
+    <key name="app-version" type="s">
+      <default>''</default>
+      <summary>Device app version</summary>
+      <description>App version supplied at pairing.</description>
+    </key>
+    <key name="token-hash" type="s">
+      <default>''</default>
+      <summary>Device token hash</summary>
+      <description>Hexadecimal SHA-256 digest of the device token.</description>
+    </key>
+    <key name="created-at" type="x">
+      <default>0</default>
+      <summary>Device creation time</summary>
+      <description>When the device paired, in Unix epoch milliseconds.</description>
+    </key>
+    <key name="last-seen-at" type="x">
+      <default>0</default>
+      <summary>Device last use</summary>
+      <description>Most recent recorded authenticated request, in Unix epoch milliseconds.</description>
     </key>
   </schema>
 </schemalist>
