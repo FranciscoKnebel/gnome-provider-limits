@@ -19,6 +19,9 @@ The QR contains a single-use pairing code generated from 32 random bytes in
 unpadded base64url. The code expires after 120 seconds. The app sends the code,
 device name, `android` platform, and app version to `POST /api/v1/pair` as JSON
 with a nonzero `Content-Length` of at most 4096 bytes.
+A device name can contain up to 80 characters and an app version up to 40.
+The server trims surrounding whitespace and rejects empty values and control
+characters.
 A successful exchange consumes the code and returns the server and device
 identities and a per-device token, also 32 random bytes in unpadded base64url.
 The server returns that token once. It stores only its SHA-256 hash alongside
@@ -30,7 +33,9 @@ Revocation in the Mobile tab invalidates the next request from that device.
 Missing, malformed, unknown, and revoked tokens share the same 401 response.
 Per remote address, the server allows five pairing attempts or ten failed
 device authentications per 60 seconds before throttling the corresponding
-operation.
+operation. A successful device authentication clears its failure counter.
+The server discards both counters on restart. An expired code returns 410,
+and a consumed or invalid code returns 400.
 The server rejects requests with an `Origin` header and uses neither CORS nor
 cookies. Credentials are accepted only through the pairing JSON or Bearer
 header as appropriate.

@@ -1,44 +1,12 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
-import Soup from "gi://Soup?version=3.0";
 
 import { RemoteApiServer } from "../../dist/server/server.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
+import { request } from "./remote-http.js";
 
 const HEALTH = "/api/v1/health";
 const PAIR = "/api/v1/pair";
-
-async function request(server, { method = "GET", path = HEALTH, body, origin, chunked } = {}) {
-  const session = new Soup.Session({
-    timeout: 3,
-    proxy_resolver: Gio.SimpleProxyResolver.new(null, []),
-  });
-  const message = Soup.Message.new(method, `http://127.0.0.1:${server.port}${path}`);
-  if (body !== undefined) {
-    const bytes = new GLib.Bytes(new TextEncoder().encode(body));
-    if (chunked) {
-      const stream = Gio.MemoryInputStream.new_from_bytes(bytes);
-      message.set_request_body("application/json", stream, -1);
-    } else {
-      message.set_request_body_from_bytes("application/json", bytes);
-    }
-  }
-  if (origin !== undefined) message.get_request_headers().append("Origin", origin);
-  const response = await new Promise((resolve, reject) => {
-    session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, null, (source, result) => {
-      try {
-        resolve(source.send_and_read_finish(result));
-      } catch (error) {
-        reject(error);
-      }
-    });
-  });
-  return {
-    status: message.get_status(),
-    headers: message.get_response_headers(),
-    body: JSON.parse(new TextDecoder().decode(response.get_data())),
-  };
-}
 
 export async function run() {
   const results = [];
@@ -113,7 +81,10 @@ export async function run() {
     const wrong = await request(server, { path: PAIR });
     assertEqual(wrong.status, 405);
     assertEqual(wrong.headers.get_one("Allow"), "POST");
-    const browser = await request(server, { path: "/unknown", origin: "http://example.invalid" });
+    const browser = await request(server, {
+      path: "/unknown",
+      headers: { Origin: "http://example.invalid" },
+    });
     assertEqual(browser.status, 403);
     assertEqual(browser.body.error.code, "forbidden_origin");
   });
