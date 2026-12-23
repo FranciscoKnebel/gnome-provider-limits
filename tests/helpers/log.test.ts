@@ -184,6 +184,12 @@ describe("maskSecrets", () => {
     expect(maskSecrets(`token=${JWT}`)).toBe("token=<redacted>");
   });
 
+  it("recognizes secrets separated by underscores", () => {
+    expect(maskSecrets("CL_Bearer synthetic-not-a-real-token")).toBe("CL_<redacted>");
+    expect(maskSecrets("CX_eyJ0.fake.example")).toBe("CX_<redacted>");
+    expect(maskSecrets("CX_0123456789abcdef0123456789abcdef_work")).toBe("CX_<redacted>_work");
+  });
+
   it("masks a Bearer header", () => {
     expect(maskSecrets("Authorization: Bearer sk-live-123456")).toBe("Authorization: <redacted>");
   });

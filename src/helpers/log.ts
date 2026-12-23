@@ -16,9 +16,9 @@ const SENSITIVE_KEYS = [
 ] as const;
 
 const SECRET_PATTERNS: readonly RegExp[] = [
-  /\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
-  /\b[A-Fa-f0-9]{32,}\b/g,
+  /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g,
+  /(?<![a-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]+/gi,
+  /(?<![A-Za-z0-9])[A-Fa-f0-9]{32,}(?![A-Za-z0-9])/g,
   /[A-Za-z0-9+/_-]{40,}={0,2}/g,
 ];
 

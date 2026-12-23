@@ -26,9 +26,16 @@ function monitor(id, overrides = {}) {
 }
 
 function snapshotFixture() {
-  const active = monitor("active");
-  const pending = monitor("pending");
-  const disabled = monitor("disabled", { enabled: false });
+  const active = monitor("active", {
+    displayName: "Codex (user-test)",
+    shortDisplayName: "acct_example",
+  });
+  const pending = monitor("pending", { displayName: "Codex-work" });
+  const disabled = monitor("disabled", {
+    enabled: false,
+    displayName: "Codex_user-test",
+    shortDisplayName: "CX_user-test",
+  });
   const hidden = monitor("hidden", { mobileVisible: false });
   const monitors = new Map([active, pending, disabled, hidden].map((item) => [item.id, item]));
   let refreshes = 0;
@@ -88,6 +95,9 @@ function snapshotFixture() {
     lastUpdated,
     resetAt,
     setResult,
+    renameActive(displayName, shortDisplayName) {
+      monitors.set(active.id, { ...active, displayName, shortDisplayName });
+    },
     hideActive() {
       monitors.set(active.id, { ...active, mobileVisible: false });
     },
@@ -149,6 +159,37 @@ export async function run() {
       fixture?.close();
     }
   };
+
+  await test("redacts account identifiers in both names on every Monitor route", async (_http, get) => {
+    for (const path of [MONITORS, USAGE, `${MONITORS}/active`, `${MONITORS}/disabled`]) {
+      const { body } = await get(path);
+      for (const item of body.monitors ?? [body.monitor]) {
+        if (item.id === "pending") {
+          assertEqual(item.displayName, "Codex-work");
+          continue;
+        }
+        assertEqual(item.displayName, "<redacted>");
+        assertEqual(item.shortDisplayName, "<redacted>");
+      }
+    }
+  });
+
+  await test("redacts paths and credentials after label separators on every Monitor route", async (_http, get, snapshot) => {
+    for (const [displayName, shortDisplayName] of [
+      ["Codex [~/.codex-work]", "CX_~/.codex"],
+      ["Claude_Bearer synthetic-not-a-real-token", "CL_Bearer synthetic-not-a-real-token"],
+      ["Codex_[/private]", "CX_../config"],
+      ["Codex_eyJ0.fake.example", "CX_0123456789abcdef0123456789abcdef"],
+    ]) {
+      snapshot.renameActive(displayName, shortDisplayName);
+      for (const path of [MONITORS, USAGE, `${MONITORS}/active`]) {
+        const { body } = await get(path);
+        const item = body.monitor ?? body.monitors[0];
+        assertEqual(item.displayName, "<redacted>");
+        assertEqual(item.shortDisplayName, "<redacted>");
+      }
+    }
+  });
 
   await test("all five read endpoints serve the v1 snapshot and enforce Mobile Visibility", async (http, get, snapshot) => {
     const health = await http({ path: HEALTH });

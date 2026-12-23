@@ -23,25 +23,25 @@ physical LG sample still lacks Mobile request lines.
 
 ## Matrix
 
-| Case                        | Result                                                                                                                                                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Extension disabled          | Fresh profile had the server off and no listener. Disabling the extension with the server enabled stopped the listener.                                                                                    |
-| Loopback                    | Desktop curl returned 200. Curl from the client namespace could not connect.                                                                                                                               |
-| Same-subnet LAN             | Curl and the Android 16 emulator paired and read the Shell over the tagged LAN. The app published a two-Monitor Widget Snapshot.                                                                           |
-| Different VLAN              | The client on VLAN 128 could not connect. Restoring VLAN 127 restored connectivity.                                                                                                                        |
-| Firewall blocks port        | Dropping TCP port 47823 in the isolated namespace blocked the client. Removing that rule restored access. The setup guide covers checking the bind address, route and firewall zone.                       |
-| WireGuard                   | Authenticated curl and the Android 16 app reached the Shell through the kernel tunnel. The handshake was observed, and the firewall blocked direct TCP to the LAN address.                                 |
-| Desktop asleep              | Loss of desktop connectivity in an Android 16 host run retained the widget rows and a stale timestamp. Physical suspend and wake remain open.                                                              |
-| Shell restart               | An intentional Shell restart brought the listener back. The existing device credential still returned 200.                                                                                                 |
-| Device revoked              | The revoked credential returned 401 on all four protected GET routes. The Android 16 widget host replaced its rows with **Pair again** after receiving 401, and that action opened QR setup.               |
-| Expired QR                  | The installed Shell returned 410 for an expired handoff. The Android 16 emulator displayed the expiry notice after the full 120 seconds.                                                                   |
-| Replayed code               | Reusing a consumed code returned 400. The isolated device list stayed at one entry.                                                                                                                        |
-| Ninth device                | The GJS auth test returned 409 with a full store. The GJS preferences test verified the eight-device limit in the Mobile tab.                                                                              |
-| QR contains no device token | The rendered Mobile tab QR decoded to the URL, short-lived Pairing Code, server identity, and version.                                                                                                     |
-| Monitor disabled or removed | A disabled Monitor was serialized as disabled. Removing all Monitors emptied the Shell response.                                                                                                           |
-| Monitor hidden from Mobile  | The installed Shell omitted it from `/monitors` and `/usage`, and the detail endpoint returned 404. The Android 16 widget host omitted a hidden row.                                                       |
-| Widget for 24 hours         | The LG run recorded 13 distinct authentication timestamps. Local health probes failed in two periods. Widget cadence and battery attribution remain open.                                                  |
-| Android 12 and 16           | All 26 instrumentation tests passed on both emulators. Pixel Launcher on Android 16 displayed the 4×2 widget, retained the configured order, and opened the selected Monitor. Samsung One UI remains open. |
+| Case                        | Result                                                                                                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Extension disabled          | Fresh profile had the server off and no listener. Disabling the extension with the server enabled stopped the listener.                                                                      |
+| Loopback                    | Desktop curl returned 200. Curl from the client namespace could not connect.                                                                                                                 |
+| Same-subnet LAN             | Curl and the Android 16 emulator paired and read the Shell over the tagged LAN. The app published a two-Monitor Widget Snapshot.                                                             |
+| Different VLAN              | The client on VLAN 128 could not connect. Restoring VLAN 127 restored connectivity.                                                                                                          |
+| Firewall blocks port        | Dropping TCP port 47823 in the isolated namespace blocked the client. Removing that rule restored access. The setup guide covers checking the bind address, route and firewall zone.         |
+| WireGuard                   | Authenticated curl and the Android 16 app reached the Shell through the kernel tunnel. The handshake was observed, and the firewall blocked direct TCP to the LAN address.                   |
+| Desktop asleep              | Loss of desktop connectivity in an Android 16 host run retained the widget rows and a stale timestamp. Physical suspend and wake remain open.                                                |
+| Shell restart               | An intentional Shell restart brought the listener back. The existing device credential still returned 200.                                                                                   |
+| Device revoked              | The revoked credential returned 401 on all four protected GET routes. The Android 16 widget host replaced its rows with **Pair again** after receiving 401, and that action opened QR setup. |
+| Expired QR                  | The installed Shell returned 410 for an expired handoff. The Android 16 emulator displayed the expiry notice after the full 120 seconds.                                                     |
+| Replayed code               | Reusing a consumed code returned 400. The isolated device list stayed at one entry.                                                                                                          |
+| Ninth device                | The GJS auth test returned 409 with a full store. The GJS preferences test verified the eight-device limit in the Mobile tab.                                                                |
+| QR contains no device token | The rendered Mobile tab QR decoded to the URL, short-lived Pairing Code, server identity, and version.                                                                                       |
+| Monitor disabled or removed | A disabled Monitor was serialized as disabled. Removing all Monitors emptied the Shell response.                                                                                             |
+| Monitor hidden from Mobile  | The installed Shell omitted it from `/monitors` and `/usage`, and the detail endpoint returned 404. The Android 16 widget host omitted a hidden row.                                         |
+| Widget for 24 hours         | The LG run recorded 13 distinct authentication timestamps. Local health probes failed in two periods. Widget cadence and battery attribution remain open.                                    |
+| Android 12 and 16           | All 26 instrumentation tests passed on both emulators. Pixel Launcher on Android 16 displayed the 4×2 widget, retained the configured order, and opened the selected Monitor.                |
 
 ## API and logs
 
@@ -179,12 +179,20 @@ with both widgets removed, their incremental cost remains unknown.
   30 seconds. The host and Shell exercises completed without a crash or ANR.
   The isolated Shell restart was intentional.
 
+## Launcher scope
+
+On December 14, 2026, the maintainer removed Samsung One UI from the v1
+acceptance matrix for [#126](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/126).
+No Samsung device was available. One UI compatibility is unknown.
+The Pixel Launcher result above covers ordering and opening a Monitor.
+Physical TalkBack navigation in the launcher remains a separate check.
+
 ## Remaining validation
 
 Follow the [widget trial procedure](widget-trial.md) for a new run with
 continuous server availability and a matched run without widgets.
 Track validated reads, widget submissions and visible updates separately.
-Test a physical VPN connection, desktop suspend and wake, and Samsung One UI.
+Test a physical VPN connection and a desktop suspend and wake cycle.
 The [isolated journal check](mobile-review.md#follow-up-validation) covered
 pairing and authenticated requests. Capture comparable evidence during
 the physical retest when Mobile request logging is available.
