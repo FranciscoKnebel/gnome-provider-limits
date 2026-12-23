@@ -133,4 +133,14 @@
     <string name="widget_stale_snapshot">⚠ Stand %1$s</string>
     <string name="widget_no_reading">Keine Daten</string>
     <string name="snapshot_too_large">Zu viele Daten. Teile weniger Monitore.</string>
+    <string name="widget_status_updating">Wird geladen</string>
+    <string name="widget_status_unreachable">Keine Antwort</string>
+    <string name="widget_status_incompatible">Falsche Version</string>
+    <string name="widget_status_storage">Speicherfehler</string>
+    <string name="widget_status_rate_limited">API-Limit</string>
+    <string name="widget_status_busy">Läuft bereits</string>
+    <string name="widget_status_too_large">Zu viele Daten</string>
+    <string name="widget_status_not_found">Monitor fehlt</string>
+    <string name="widget_status_invalid">Ungültige Daten</string>
+    <string name="widget_status_server_error">Serverfehler</string>
 </resources>

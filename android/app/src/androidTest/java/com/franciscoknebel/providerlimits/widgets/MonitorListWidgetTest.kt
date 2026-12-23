@@ -20,6 +20,7 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
+import com.franciscoknebel.providerlimits.ui.message
 import com.franciscoknebel.providerlimits.ui.monitorTime
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -438,20 +439,53 @@ class MonitorListWidgetTest {
 
     @Test
     fun updateAndFailureStatesKeepTheSavedSnapshotTimestamp() {
+        val yesterday = snapshot.copy(stale = true, fetchedAt = localEvening(-1))
+        val captions = mapOf(
+            SnapshotProblem.Unreachable to R.string.widget_status_unreachable,
+            SnapshotProblem.TimedOut to R.string.widget_status_unreachable,
+            SnapshotProblem.IncompatibleVersion to R.string.widget_status_incompatible,
+            SnapshotProblem.CredentialsUnavailable to R.string.widget_status_storage,
+            SnapshotProblem.RateLimited to R.string.widget_status_rate_limited,
+            SnapshotProblem.AlreadyRefreshing to R.string.widget_status_busy,
+            SnapshotProblem.SnapshotTooLarge to R.string.widget_status_too_large,
+            SnapshotProblem.NotFound to R.string.widget_status_not_found,
+            SnapshotProblem.InvalidResponse to R.string.widget_status_invalid,
+            SnapshotProblem.ServerError to R.string.widget_status_server_error,
+        )
+        assertEquals(SnapshotProblem.entries.toSet(), captions.keys)
         instrumentation.runOnMainSync {
-            val update = inflate(updating = true).findViewById<TextView>(R.id.widget_updated)
-            assertTrue(update.text.contains(context.getString(R.string.widget_updating)))
-            val offline = inflate(offline = true).findViewById<TextView>(R.id.widget_updated)
-            assertTrue(offline.text.contains(context.getString(R.string.widget_offline)))
-            assertTrue(offline.text.contains(context.getString(R.string.widget_cached_time, "").trim()))
-            assertTrue(offline.contentDescription.contains(context.getString(R.string.widget_stale_at, "").trim()))
-            for ((problem, message) in mapOf(
-                SnapshotProblem.AlreadyRefreshing to R.string.detail_already_refreshing,
-                SnapshotProblem.RateLimited to R.string.snapshot_rate_limited,
-            )) {
-                val failure = inflate(snapshot.copy(stale = true, problem = problem))
-                assertTrue(failure.findViewById<TextView>(R.id.widget_updated).text.contains(context.getString(message)))
+            for (locale in widgetLocales) {
+                for (saved in listOf(yesterday, yesterday.copy(rows = emptyList()))) {
+                    for ((problem, caption) in captions) {
+                        assertStatusFits(locale, saved.copy(problem = problem), caption, problem.message())
+                    }
+                    val retry = saved.copy(problem = SnapshotProblem.Unreachable)
+                    assertStatusFits(locale, retry, R.string.widget_status_updating, R.string.widget_updating, updating = true)
+                    assertStatusFits(locale, retry, R.string.widget_offline, R.string.widget_offline, updating = true, offline = true)
+                }
             }
+        }
+    }
+
+    private fun assertStatusFits(
+        locale: Locale,
+        saved: WidgetSnapshot.Monitors,
+        caption: Int,
+        message: Int,
+        updating: Boolean = false,
+        offline: Boolean = false,
+    ) {
+        val state = WidgetRenderState(saved, configuration, updating, offline)
+        val view = minimumWidget(context, locale, 195) { monitorListViews(it, 512, state) }
+        val id = if (saved.rows.isEmpty()) R.id.widget_empty_updated else R.id.widget_updated
+        val label = view.findViewById<TextView>(id)
+        assertClockAndDate(label, saved.fetchedAt, locale)
+        assertEquals(view.resources.getString(caption), label.text.toString().substringAfter('\n', ""))
+        val time = view.resources.getString(R.string.widget_stale_at, monitorTime(saved.fetchedAt, locale))
+        assertEquals("$time, ${view.resources.getString(message)}", label.contentDescription)
+        view.textBounds(R.id.widget_list_update, action = true)
+        if (saved.rows.isNotEmpty() && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            view.textBounds(R.id.widget_list_next, action = true)
         }
     }
 

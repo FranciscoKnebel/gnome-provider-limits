@@ -1386,3 +1386,43 @@ msgstr "Aucune donnée"
 #: android/app/src/main/res/values/strings.xml:135
 msgid "Snapshot too large. Share fewer Monitors."
 msgstr "Trop de données. Partagez moins de moniteurs."
+
+#: android/app/src/main/res/values/strings.xml:136
+msgid "Updating"
+msgstr "Mise à jour"
+
+#: android/app/src/main/res/values/strings.xml:137
+msgid "No response"
+msgstr "Sans réponse"
+
+#: android/app/src/main/res/values/strings.xml:138
+msgid "Wrong version"
+msgstr "Version non gérée"
+
+#: android/app/src/main/res/values/strings.xml:139
+msgid "Storage error"
+msgstr "Erreur de stockage"
+
+#: android/app/src/main/res/values/strings.xml:140
+msgid "API rate limit"
+msgstr "Limite de l’API"
+
+#: android/app/src/main/res/values/strings.xml:141
+msgid "Already updating"
+msgstr "Déjà en cours"
+
+#: android/app/src/main/res/values/strings.xml:142
+msgid "Too much data"
+msgstr "Trop de données"
+
+#: android/app/src/main/res/values/strings.xml:143
+msgid "Monitor missing"
+msgstr "Moniteur absent"
+
+#: android/app/src/main/res/values/strings.xml:144
+msgid "Invalid data"
+msgstr "Données invalides"
+
+#: android/app/src/main/res/values/strings.xml:145
+msgid "Server error"
+msgstr "Erreur serveur"

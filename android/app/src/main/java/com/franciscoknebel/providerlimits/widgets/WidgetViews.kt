@@ -11,10 +11,24 @@ import com.franciscoknebel.providerlimits.ui.message
 import kotlin.math.roundToInt
 
 @StringRes
-internal fun WidgetRenderState.statusLabel(problem: SnapshotProblem?): Int? = when {
+internal fun WidgetRenderState.statusLabel(problem: SnapshotProblem?, compact: Boolean = false): Int? = when {
     offline -> R.string.widget_offline
-    updating -> R.string.widget_updating
+    updating -> if (compact) R.string.widget_status_updating else R.string.widget_updating
+    compact -> problem?.compactMessage()
     else -> problem?.message()
+}
+
+@StringRes
+private fun SnapshotProblem.compactMessage(): Int = when (this) {
+    SnapshotProblem.Unreachable, SnapshotProblem.TimedOut -> R.string.widget_status_unreachable
+    SnapshotProblem.IncompatibleVersion -> R.string.widget_status_incompatible
+    SnapshotProblem.CredentialsUnavailable -> R.string.widget_status_storage
+    SnapshotProblem.RateLimited -> R.string.widget_status_rate_limited
+    SnapshotProblem.AlreadyRefreshing -> R.string.widget_status_busy
+    SnapshotProblem.SnapshotTooLarge -> R.string.widget_status_too_large
+    SnapshotProblem.NotFound -> R.string.widget_status_not_found
+    SnapshotProblem.InvalidResponse -> R.string.widget_status_invalid
+    SnapshotProblem.ServerError -> R.string.widget_status_server_error
 }
 
 internal fun widgetPlaceholder(

@@ -133,4 +133,14 @@
     <string name="widget_stale_snapshot">⚠ Snapshot %1$s</string>
     <string name="widget_no_reading">No reading</string>
     <string name="snapshot_too_large">Snapshot too large. Share fewer Monitors.</string>
+    <string name="widget_status_updating">Updating</string>
+    <string name="widget_status_unreachable">No response</string>
+    <string name="widget_status_incompatible">Wrong version</string>
+    <string name="widget_status_storage">Storage error</string>
+    <string name="widget_status_rate_limited">API rate limit</string>
+    <string name="widget_status_busy">Already updating</string>
+    <string name="widget_status_too_large">Too much data</string>
+    <string name="widget_status_not_found">Monitor missing</string>
+    <string name="widget_status_invalid">Invalid data</string>
+    <string name="widget_status_server_error">Server error</string>
 </resources>

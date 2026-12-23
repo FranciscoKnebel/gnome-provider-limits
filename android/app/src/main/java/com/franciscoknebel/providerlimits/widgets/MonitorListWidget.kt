@@ -158,9 +158,9 @@ private fun RemoteViews.showTimestamp(
 ) {
     val stale = snapshot.stale || model.offline
     val timestamp = readingTime(context, snapshot.fetchedAt, stale)
-    val status = model.statusLabel(snapshot.problem)?.let(context::getString)
+    val caption = model.statusLabel(snapshot.problem, compact = true)?.let(context::getString)
     val label = if (snapshot.rows.isEmpty()) R.id.widget_empty_updated else R.id.widget_updated
-    widgetLine(label, listOfNotNull(timestamp, status).joinToString("\n"), palette.muted)
+    widgetLine(label, listOfNotNull(timestamp, caption).joinToString("\n"), palette.muted)
     setContentDescription(
         label,
         listOfNotNull(
@@ -168,7 +168,7 @@ private fun RemoteViews.showTimestamp(
                 if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time,
                 monitorTime(snapshot.fetchedAt, context.resources.configuration.locales[0]),
             ),
-            status,
+            model.statusLabel(snapshot.problem)?.let(context::getString),
         ).joinToString(", "),
     )
 }
