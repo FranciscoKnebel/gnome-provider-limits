@@ -1,5 +1,6 @@
 package com.franciscoknebel.providerlimits.ui
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,7 +36,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.franciscoknebel.providerlimits.R
+import com.franciscoknebel.providerlimits.data.snapshot.RepositoryState
+import com.franciscoknebel.providerlimits.data.snapshot.UsageState
 import com.franciscoknebel.providerlimits.di.LocalAppContainer
 import com.franciscoknebel.providerlimits.ui.pairing.PairedServerSettings
 import com.franciscoknebel.providerlimits.ui.pairing.PairingNotice
@@ -42,15 +50,18 @@ import kotlinx.coroutines.launch
 private enum class Destination(val route: String, @get:StringRes val title: Int) {
     Setup("setup", R.string.setup_title),
     Monitors("monitors", R.string.monitors_title),
-    Detail("monitors/detail", R.string.detail_title),
+    Detail("monitors/{monitorId}", R.string.detail_title),
     Settings("settings", R.string.settings_title),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
-    val pairing = LocalAppContainer.current.pairing
-    val server by pairing.server.collectAsState(initial = null)
+    val container = LocalAppContainer.current
+    val pairing = container.pairing
+    val snapshots = container.snapshots
+    val repositoryState by snapshots.state.collectAsState()
+    val server = repositoryState.server
     val notice by pairing.notice.collectAsState()
     val scope = rememberCoroutineScope()
     val nav = rememberNavController()
@@ -58,14 +69,22 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
     val current = Destination.entries.firstOrNull { it.route == entry?.destination?.route }
         ?: Destination.Setup
 
-    LaunchedEffect(server) {
-        val paired = server
-        val destination = if (paired == null) Destination.Setup else Destination.Monitors
+    val activeServer = server.takeUnless { repositoryState.usage == UsageState.Unauthorized }
+    var routedDevice by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeServer, repositoryState.sessionLoaded) {
+        val device = activeServer?.let { "${it.serverId}\n${it.baseUrl}\n${it.deviceId}" }
+        if (!repositoryState.sessionLoaded || device == routedDevice) return@LaunchedEffect
+        routedDevice = device
+        val destination = if (activeServer == null) Destination.Setup else Destination.Monitors
         nav.navigate(destination.route) {
             popUpTo(nav.graph.id) { inclusive = true }
             launchSingleTop = true
         }
-        paired?.let { pairing.check(it) }
+    }
+
+    val monitorId = entry?.arguments?.getString("monitorId")
+    LaunchedEffect(monitorId, activeServer) {
+        snapshots.selectMonitor(if (activeServer == null) null else monitorId)
     }
 
     Scaffold(
@@ -98,15 +117,19 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
                 PairingScreen(pairing, notice)
             }
             composable(Destination.Monitors.route) {
-                EmptyScreen(R.string.monitors_empty) {
-                    PairingNotice(notice)
-                    TextButton(onClick = { nav.navigate(Destination.Detail.route) }) {
-                        Text(stringResource(R.string.detail_title))
-                    }
-                }
+                SnapshotList(
+                    state = repositoryState.takeIf { it.server == activeServer && activeServer != null }
+                        ?: RepositoryState(),
+                    onRefresh = snapshots::refresh,
+                    onSelect = { nav.navigate("monitors/${Uri.encode(it)}") },
+                )
             }
-            composable(Destination.Detail.route) {
-                EmptyScreen(R.string.detail_empty)
+            composable(
+                Destination.Detail.route,
+                arguments = listOf(navArgument("monitorId") { type = NavType.StringType }),
+            ) { detailEntry ->
+                val id = detailEntry.arguments?.getString("monitorId") ?: return@composable
+                SnapshotDetail(id, repositoryState.detail.takeIf { repositoryState.server == activeServer })
             }
             composable(Destination.Settings.route) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
@@ -121,18 +144,6 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun EmptyScreen(@StringRes message: Int, actions: @Composable () -> Unit = {}) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        Text(stringResource(message))
-        actions()
     }
 }
 

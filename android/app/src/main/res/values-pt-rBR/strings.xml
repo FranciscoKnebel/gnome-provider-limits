@@ -6,7 +6,6 @@
     <string name="detail_title">Detalhes do monitor</string>
     <string name="settings_title">Configurações</string>
     <string name="monitors_empty">Nenhum monitor disponível</string>
-    <string name="detail_empty">Nenhum monitor selecionado</string>
     <string name="back">Voltar</string>
     <string name="theme_title">Tema</string>
     <string name="theme_system">Sistema</string>
@@ -32,4 +31,8 @@
     <string name="pairing_forget">Esquecer servidor</string>
     <string name="pairing_forget_message">Remover o servidor pareado e a credencial deste dispositivo?</string>
     <string name="scan_camera_unavailable">Não foi possível abrir a câmera.</string>
+    <string name="snapshot_stale">Exibindo dados de monitores salvos.</string>
+    <string name="snapshot_rate_limited">Limite da API remota atingido. Aguardando para tentar novamente.</string>
+    <string name="snapshot_monitor_unavailable">Este monitor está indisponível.</string>
+    <string name="snapshot_server_error">Não foi possível carregar os dados dos monitores.</string>
 </resources>

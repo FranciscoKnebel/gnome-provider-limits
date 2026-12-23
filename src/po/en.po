@@ -154,7 +154,7 @@ msgstr "Language"
 msgid "Display language for the extension."
 msgstr "Display language for the extension."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:12
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:11
 msgid "System"
 msgstr "System"
 
@@ -912,97 +912,109 @@ msgid "No Monitors available"
 msgstr "No Monitors available"
 
 #: android/app/src/main/res/values/strings.xml:9
-msgid "No Monitor selected"
-msgstr "No Monitor selected"
-
-#: android/app/src/main/res/values/strings.xml:10
 msgid "Back"
 msgstr "Back"
 
-#: android/app/src/main/res/values/strings.xml:11
+#: android/app/src/main/res/values/strings.xml:10
 msgid "Theme"
 msgstr "Theme"
 
-#: android/app/src/main/res/values/strings.xml:13
+#: android/app/src/main/res/values/strings.xml:12
 msgid "Light"
 msgstr "Light"
 
-#: android/app/src/main/res/values/strings.xml:14
+#: android/app/src/main/res/values/strings.xml:13
 msgid "Dark"
 msgstr "Dark"
 
-#: android/app/src/main/res/values/strings.xml:15
+#: android/app/src/main/res/values/strings.xml:14
 msgid "Scan QR code"
 msgstr "Scan QR code"
 
-#: android/app/src/main/res/values/strings.xml:16
+#: android/app/src/main/res/values/strings.xml:15
 msgid "Generate a pairing QR in the extension’s Mobile tab."
 msgstr "Generate a pairing QR in the extension’s Mobile tab."
 
-#: android/app/src/main/res/values/strings.xml:17
+#: android/app/src/main/res/values/strings.xml:16
 msgid "Allow camera access in Android settings to scan a pairing QR."
 msgstr "Allow camera access in Android settings to scan a pairing QR."
 
-#: android/app/src/main/res/values/strings.xml:18
+#: android/app/src/main/res/values/strings.xml:17
 msgid "Open app settings"
 msgstr "Open app settings"
 
-#: android/app/src/main/res/values/strings.xml:19
+#: android/app/src/main/res/values/strings.xml:18
 msgid "Pair with this desktop?"
 msgstr "Pair with this desktop?"
 
-#: android/app/src/main/res/values/strings.xml:20
+#: android/app/src/main/res/values/strings.xml:19
 msgid "Pair device"
 msgstr "Pair device"
 
-#: android/app/src/main/res/values/strings.xml:22
+#: android/app/src/main/res/values/strings.xml:21
 msgid "This address may be outside a private network. Use a VPN before pairing on an untrusted network."
 msgstr "This address may be outside a private network. Use a VPN before pairing on an untrusted network."
 
-#: android/app/src/main/res/values/strings.xml:23
+#: android/app/src/main/res/values/strings.xml:22
 msgid "This pairing QR is invalid or has already been used."
 msgstr "This pairing QR is invalid or has already been used."
 
-#: android/app/src/main/res/values/strings.xml:24
+#: android/app/src/main/res/values/strings.xml:23
 msgid "The pairing QR expired. Generate a new one in the Mobile tab."
 msgstr "The pairing QR expired. Generate a new one in the Mobile tab."
 
-#: android/app/src/main/res/values/strings.xml:25
+#: android/app/src/main/res/values/strings.xml:24
 msgid "The device limit was reached. Revoke a device in the Mobile tab before pairing again."
 msgstr "The device limit was reached. Revoke a device in the Mobile tab before pairing again."
 
-#: android/app/src/main/res/values/strings.xml:26
+#: android/app/src/main/res/values/strings.xml:25
 msgid "Could not reach the desktop. Check your network and try again."
 msgstr "Could not reach the desktop. Check your network and try again."
 
-#: android/app/src/main/res/values/strings.xml:27
+#: android/app/src/main/res/values/strings.xml:26
 msgid "This version of the Remote API is not supported. Update the app or extension."
 msgstr "This version of the Remote API is not supported. Update the app or extension."
 
-#: android/app/src/main/res/values/strings.xml:28
+#: android/app/src/main/res/values/strings.xml:27
 msgid "The desktop could not pair this device. Try generating a new QR."
 msgstr "The desktop could not pair this device. Try generating a new QR."
 
-#: android/app/src/main/res/values/strings.xml:29
+#: android/app/src/main/res/values/strings.xml:28
 msgid "Could not access secure pairing storage."
 msgstr "Could not access secure pairing storage."
 
-#: android/app/src/main/res/values/strings.xml:30
+#: android/app/src/main/res/values/strings.xml:29
 msgid "This device no longer has access. Scan a new pairing QR."
 msgstr "This device no longer has access. Scan a new pairing QR."
 
-#: android/app/src/main/res/values/strings.xml:31
+#: android/app/src/main/res/values/strings.xml:30
 msgid "Re-pair"
 msgstr "Re-pair"
 
-#: android/app/src/main/res/values/strings.xml:32
+#: android/app/src/main/res/values/strings.xml:31
 msgid "Forget server"
 msgstr "Forget server"
 
-#: android/app/src/main/res/values/strings.xml:33
+#: android/app/src/main/res/values/strings.xml:32
 msgid "Remove the paired server and its credential from this device?"
 msgstr "Remove the paired server and its credential from this device?"
 
-#: android/app/src/main/res/values/strings.xml:34
+#: android/app/src/main/res/values/strings.xml:33
 msgid "Could not open the camera."
 msgstr "Could not open the camera."
+
+#: android/app/src/main/res/values/strings.xml:34
+msgid "Showing saved Monitor data."
+msgstr "Showing saved Monitor data."
+
+#: android/app/src/main/res/values/strings.xml:35
+msgid "Remote API rate limit reached. Waiting to retry."
+msgstr "Remote API rate limit reached. Waiting to retry."
+
+#: android/app/src/main/res/values/strings.xml:36
+msgid "This Monitor is unavailable."
+msgstr "This Monitor is unavailable."
+
+#: android/app/src/main/res/values/strings.xml:37
+msgid "Could not load Monitor data."
+msgstr "Could not load Monitor data."

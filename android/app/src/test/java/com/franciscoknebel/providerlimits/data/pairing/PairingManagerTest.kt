@@ -114,7 +114,7 @@ class PairingManagerTest {
             assertNull(manager.notice.value)
 
             desktop.enqueue(MockResponse.Builder().code(401).build())
-            manager.check(replacement)
+            checkNotNull(manager.apiFor(replacement)).info()
             assertNull(store.server.value)
             assertEquals(PairingProblem.Revoked, manager.notice.value)
             assertEquals(2, desktop.requestCount)
@@ -169,8 +169,10 @@ class PairingManagerTest {
             desktop.enqueue(MockResponse.Builder().body(
                 """{"apiVersion":2,"serverTime":0,"lastRefreshAt":null,"extensionVersion":"2","startedAt":0}""",
             ).build())
-            manager.check(record)
-            assertEquals(PairingProblem.IncompatibleVersion, manager.notice.value)
+            assertEquals(
+                ApiResult.Failure(ApiFailure.UnsupportedVersion),
+                checkNotNull(manager.apiFor(record)).info(),
+            )
             assertEquals(record, store.server.value)
             assertEquals(6, desktop.requestCount)
         }
