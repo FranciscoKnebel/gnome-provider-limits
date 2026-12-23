@@ -17,7 +17,8 @@ The extension listener requires opt-in and defaults to loopback.
 
 The QR contains a single-use pairing code generated from 32 random bytes in
 unpadded base64url. The code expires after 120 seconds. The app sends the code,
-device name, `android` platform, and app version to `POST /api/v1/pair` as JSON.
+device name, `android` platform, and app version to `POST /api/v1/pair` as JSON
+with a nonzero `Content-Length` of at most 4096 bytes.
 A successful exchange consumes the code and returns the server and device
 identities and a per-device token, also 32 random bytes in unpadded base64url.
 The server returns that token once. It stores only its SHA-256 hash alongside

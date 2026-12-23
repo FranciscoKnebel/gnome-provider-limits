@@ -45,6 +45,8 @@ export class GSettingsPairingHandoff implements PairingSettings {
   }
 
   clear(): boolean {
+    const { code, expiresAt, address } = this.read();
+    if (!code && !expiresAt && !address) return true;
     const pending = this._beginWrite();
     if (!pending) return false;
     for (const key of PAIRING_KEYS) pending.reset(key);
