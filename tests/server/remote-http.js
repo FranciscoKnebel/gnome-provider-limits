@@ -4,7 +4,14 @@ import Soup from "gi://Soup?version=3.0";
 
 export async function request(
   server,
-  { method = "GET", path = "/api/v1/health", body, headers = {}, chunked } = {},
+  {
+    method = "GET",
+    path = "/api/v1/health",
+    body,
+    headers = {},
+    chunked,
+    contentType = "application/json",
+  } = {},
 ) {
   const session = new Soup.Session({
     timeout: 3,
@@ -15,9 +22,9 @@ export async function request(
     const bytes = new GLib.Bytes(new TextEncoder().encode(body));
     if (chunked) {
       const stream = Gio.MemoryInputStream.new_from_bytes(bytes);
-      message.set_request_body("application/json", stream, -1);
+      message.set_request_body(contentType, stream, -1);
     } else {
-      message.set_request_body_from_bytes("application/json", bytes);
+      message.set_request_body_from_bytes(contentType, bytes);
     }
   }
   for (const [name, value] of Object.entries(headers))

@@ -21,9 +21,11 @@ desktop's HTTP origin, including its port. Pair on a trusted LAN or over a VPN.
 The extension listener requires opt-in and defaults to loopback.
 
 The QR contains a single-use pairing code generated from 32 random bytes in
-unpadded base64url. The code expires after 120 seconds. The app sends the code,
-device name, `android` platform, and app version to `POST /api/v1/pair` as JSON
-with a nonzero `Content-Length` of at most 4096 bytes.
+unpadded base64url. Both the Pairing Code and the Mobile Device Token are
+exactly 43 characters long, with no whitespace or padding. The code expires
+after 120 seconds. The app sends the code, device name, `android` platform,
+and app version to `POST /api/v1/pair` as JSON with a nonzero
+`Content-Length` of at most 4096 bytes.
 A device name can contain up to 80 characters and an app version up to 40.
 The server counts Unicode code points before trimming surrounding ECMAScript
 whitespace. It accepts " Phone " as "Phone" and rejects whitespace alone,
@@ -90,8 +92,8 @@ Field Catalog. `displayValue` is formatted in the extension locale. The raw
 value is a number, boolean, string or null, depending on the Field. Where a
 value is absent, both the raw and display values are null.
 
-Select `primary` from the first percent Field with a finite value and status
-`ok` in the configured Status Bar order, then in the Panel order, then among
+Select `primary` from the first percent Field with a finite value from 0 to
+100 inclusive and status `ok`. Check Status Bar order, then Panel order, then
 Limit Fields in result order. A used Field sets `usedPercent` to the value and
 `remainingPercent` to 100 minus that value. A remaining Field sets
 `remainingPercent` to the value and `usedPercent` to 100 minus it.

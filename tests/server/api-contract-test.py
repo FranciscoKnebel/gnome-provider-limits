@@ -70,6 +70,25 @@ class ApiContractTest(unittest.TestCase):
         for case in cases["ids"]:
             self.assertEqual(identifier.is_valid(case["value"] * case.get("repeat", 1)), case["valid"], case)
 
+    def test_pairing_credentials_require_exact_unpadded_encoding(self):
+        schemas = self.spec["components"]["schemas"]
+        for kind, field in (("Request", "code"), ("Response", "deviceToken")):
+            body = read_json(EXAMPLES / f"pair-{kind.lower()}.json")
+            schema = {**schemas["Pair" + kind], "components": self.spec["components"]}
+            validate = Draft202012Validator(schema)
+            original = body[field]
+            for value in (original + "\n", original + "=", original[:-1], original[:-1] + "B"):
+                with self.subTest(field=field, length=len(value)):
+                    self.assertFalse(validate.is_valid({**body, field: value}))
+
+    def test_primary_percentages_are_bounded(self):
+        primary = read_json(EXAMPLES / "monitor.json")["monitor"]["primary"]
+        validate = Draft202012Validator(self.spec["components"]["schemas"]["PrimaryField"])
+        for field in ("usedPercent", "remainingPercent"):
+            for value in (-0.1, 0, 42.5, 100, 100.1):
+                with self.subTest(field=field, value=value):
+                    self.assertEqual(validate.is_valid({**primary, field: value}), 0 <= value <= 100)
+
     def test_pairing_fixtures_describe_the_same_exchange(self):
         qr = urlsplit(read_json(EXAMPLES / "pair-uri.json")["uri"])
         query = parse_qs(qr.query, strict_parsing=True)
