@@ -11,14 +11,16 @@ inspect revisions or run local checks.
    Check every base and head again on GitHub. Resolve drafts, outstanding
    reviews and failing checks with their owners. A skipped deployment job
    is expected on pull requests.
-2. Review the [implementation evidence](mobile-review.md), the
-   [physical checks](mobile-e2e.md#remaining-validation) and the private
-   ADR-0025 follow-up. Keep the existing private submodule pin until a
-   reviewed revision is available to authorized contributors.
+2. Review the [implementation evidence](mobile-review.md) and the
+   [physical checks](mobile-e2e.md#remaining-validation). With private
+   repository access, verify that the proposed tree pins the `docs`
+   submodule to the merged ADR-0025 and Mobile plan at `b04c1e6`.
 3. Agree on the disposition of each open criterion in #103, #104, #114,
    #124, #127, #128, #129 and #184. Keep unresolved issues open. Check
-   closing references again on the final pull request. Production signing,
-   installation and publication require separate evidence.
+   closing references again on the final pull request. Review #167 for the
+   Android release workflow and #174 for the implementation review. Keep
+   production artifact verification and publication in #128 and final
+   security and privacy approval in #129.
 
 ## Integration order
 

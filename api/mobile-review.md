@@ -33,20 +33,15 @@ paired-origin restriction. These implementation details are in the public
 
 ### Design records and QR verification on December 12
 
-An initialized private `docs` submodule at the previous revision lacked
-both design records from #104. The restored revision contains the same
-file tree as the original design review in #136. With access to the
-submodule, see `docs/adr/0025-opt-in-read-only-http-api.md` and
-`docs/plans/mobile-remote-monitoring.md`. The tooling suite checks for
-both files when the submodule is initialized. Public checkouts can still
-run the suite without access to private documents.
+Restoring the private `docs` tree reviewed in #136 recovered both #104
+design records. The tooling suite checks for
+`docs/adr/0025-opt-in-read-only-http-api.md` and
+`docs/plans/mobile-remote-monitoring.md` in initialized checkouts.
+Public checkouts can run the suite without access to private documents.
 
-The original ADR describes the design. The separate documentation
-follow-up still needs review for the storage details above, the LAN
-listener scope and the rate limits. ADR-0022 permits reading an existing
-Provider credential from an unlocked keyring. Pairing and snapshot reads
-do not use that permission. The extension stores Mobile Device Token
-hashes under the exception recorded in ADR-0025.
+ADR-0022 permits reading an existing Provider credential from an unlocked
+keyring. Pairing and snapshot reads do not use that permission. ADR-0025
+allows the extension to store Mobile Device Token hashes.
 
 For #137 and #113, ZXing-C++ decoded the short address, the shared
 pairing URI and the long hostname from GTK4/Cairo output in memory.
@@ -135,7 +130,7 @@ or imply that a branch has merged.
 | Issue | Evidence and remaining scope                                                                                                                                                                  |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #103  | Epic remains open for physical validation, release and final sign-off.                                                                                                                        |
-| #104  | The original documentation review merged separately. The plan and ADR have a follow-up for implementation details.                                                                            |
+| #104  | The private repository merged the ADR and plan updates. The proposed tree pins the reviewed revision.                                                                                         |
 | #105  | OpenAPI, QR and shared examples are checked against the contract.                                                                                                                             |
 | #107  | Schema defaults, digest storage and eight valid device slots are tested.                                                                                                                      |
 | #108  | Packaged Shell lifecycle covers binding, stopping and restarting.                                                                                                                             |
@@ -536,7 +531,7 @@ advisories for the 131 resolved Maven coordinates on the release runtime
 classpath. These results apply to the dependency versions and advisory
 data checked on December 14, 2026.
 
-The separate ADR clarification still needs integration. The physical
+The ADR clarification was pending on December 14. The physical
 checks in [Remaining validation](mobile-e2e.md#remaining-validation)
 and the production signature, upgrade, publication and checksum checks
 remain open. No release artifact was published during this review.
@@ -563,7 +558,7 @@ and #206. The recorded statuses were 45 in Todo and #137 in Done.
 The earlier counts describe the inventory on their respective dates.
 The 41 public pull requests through #216 had 350 successful checks, 41
 skipped Pages jobs and no unresolved review threads at the time of review.
-Drafts and the private ADR review still need separate decisions.
+Drafts and the private ADR review were pending at that point.
 
 A local merge-tree simulation started with `main` and the integration
 branch at `c40f5ea`. Processing the reviewed heads in
@@ -636,6 +631,15 @@ All four rows retained cached readings and cleared their stale warnings
 after an authenticated read. The kernel recorded no system suspend.
 The maintainer [deferred the LAN journal capture](mobile-e2e.md#remaining-validation).
 Redaction of request logs on the installed Shell remains unverified.
+
+### Design records and release scope on December 23
+
+The `docs` submodule now pins the merged ADR-0025 and Mobile plan at
+`b04c1e6`. They clarify storage, LAN scope and rate limits. The workflow
+in #167 prepares Android releases. Keep #128 open for the signed APK,
+installation, pairing, upgrade, publication and checksum verification.
+The implementation review in #174 records evidence for #129. Final
+approval still depends on #114, #127, #128 and the remaining issue decisions.
 
 ### Deferred work
 
