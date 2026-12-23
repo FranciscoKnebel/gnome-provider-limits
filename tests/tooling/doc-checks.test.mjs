@@ -81,7 +81,7 @@ test("Mobile setup instructions review sharing before enabling the server", () =
   }
 });
 
-test("both Mobile clients link to the same versioned setup guide", () => {
+test("both Mobile clients and the landing page link to the same versioned setup guide", () => {
   const desktop = read("src/ui/prefs/mobile-page.ts");
   const android = read(
     "android/app/src/main/java/com/franciscoknebel/providerlimits/ui/settings/SettingsScreen.kt",
@@ -90,6 +90,7 @@ test("both Mobile clients link to the same versioned setup guide", () => {
   const guide = desktop.match(guidePath)?.[0];
   assert.ok(guide);
   assert.equal(android.match(guidePath)?.[0], guide);
+  assert.equal(read("pages/index.html").match(guidePath)?.[0], guide);
 });
 
 test("the initialized docs submodule includes the Mobile design records", (t) => {
