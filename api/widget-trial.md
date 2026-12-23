@@ -73,7 +73,11 @@ The report uses the half-open 24-hour window and gives the median and
 largest gap between consecutive events of each kind. Counts are independent.
 A submission cannot establish when a launcher drew a frame. Check the
 launcher separately. A tick and a read need not correspond one to one.
-No periodic ticks are expected in the control. Treat a missing marker,
+One tick cannot establish periodic cadence, even if other requests produced
+several successful reads. No periodic ticks are expected in the control.
+The analyzer rejects malformed trial records instead of treating them as
+silence. Check the epoch log format and the app version if this happens.
+Keep the raw log private. Treat a missing marker,
 clock change, reboot, dropped logs or unmatched outcomes as incomplete
 evidence. Android may rotate its log buffer before a day elapses. Never
 clear logs or reset battery statistics to make a trial pass.

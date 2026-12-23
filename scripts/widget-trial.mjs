@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const events = ["tick", "attempt", "read", "no_read", "retry", "single", "list"];
-const marker = /^\s*(\d+\.\d+)\s+\d+\s+\d+\s+[DI]\s+PLWidgetTrial\s*:\s*(\w+)\s*$/;
+const trialRecord = /^(?:(.*?)\s)?PLWidgetTrial\s*:(.*)$/;
+const otherTag = /^\s*\S+\s+\d+\s+\d+\s+\S\s+[^:]+:/;
+const trialHeader = /^\s*(\d+\.\d+)\s+\d+\s+\d+\s+[DI]\s*$/;
 const day = 86400;
 
 function intervals(timestamps) {
@@ -29,10 +31,17 @@ export function widgetTrial(log, startSeconds, mode = "widgets") {
   let ambiguous = false;
   const records = new Map(events.map((name) => [name, []]));
   for (const line of log.split(/\r?\n/)) {
-    const match = marker.exec(line);
+    const match = trialRecord.exec(line);
     if (!match) continue;
-    const at = Math.round(Number(match[1]) * 1000);
-    const name = match[2];
+    const [, header = "", message] = match;
+    if (otherTag.test(header)) continue;
+    const timestamp = trialHeader.exec(header)?.[1];
+    const at = Math.round(Number(timestamp) * 1000);
+    if (!Number.isSafeInteger(at)) {
+      if (begin !== null && finish === null) throw new Error("Unrecognized widget trial event.");
+      continue;
+    }
+    const name = message.trim();
     if (name === "begin" && at <= start) {
       if (begin !== null && (finish === null || finish > at))
         throw new Error("Clock reversal or overlapping trial markers.");
@@ -71,6 +80,8 @@ export function widgetTrial(log, startSeconds, mode = "widgets") {
   } else {
     if (!records.get("tick").length)
       warnings.push("No periodic tick observed. Check the trial configuration and log retention.");
+    else if (records.get("tick").length === 1)
+      warnings.push("Only one periodic tick observed. Cannot estimate the interval between ticks.");
     for (const kind of ["single", "list"]) {
       if (records.get(kind).length < 2)
         warnings.push("Too few " + kind + " widget submissions to estimate cadence.");
