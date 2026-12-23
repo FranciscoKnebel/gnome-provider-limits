@@ -56,8 +56,7 @@ private fun listUnavailable(
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list).apply {
     palette.background(this)
     setListMessage(context, widgetId, title, palette)
-    widgetLine(R.id.widget_updated, null, palette.muted)
-    setContentDescription(R.id.widget_updated, null)
+    clearTimestamp(R.id.widget_empty_updated, palette)
     if (canUpdate) showUpdate(context, widgetId, palette)
     else setViewVisibility(R.id.widget_list_update, View.GONE)
 }
@@ -71,8 +70,8 @@ private fun RemoteViews.setListMessage(context: Context, widgetId: Int, title: I
     setViewVisibility(R.id.widget_list_rows, View.GONE)
     setViewVisibility(R.id.widget_list_legacy, View.GONE)
     setViewVisibility(R.id.widget_list_next, View.GONE)
-    setViewVisibility(R.id.widget_list_empty, View.VISIBLE)
-    widgetLine(R.id.widget_title, context.getString(title), palette.text)
+    clearTimestamp(R.id.widget_updated, palette)
+    widgetLine(R.id.widget_list_empty, context.getString(title), palette.text)
     widgetLine(R.id.widget_action, context.getString(R.string.widget_open_app), palette.accent)
     setOnClickPendingIntent(R.id.widget_action, openMonitorWidget(context, widgetId))
 }
@@ -91,12 +90,14 @@ private fun listViews(
         setListMessage(context, widgetId, R.string.monitors_empty, palette)
     } else {
         setViewVisibility(R.id.widget_list_empty, View.GONE)
+        clearTimestamp(R.id.widget_empty_updated, palette)
+        setViewVisibility(R.id.widget_action, View.GONE)
         showRows(context, widgetId, rows, height, palette) { monitor ->
             listRow(context, snapshot, monitor, model.configuration?.showResetTime != false,
                 model.offline, palette)
         }
     }
-    showFooter(context, snapshot, model, palette)
+    showTimestamp(context, snapshot, model, palette)
     showUpdate(context, widgetId, palette)
 }
 
@@ -144,7 +145,12 @@ internal fun pageViews(context: Context, widgetId: Int, page: Int, count: Int): 
         showPage(context, widgetId, page, count)
     }
 
-private fun RemoteViews.showFooter(
+private fun RemoteViews.clearTimestamp(label: Int, palette: WidgetPalette) {
+    widgetLine(label, null, palette.muted)
+    setContentDescription(label, null)
+}
+
+private fun RemoteViews.showTimestamp(
     context: Context,
     snapshot: WidgetSnapshot.Monitors,
     model: WidgetRenderState,
@@ -154,9 +160,10 @@ private fun RemoteViews.showFooter(
     val timestamp = shortWidgetTime(context, snapshot.fetchedAt)
     val freshness = context.getString(if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time, timestamp)
     val status = model.statusLabel(snapshot.problem)?.let(context::getString)
-    widgetLine(R.id.widget_updated, listOfNotNull(freshness, status).joinToString("\n"), palette.muted)
+    val label = if (snapshot.rows.isEmpty()) R.id.widget_empty_updated else R.id.widget_updated
+    widgetLine(label, listOfNotNull(freshness, status).joinToString("\n"), palette.muted)
     setContentDescription(
-        R.id.widget_updated,
+        label,
         listOfNotNull(
             context.getString(
                 if (stale) R.string.widget_stale_at else R.string.monitors_snapshot_time,
@@ -197,7 +204,7 @@ private fun listRow(
     offline: Boolean,
     palette: WidgetPalette,
 ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_monitor_list_row).apply {
-    val text = WidgetReading(context, monitor, snapshot, showReset, offline)
+    val text = WidgetReading(context, monitor, snapshot, showReset, offline, compactReset = true)
     widgetLine(R.id.widget_row_updated, text.compactUpdated, if (text.stale) palette.accent else palette.muted)
     bindReading(text, palette)
     setContentDescription(R.id.widget_list_row, text.description)

@@ -129,6 +129,7 @@
     <string name="widget_move_down">Descendre %1$s</string>
     <string name="widget_list_next">Suite</string>
     <string name="widget_cached_time">⚠ %1$s</string>
+    <string name="widget_reset_clock">↻ %1$s</string>
     <string name="widget_stale_snapshot">⚠ Capture %1$s</string>
     <string name="widget_no_reading">Aucune donnée</string>
     <string name="snapshot_too_large">Trop de données. Partagez moins de moniteurs.</string>

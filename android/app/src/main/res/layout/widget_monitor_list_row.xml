@@ -78,6 +78,8 @@
                 android:id="@+id/widget_reset"
                 android:layout_width="0dp"
                 android:layout_weight="1"
+                android:gravity="end|center_vertical"
+                android:maxLines="2"
                 android:layout_height="match_parent"
                 android:layout_marginStart="8dp" />
         </LinearLayout>

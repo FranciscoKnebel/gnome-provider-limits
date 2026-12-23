@@ -16,6 +16,7 @@ internal class WidgetReading(
     snapshot: WidgetSnapshot.Monitors,
     showReset: Boolean,
     offline: Boolean,
+    compactReset: Boolean = false,
 ) {
     private val locale = context.resources.configuration.locales[0]
     val stale = snapshot.stale || monitor.fromCache || offline
@@ -33,7 +34,8 @@ internal class WidgetReading(
     private val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
     private val resetTimestamp = monitor.resetAt?.takeIf { showReset && resetDue == null }?.minus(snapshot.clockSkewMillis)
     val reset = resetDue ?: resetTimestamp?.let {
-        context.getString(R.string.widget_reset_at, shortWidgetTime(context, it))
+        if (compactReset) context.getString(R.string.widget_reset_clock, compactTime(context, it, "\n"))
+        else context.getString(R.string.widget_reset_at, shortWidgetTime(context, it))
     }
     private val resetAt = resetTimestamp?.let {
         context.getString(R.string.widget_reset_at, monitorTime(it, locale))
@@ -58,11 +60,15 @@ internal fun shortWidgetTime(context: Context, timestamp: Long): String {
 }
 
 private fun readingTime(context: Context, timestamp: Long, stale: Boolean): String {
+    val time = compactTime(context, timestamp, " ")
+    return if (stale) context.getString(R.string.widget_cached_time, time) else time
+}
+
+private fun compactTime(context: Context, timestamp: Long, separator: String): String {
     val locale = context.resources.configuration.locales[0]
     val date = android.text.format.DateFormat.getBestDateTimePattern(locale, "Md")
-    val pattern = if (DateUtils.isToday(timestamp)) "HH:mm" else "HH:mm $date"
-    val time = SimpleDateFormat(pattern, locale).format(Date(timestamp))
-    return if (stale) context.getString(R.string.widget_cached_time, time) else time
+    val pattern = if (DateUtils.isToday(timestamp)) "HH:mm" else "HH:mm$separator$date"
+    return SimpleDateFormat(pattern, locale).format(Date(timestamp))
 }
 
 private fun missingReading(context: Context, fetchedAt: Long, stale: Boolean, spoken: Boolean = false): String {

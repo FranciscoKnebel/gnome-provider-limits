@@ -4,13 +4,15 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Build
 import android.view.View
-import android.widget.ListView
-import android.widget.ViewFlipper
 import android.view.ViewGroup
+import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.ViewFlipper
 import androidx.test.platform.app.InstrumentationRegistry
 import com.franciscoknebel.providerlimits.MainActivity
 import com.franciscoknebel.providerlimits.R
@@ -19,6 +21,11 @@ import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
+import com.franciscoknebel.providerlimits.ui.monitorTime
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -85,7 +92,7 @@ class MonitorListWidgetTest {
                 val expected = context.getString(label)
                 assertEquals(expected, single.findViewById<TextView>(R.id.widget_title).text.toString())
                 assertTrue(single.contentDescription.contains(expected))
-                assertEquals(expected, list.findViewById<TextView>(R.id.widget_title).text.toString())
+                assertEquals(expected, list.findViewById<TextView>(R.id.widget_list_empty).text.toString())
             }
         }
     }
@@ -112,12 +119,18 @@ class MonitorListWidgetTest {
                 assertEquals(6, view.rowCount())
                 monitorListViews(context, 512, WidgetRenderState(state, configuration)).reapply(context, view)
                 assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_list_empty).visibility)
+                assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_action).visibility)
+                assertEquals(View.GONE, view.findViewById<View>(R.id.widget_updated).visibility)
                 assertEquals(0, view.rowCount())
                 if (state == unavailable) {
                     assertTrue(view.findViewById<View>(R.id.widget_updated).contentDescription.isNullOrEmpty())
+                    assertEquals(View.GONE, view.findViewById<View>(R.id.widget_empty_updated).visibility)
                 }
                 monitorListViews(context, 512, WidgetRenderState(snapshot, configuration)).reapply(context, view)
                 assertEquals(View.GONE, view.findViewById<View>(R.id.widget_list_empty).visibility)
+                assertEquals(View.GONE, view.findViewById<View>(R.id.widget_empty_updated).visibility)
+                assertEquals(View.GONE, view.findViewById<View>(R.id.widget_action).visibility)
+                assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_updated).visibility)
                 assertEquals(6, view.rowCount())
             }
         }
@@ -213,6 +226,99 @@ class MonitorListWidgetTest {
         view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, width, height)
+    }
+
+    private val widgetLocales = listOf(
+        Locale.US, Locale.GERMANY, Locale.FRANCE, Locale.forLanguageTag("es"), Locale.forLanguageTag("pt-BR"),
+    )
+
+    private fun minimumList(locale: Locale, state: WidgetSnapshot): ViewGroup {
+        val large = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            setLocale(locale)
+            fontScale = 2f
+        })
+        val view = monitorListViews(large, 512, WidgetRenderState(state, configuration))
+            .apply(large, AppWidgetHostView(large)) as ViewGroup
+        assertEquals(2f, view.resources.configuration.fontScale)
+        layoutAtMinimumSize(view)
+        return view
+    }
+
+    private fun assertTextFits(label: TextView) {
+        assertEquals(View.VISIBLE, label.visibility)
+        val layout = label.layout
+        assertTrue("Clipped height for ${label.text}", layout.height <= label.height)
+        assertTrue("Truncated text for ${label.text}", layout.lineCount > 0 &&
+            (0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 } &&
+            layout.getLineEnd(layout.lineCount - 1) == label.text.length)
+    }
+
+    @Test
+    fun weeklyResetShowsTheClockAtMinimumSizeAndAnnouncesTheFullTime() {
+        val reset = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 7)
+            set(Calendar.HOUR_OF_DAY, 19)
+            set(Calendar.MINUTE, 37)
+        }.timeInMillis
+        val skew = 3_600_000L
+        val weekly = snapshot.copy(clockSkewMillis = skew, rows = rows.map { it.copy(resetAt = reset + skew) })
+        instrumentation.runOnMainSync {
+            for (locale in widgetLocales) {
+                val view = minimumList(locale, weekly)
+                val row = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    view.findViewById<ListView>(R.id.widget_list_rows).getChildAt(0)
+                } else {
+                    view.findViewById<ViewFlipper>(R.id.widget_list_legacy).currentView
+                }
+                val label = row.findViewById<TextView>(R.id.widget_reset)
+                assertTextFits(label)
+                assertTrue(label.text.contains("19:37"))
+                val date = android.text.format.DateFormat.getBestDateTimePattern(locale, "Md")
+                assertTrue(label.text.contains(SimpleDateFormat(date, locale).format(Date(reset))))
+                val target = row.findViewById<View>(R.id.widget_list_row)
+                assertTrue(target.contentDescription.contains(
+                    view.resources.getString(R.string.widget_reset_at, monitorTime(reset, locale)),
+                ))
+            }
+        }
+    }
+
+    private fun ViewGroup.textBounds(id: Int, action: Boolean = false): Rect {
+        val label = findViewById<TextView>(id)
+        assertTextFits(label)
+        if (action) {
+            val target = (48 * resources.displayMetrics.density).toInt()
+            assertTrue(label.hasOnClickListeners())
+            assertTrue(label.width >= target && label.height >= target)
+        }
+        return Rect(0, 0, label.width, label.height).also {
+            offsetDescendantRectToMyCoords(label, it)
+            assertTrue("Outside widget: ${label.text}", Rect(0, 0, width, height).contains(it))
+        }
+    }
+
+    @Test
+    fun emptyListMessagesAndBothActionsFitAtMinimumSize() {
+        val states = listOf(
+            WidgetSnapshot.Unavailable(SnapshotProblem.SnapshotTooLarge),
+            snapshot.copy(rows = emptyList()),
+        )
+        instrumentation.runOnMainSync {
+            for (locale in widgetLocales) {
+                for (state in states) {
+                    val view = minimumList(locale, state)
+                    val title = view.textBounds(R.id.widget_list_empty)
+                    val open = view.textBounds(R.id.widget_action, action = true)
+                    val update = view.textBounds(R.id.widget_list_update, action = true)
+                    if (state is WidgetSnapshot.Monitors) {
+                        val updated = view.textBounds(R.id.widget_empty_updated)
+                        assertTrue(title.bottom <= updated.top && updated.bottom <= open.top)
+                    }
+                    assertTrue(title.bottom <= minOf(open.top, update.top))
+                    assertTrue(!Rect.intersects(open, update))
+                }
+            }
+        }
     }
 
     @Test
@@ -397,7 +503,8 @@ class MonitorListWidgetTest {
 
     private fun assertPlaceholder(model: WidgetSnapshot, title: Int, action: Int, offline: Boolean = false) {
         val view = inflate(model, offline = offline)
-        assertEquals(context.getString(title), view.findViewById<TextView>(R.id.widget_title).text.toString())
+        val label = if (model is WidgetSnapshot.Revoked) R.id.widget_title else R.id.widget_list_empty
+        assertEquals(context.getString(title), view.findViewById<TextView>(label).text.toString())
         val appAction = view.findViewById<TextView>(R.id.widget_action)
         assertEquals(context.getString(action), appAction.text.toString())
         if (model is WidgetSnapshot.Revoked) {

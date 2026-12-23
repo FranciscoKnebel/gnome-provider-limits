@@ -1372,13 +1372,17 @@ msgid "⚠ %1$s"
 msgstr "⚠ %1$s"
 
 #: android/app/src/main/res/values/strings.xml:132
+msgid "↻ %1$s"
+msgstr "↻ %1$s"
+
+#: android/app/src/main/res/values/strings.xml:133
 msgid "⚠ Snapshot %1$s"
 msgstr "⚠ Snapshot %1$s"
 
-#: android/app/src/main/res/values/strings.xml:133
+#: android/app/src/main/res/values/strings.xml:134
 msgid "No reading"
 msgstr "No reading"
 
-#: android/app/src/main/res/values/strings.xml:134
+#: android/app/src/main/res/values/strings.xml:135
 msgid "Snapshot too large. Share fewer Monitors."
 msgstr "Snapshot too large. Share fewer Monitors."
