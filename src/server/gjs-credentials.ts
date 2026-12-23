@@ -3,6 +3,12 @@ import GLib from "gi://GLib";
 
 import type { CredentialCrypto } from "./credentials.js";
 
+export function sha256(value: string): string {
+  const digest = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, value, -1);
+  if (!digest) throw new Error("Failed to compute a SHA-256 digest");
+  return digest;
+}
+
 export const credentialCrypto: CredentialCrypto = {
   randomBytes(length) {
     const stream = Gio.File.new_for_path("/dev/urandom").read(null);
@@ -14,9 +20,5 @@ export const credentialCrypto: CredentialCrypto = {
       stream.close(null);
     }
   },
-  sha256(value) {
-    const digest = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, value, -1);
-    if (!digest) throw new Error("Failed to hash a Mobile credential");
-    return digest;
-  },
+  sha256,
 };

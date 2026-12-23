@@ -84,10 +84,13 @@ identifiers, email addresses and filesystem paths.
 
 JSON responses use `application/json; charset=utf-8`, `Cache-Control: no-store`
 and `X-Content-Type-Options: nosniff`. Successful GET responses include an
-opaque ETag. A weak snapshot validator can stay the same when only
-`serverTime` changes. Authenticate before checking `If-None-Match`. A match returns 304
-without a body, with the ETag and cache policy. The client retains its previous
-snapshot and clock offset.
+opaque, weak ETag derived from the response excluding the top-level
+`serverTime`. A change to Monitor visibility, usage values or any other
+response field changes the validator. Send the ETag back verbatim in
+`If-None-Match`. Protected routes authenticate before evaluating that
+condition. A match returns 304 with the ETag and cache policy and an empty
+body. The client retains its previous snapshot and clock offset.
+[HTTP conditional request semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.2)
 
 Success response bodies declare `apiVersion: 1`. Errors use only
 `{"error":{"code":"...","message":"..."}}`. Clients branch on `code` rather
