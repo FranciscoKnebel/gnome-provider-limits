@@ -1,0 +1,202 @@
+package com.franciscoknebel.providerlimits.data.remote
+
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class HttpProviderLimitsApiTest {
+    private lateinit var server: MockWebServer
+    private lateinit var api: ProviderLimitsApi
+    private val paired = ContractFixtures.decode("pair-response", PairResponse.serializer())
+    private var token: String? = paired.deviceToken
+    private var tokenReads = 0
+
+    @Before
+    fun start() {
+        server = MockWebServer()
+        server.start()
+        api = HttpProviderLimitsApi(checkNotNull(RemoteOrigin.parse(server.url("/").toString()))) {
+            tokenReads++
+            token
+        }
+    }
+
+    @After
+    fun stop() {
+        server.close()
+    }
+
+    @Test
+    fun allReadRoutesParseTheSharedFixtures() = runBlocking {
+        enqueue("health")
+        assertEquals(ContractFixtures.decode("health", HealthResponse.serializer()), success(api.health()))
+        assertRead("/api/v1/health", authenticated = false)
+
+        enqueue("info")
+        assertEquals(ContractFixtures.decode("info", InfoResponse.serializer()), success(api.info()))
+        assertRead("/api/v1/info")
+
+        enqueue("monitors")
+        assertEquals(ContractFixtures.decode("monitors", MonitorsResponse.serializer()), success(api.monitors()))
+        assertRead("/api/v1/monitors")
+
+        enqueue("monitor")
+        val detail = success(api.monitor("legacy-codex"))
+        assertEquals(ContractFixtures.decode("monitor", MonitorResponse.serializer()), detail)
+        assertEquals(FieldValue.Number(42.5), detail.monitor.fields.first().value)
+        assertRead("/api/v1/monitors/legacy-codex")
+
+        enqueue("usage")
+        assertEquals(ContractFixtures.decode("usage", MonitorsResponse.serializer()), success(api.usage()))
+        assertRead("/api/v1/usage")
+        assertEquals(4, tokenReads)
+    }
+
+    @Test
+    fun pairingPostsOnlyTheContractBodyAndNeverReadsTheTokenSource() = runBlocking {
+        val request = ContractFixtures.decode("pair-request", PairRequest.serializer())
+        enqueue("pair-response")
+        val result = success(api.pair(request))
+        assertTrue(result == paired)
+        val sent = recordedRequest()
+        assertEquals("POST", sent.method)
+        assertEquals("/api/v1/pair", sent.target)
+        assertNull(sent.headers["Authorization"])
+        assertTrue(sent.headers["Content-Type"]?.startsWith("application/json") == true)
+        val sentBody = runCatching {
+            apiJson.decodeFromString(PairRequest.serializer(), checkNotNull(sent.body).utf8())
+        }.getOrNull()
+        assertTrue(sentBody == request)
+        assertEquals(0, tokenReads)
+        assertFalse(request.toString().contains(request.code))
+        assertFalse(result.toString().contains(result.deviceToken))
+    }
+
+    @Test
+    fun everyErrorFixtureMapsToItsHttpOutcome() = runBlocking {
+        data class Case(val fixture: String, val status: Int, val kind: HttpFailureKind)
+        val cases = listOf(
+            Case("invalid_pairing_code", 400, HttpFailureKind.BadRequest),
+            Case("invalid_pairing_code", 413, HttpFailureKind.PayloadTooLarge),
+            Case("unauthorized", 401, HttpFailureKind.RePair),
+            Case("forbidden_origin", 403, HttpFailureKind.Forbidden),
+            Case("pairing_disabled", 403, HttpFailureKind.Forbidden),
+            Case("not_found", 404, HttpFailureKind.NotFound),
+            Case("method_not_allowed", 405, HttpFailureKind.MethodNotAllowed),
+            Case("too_many_devices", 409, HttpFailureKind.DeviceLimit),
+            Case("pairing_code_expired", 410, HttpFailureKind.PairingExpired),
+            Case("pairing_rate_limited", 429, HttpFailureKind.RateLimited),
+            Case("rate_limited", 429, HttpFailureKind.RateLimited),
+            Case("internal_error", 500, HttpFailureKind.ServerError),
+        )
+        val request = ContractFixtures.decode("pair-request", PairRequest.serializer())
+        for ((fixture, status, kind) in cases) {
+            enqueue(fixture, status, if (status == 429) "Retry-After" to "25" else null)
+            val result = when (fixture) {
+                "invalid_pairing_code", "pairing_disabled", "too_many_devices",
+                "pairing_code_expired", "pairing_rate_limited" -> api.pair(request)
+                else -> api.info()
+            }
+            val error = ContractFixtures.decode(fixture, ErrorEnvelope.serializer()).error
+            assertEquals(ApiFailure.Http(status, kind, error.code, if (status == 429) 25L else null), failure(result))
+        }
+        assertEquals(cases.size, server.requestCount)
+    }
+
+    @Test
+    fun etagsAreRevalidatedAndEachReadGetsTheCurrentToken() = runBlocking {
+        val etag = "W/\"snapshot\""
+        enqueue("usage", header = "ETag" to etag)
+        assertEquals(etag, (api.usage() as ApiResult.Success).etag)
+        assertRead("/api/v1/usage")
+        token = ContractFixtures.decode("pair-request", PairRequest.serializer()).code
+        server.enqueue(MockResponse.Builder().code(304).addHeader("ETag", etag).build())
+        assertEquals(ApiResult.NotModified(etag), api.usage(etag))
+        val sent = assertRead("/api/v1/usage")
+        assertEquals(etag, sent.headers["If-None-Match"])
+        assertEquals(2, tokenReads)
+    }
+
+    @Test
+    fun malformedPayloadsAndUnexpectedStatusesAreTypedFailures() = runBlocking {
+        server.enqueue(MockResponse.Builder().body("{").build())
+        assertEquals(ApiFailure.InvalidResponse, failure(api.health()))
+
+        server.enqueue(MockResponse.Builder().body("""{"apiVersion":2,"status":"ok"}""").build())
+        assertEquals(ApiFailure.UnsupportedVersion, failure(api.health()))
+
+        server.enqueue(MockResponse.Builder().code(401).body("unavailable").build())
+        assertEquals(HttpFailureKind.RePair, (failure(api.info()) as ApiFailure.Http).kind)
+
+        server.enqueue(MockResponse.Builder().code(418).build())
+        assertEquals(ApiFailure.Http(418, HttpFailureKind.UnexpectedStatus, null, null), failure(api.info()))
+    }
+
+    @Test
+    fun returnsUnsupportedRedirectWithoutForwardingAuthorization() = runBlocking {
+        MockWebServer().use { redirected ->
+            redirected.start()
+            server.enqueue(
+                MockResponse.Builder().code(302).addHeader("Location", redirected.url("/")).build(),
+            )
+            assertEquals(ApiFailure.Http(302, HttpFailureKind.UnexpectedStatus, null, null), failure(api.usage()))
+            assertRead("/api/v1/usage")
+            assertEquals(0, redirected.requestCount)
+        }
+    }
+
+    @Test
+    fun connectionFailuresAndUnsupportedMonitorIdsHaveStableResults() = runBlocking {
+        assertEquals(ApiFailure.InvalidRequest, failure(api.monitor("monitor / invalid")))
+        assertEquals(0, server.requestCount)
+        server.close()
+        assertEquals(ApiFailure.Network, failure(api.info()))
+    }
+
+    @Test
+    fun unknownEnumsAndAllScalarFieldTypesDecodeSafely() {
+        val fixture = ContractFixtures.read("monitor").replace("\"provider\": \"codex\"", "\"provider\": \"future\"")
+        assertEquals(Provider.Unknown, apiJson.decodeFromString(MonitorResponse.serializer(), fixture).monitor.provider)
+        val types = mapOf(
+            "3.5" to FieldValue.Number(3.5),
+            "true" to FieldValue.Boolean(true),
+            "\"42\"" to FieldValue.Text("42"),
+            "null" to FieldValue.Null,
+        )
+        for ((json, expected) in types) {
+            assertEquals(expected, apiJson.decodeFromString(FieldValue.serializer(), json))
+        }
+    }
+
+    private fun enqueue(fixture: String, status: Int = 200, header: Pair<String, String>? = null) {
+        val response = MockResponse.Builder().code(status).body(ContractFixtures.read(fixture))
+        header?.let { response.addHeader(it.first, it.second) }
+        server.enqueue(response.build())
+    }
+
+    private fun recordedRequest(): RecordedRequest =
+        checkNotNull(server.takeRequest(1, TimeUnit.SECONDS))
+
+    private fun assertRead(path: String, authenticated: Boolean = true): RecordedRequest {
+        val request = recordedRequest()
+        assertEquals(path, request.target)
+        assertEquals("GET", request.method)
+        assertEquals(0L, request.bodySize)
+        assertTrue(request.headers["User-Agent"]?.startsWith("ProviderLimits-Android/") == true)
+        if (authenticated) assertTrue(request.headers["Authorization"] == "Bearer $token")
+        else assertNull(request.headers["Authorization"])
+        return request
+    }
+
+    private fun <T> success(result: ApiResult<T>): T = (result as ApiResult.Success).value
+    private fun failure(result: ApiResult<*>): ApiFailure = (result as ApiResult.Failure).error
+}
