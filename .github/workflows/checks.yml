@@ -106,10 +106,17 @@ jobs:
       - run: npm ci
 
       - name: Install GJS runtime dependencies
-        run: sudo apt-get update && sudo apt-get install -y gjs gir1.2-soup-3.0 gettext libglib2.0-bin zip gir1.2-gtk-4.0 gir1.2-adw-1 xvfb
+        run: sudo apt-get update && sudo apt-get install -y gjs gir1.2-soup-3.0 gettext libglib2.0-bin zip gir1.2-gtk-4.0 gir1.2-adw-1 xvfb python3-venv
+
+      - name: Install QR test decoder
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mobile-qr-test"
+          "$RUNNER_TEMP/mobile-qr-test/bin/python" -m pip install -r tests/qr/decoder-requirements.txt
 
       - name: GJS tests
-        run: xvfb-run -a npm run test:gjs
+        run: |
+          export PROVIDER_LIMITS_QR_PYTHON="$RUNNER_TEMP/mobile-qr-test/bin/python"
+          xvfb-run -a npm run test:gjs
 
   package:
     needs: [static, unit, gjs]

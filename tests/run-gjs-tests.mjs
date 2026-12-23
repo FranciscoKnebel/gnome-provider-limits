@@ -14,7 +14,7 @@ let skipped = 0;
 
 async function discoverTests() {
   const files = [];
-  const testDirs = ["helpers", "ui", "readers", "server"];
+  const testDirs = ["helpers", "ui", "readers", "server", "qr"];
 
   for (const dir of testDirs) {
     const dirPath = `${TEST_DIR}/${dir}`;
