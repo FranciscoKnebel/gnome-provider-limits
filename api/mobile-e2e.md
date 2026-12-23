@@ -5,8 +5,9 @@ used `4171123`, the head of the list widget implementation, on December 7, 2026.
 
 The [isolated Shell check](mobile-review.md#follow-up-validation) and the
 [LG USB check](#lg-usb-request-logging-on-december-15) captured request
-logs. The installed Shell journal still lacks Mobile request lines for
-the Android Client on the LAN.
+logs. The installed Shell journal samples contained no Mobile request
+lines during Android Client use on the LAN. The maintainer
+[deferred that capture](#remaining-validation) on December 23.
 
 ## Test environment
 
@@ -349,9 +350,11 @@ follow the [widget trial procedure](widget-trial.md) with continuous
 server availability and a matched run without widgets.
 Track validated reads, widget submissions and visible updates separately.
 
-The maintainer deferred physical VPN testing for this round. The
-WireGuard result above covers the isolated setup. Capture a journal
-sample with Mobile request lines from the installed Shell while the
-Android Client uses the LAN.
+The maintainer also deferred physical VPN testing and the LAN journal
+capture for this round. The WireGuard result covers the isolated setup.
+When resuming the journal check, capture Mobile request lines from the
+installed Shell while the Android Client uses the LAN. The isolated
+logs do not establish redaction on that path.
+
 Keep [#127](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/127)
-open and link the completed evidence from the epic.
+open for the deferred work and link the completed evidence from the epic.

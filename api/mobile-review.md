@@ -156,7 +156,7 @@ or imply that a branch has merged.
 | #124  | Shared queue and throttling tested. The LG measurement cannot isolate widget cost.                                                                                                            |
 | #125  | An earlier Android 16 host run covered compact and wide layouts, launcher restart, reboot, offline data, hidden Monitor and QR recovery. See #184 for the design change.                      |
 | #126  | Pixel Launcher preserved order and opened the selected Monitor. See [launcher scope](mobile-e2e.md#launcher-scope).                                                                           |
-| #127  | [LG evidence](mobile-e2e.md). The maintainer accepted TalkBack and automatic recovery after unlock. Physical VPN testing and matched battery runs are deferred. LAN request logs remain open. |
+| #127  | [LG evidence](mobile-e2e.md). The maintainer accepted TalkBack and automatic recovery after unlock. Physical VPN testing, matched battery trials and LAN request log collection are deferred. |
 | #128  | R8, local signing, checksum and backup exclusions checked. Tag, production signing and GitHub Release remain pending.                                                                         |
 | #129  | Implementation reviewed against ADR-0025. Final approval depends on #127 and #128.                                                                                                            |
 | #137  | Local QR encoder, reference decoding and physical camera scan exercised.                                                                                                                      |
@@ -634,6 +634,8 @@ for the limits of this evidence.
 The maintainer accepted [automatic recovery after unlock](mobile-e2e.md#lg-recovery-after-unlock-on-december-23).
 All four rows retained cached readings and cleared their stale warnings
 after an authenticated read. The kernel recorded no system suspend.
+The maintainer [deferred the LAN journal capture](mobile-e2e.md#remaining-validation).
+Redaction of request logs on the installed Shell remains unverified.
 
 ### Deferred work
 
