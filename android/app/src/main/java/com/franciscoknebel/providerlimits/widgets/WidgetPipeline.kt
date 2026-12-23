@@ -11,13 +11,16 @@ import android.provider.Settings
 import androidx.work.WorkManager
 import androidx.work.await
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
+import com.franciscoknebel.providerlimits.data.pairing.PairingState
 import com.franciscoknebel.providerlimits.data.pairing.PairingStore
+import com.franciscoknebel.providerlimits.data.settings.retryPreferenceReads
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotCache
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotIdentity
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.data.snapshot.WidgetRefreshResult
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,8 +33,10 @@ internal class WidgetPipeline(
     private val cache: SnapshotCache,
     private val appVersion: String,
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val widgetIds: (ComponentName) -> IntArray = AppWidgetManager.getInstance(context)::getAppWidgetIds,
+    val configurations: WidgetConfigurationStore = WidgetConfigurationStore(context),
 ) {
-    val configurations = WidgetConfigurationStore(context)
+    private val listProvider = ComponentName(context, MonitorListWidget::class.java)
     private val manager = AppWidgetManager.getInstance(context)
     private val work by lazy { WidgetWork(WorkManager.getInstance(context)) }
     private val rendering = Mutex()
@@ -57,7 +62,7 @@ internal class WidgetPipeline(
     fun requestRefresh() = work.requestRefresh()
 
     suspend fun requestManualRefresh(id: Int) {
-        if (widgetKind(context, id) != WidgetKind.List) return
+        if (id !in widgetIds(listProvider)) return
         val server = pairing.server.first() ?: return
         if (configurations.read(id)?.matches(server) != true) return
         val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
@@ -69,8 +74,7 @@ internal class WidgetPipeline(
     suspend fun fetchSnapshot(fetch: suspend () -> WidgetRefreshResult): WidgetRefreshResult {
         activeFetches.incrementAndGet()
         try {
-            val provider = ComponentName(context, MonitorListWidget::class.java)
-            renderWidgets(manager.getAppWidgetIds(provider).toSet()) { id, model ->
+            renderWidgets(widgetIds(listProvider).toSet()) { id, model ->
                 publishMonitorListWidget(context, id, model)
             }
             return fetch()
@@ -98,10 +102,15 @@ internal class WidgetPipeline(
         }
     }
 
-    fun pairingChanged(previous: PairedServer?, current: PairedServer?) {
-        if (previous != null) work.stop()
-        redraw()
-        updateWork(current != null && installedWidgets().isNotEmpty(), refresh = true)
+    suspend fun observePairing() {
+        var previous: PairingState? = null
+        pairing.pairingState.retryPreferenceReads().distinctUntilChanged().collect { current ->
+            val ready = current.server != null && installedWidgets().isNotEmpty()
+            if (previous?.server != null && ready) work.stop()
+            if (previous != null) redraw()
+            updateWork(ready, refresh = previous != null)
+            previous = current
+        }
     }
 
     suspend fun renderWidgets(ids: Set<Int>, publish: suspend (Int, WidgetRenderState) -> Unit) {
@@ -152,7 +161,7 @@ internal class WidgetPipeline(
     private fun installedWidgets() = manager
         .getInstalledProvidersForPackage(context.packageName, Process.myUserHandle())
         .mapNotNull { info ->
-            val ids = manager.getAppWidgetIds(info.provider)
+            val ids = widgetIds(info.provider)
             if (ids.isEmpty()) null else info.provider to ids
         }
 }

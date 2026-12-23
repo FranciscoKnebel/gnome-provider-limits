@@ -1,6 +1,14 @@
+@file:UseSerializers(
+    ApiIntSerializer::class,
+    ApiLongSerializer::class,
+    ApiDoubleSerializer::class,
+    ApiBooleanSerializer::class,
+)
+
 package com.franciscoknebel.providerlimits.data.remote
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 interface VersionedResponse {
     val apiVersion: Int
@@ -98,6 +106,21 @@ data class MonitorDetail(
     val statusFields: List<String>,
     val panelFields: List<String>,
     val fields: List<SnapshotField>,
+)
+
+internal fun MonitorDetail.asSummary() = MonitorSummary(
+    id = id,
+    provider = provider,
+    displayName = displayName,
+    shortDisplayName = shortDisplayName,
+    enabled = enabled,
+    visibility = visibility,
+    status = status,
+    health = health,
+    lastUpdated = lastUpdated,
+    fromCache = fromCache,
+    lastError = lastError,
+    primary = primary,
 )
 
 @Serializable

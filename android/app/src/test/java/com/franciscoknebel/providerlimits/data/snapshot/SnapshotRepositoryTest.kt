@@ -1,22 +1,23 @@
 package com.franciscoknebel.providerlimits.data.snapshot
 
-import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.ApiErrorCode
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.ContractFixtures
-import com.franciscoknebel.providerlimits.data.remote.FakeProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
 import com.franciscoknebel.providerlimits.data.remote.InfoResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
-import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotHarness.Companion.appVersion
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotHarness.Companion.firstServer
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotHarness.Companion.firstTag
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotHarness.Companion.secondTag
+import com.franciscoknebel.providerlimits.data.snapshot.SnapshotHarness.Companion.usage
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -31,7 +32,7 @@ import org.junit.Test
 class SnapshotRepositoryTest {
     @Test
     fun noNetworkBeforeVisibilityAndGoodResponsesMoveFromLoadingToReadyToEmpty() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         runCurrent()
         assertEquals(UsageState.Loading, h.state.usage)
         assertEquals(0, h.api.validators.size)
@@ -39,6 +40,7 @@ class SnapshotRepositoryTest {
         h.repository.setVisible(true)
         runCurrent()
         val ready = h.state.usage as UsageState.Ready
+        assertEquals(1, h.widgetRedraws)
         assertEquals(usage.monitors, ready.snapshot.response.monitors)
         assertEquals(2_000L, ready.snapshot.clockSkewMillis)
         assertEquals(8_000L, ready.snapshot.untilReset(usage.serverTime + 10_000L, h.clock.wallTime() + 2_000L))
@@ -52,24 +54,59 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun backgroundingDuringASaveDoesNotRestoreAHiddenMonitorOnDisk() = runTest {
+        val h = SnapshotHarness(this)
+        h.repository.setVisible(true)
+        runCurrent()
+        val finish = CompletableDeferred<Unit>()
+        h.cache.beforeSave = { finish.await() }
+        val filtered = usage.copy(monitors = usage.monitors.drop(1))
+        h.api.result = ApiResult.Success(filtered, secondTag)
+        h.repository.refresh()
+        runCurrent()
+        assertEquals(filtered, h.state.usage.snapshot?.response)
+        h.repository.setVisible(false)
+        runCurrent()
+        finish.complete(Unit)
+        runCurrent()
+        assertEquals(filtered, h.cache.entry?.second?.response)
+    }
+
+    @Test
+    fun failedReplacementDoesNotLeaveHiddenReadingsForWidgets() = runTest {
+        val h = SnapshotHarness(this)
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        h.cache.beforeSave = { throw IOException() }
+        val filtered = usage.copy(monitors = usage.monitors.drop(1))
+        h.api.result = ApiResult.Success(filtered, secondTag)
+        assertEquals(WidgetRefreshResult.Retry, h.repository.refreshForWidget())
+        assertEquals(filtered, h.state.usage.snapshot?.response)
+        assertNull(h.cache.entry)
+        h.cache.beforeSave = {}
+        h.api.result = ApiResult.NotModified(secondTag)
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        assertEquals(filtered, h.cache.entry?.second?.response)
+    }
+
+    @Test
     fun widgetRefreshReadsAndUpdatesSharedCacheWithoutTheAppOpen() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         runCurrent()
         assertEquals(0, h.api.validators.size)
         assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         assertEquals(usage, h.cache.entry?.second?.response)
-        assertEquals(1, h.widgetRedraws)
+        assertEquals(0, h.widgetRedraws)
 
         h.api.result = ApiResult.Failure(ApiFailure.Network)
         assertEquals(WidgetRefreshResult.Retry, h.repository.refreshForWidget())
         assertEquals(usage, h.cache.entry?.second?.response)
         assertEquals(SnapshotProblem.Unreachable, h.cache.failure?.second?.problem)
-        assertEquals(2, h.widgetRedraws)
+        assertEquals(0, h.widgetRedraws)
     }
 
     @Test
     fun onlyAValidatedSnapshotCountsAsAWidgetRead() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         h.api.result = ApiResult.NotModified(null)
         assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
         h.api.result = ApiResult.Success(usage, "etag")
@@ -83,8 +120,8 @@ class SnapshotRepositoryTest {
     }
 
     @Test
-    fun widgetRefreshStopsAfterUnauthorizedAndRedrawsWithTheCacheCleared() = runTest {
-        val h = Harness(this)
+    fun widgetRefreshStopsAfterUnauthorizedWithTheCacheCleared() = runTest {
+        val h = SnapshotHarness(this)
         assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         h.api.result = ApiResult.Failure(ApiFailure.Http(401, HttpFailureKind.RePair, ApiErrorCode.Unauthorized, null))
         assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
@@ -92,19 +129,19 @@ class SnapshotRepositoryTest {
         assertEquals(UsageState.Unauthorized, h.state.usage)
         assertEquals(listOf(firstServer), h.revoked)
         assertNull(h.cache.entry)
-        assertEquals(2, h.widgetRedraws)
+        assertEquals(0, h.widgetRedraws)
         assertEquals(WidgetRefreshResult.Completed, h.repository.refreshForWidget())
         assertEquals(2, h.api.validators.size)
     }
 
     @Test
     fun widgetRefreshHonorsRetryAfterAcrossRepositoryRecreation() = runTest {
-        val initial = Harness(this)
+        val initial = SnapshotHarness(this)
         initial.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 120))
         assertEquals(WidgetRefreshResult.Retry, initial.repository.refreshForWidget())
         assertEquals(initial.clock.wallTime() + 120_000, initial.cache.failure?.second?.retryUntil)
 
-        val reopened = Harness(this, initial.cache)
+        val reopened = SnapshotHarness(this, initial.cache)
         advanceTimeBy(119_999)
         assertEquals(WidgetRefreshResult.Retry, reopened.repository.refreshForWidget())
         assertEquals(0, reopened.api.validators.size)
@@ -117,7 +154,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun widgetNetworkDeadlineKeepsThePreviousSnapshot() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         h.api.usageOverride = { CompletableDeferred<ApiResult<UsageResponse>>().await() }
         val start = currentTime
@@ -129,7 +166,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun settingsLoadsServerInfoAndAnUnauthorizedReadClearsTheSession() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         val info = ContractFixtures.decode("info", InfoResponse.serializer())
         h.api.about = ApiResult.Success(info, null)
         h.repository.setVisible(true)
@@ -160,7 +197,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun errorsWithoutSavedDataDistinguishUnreachableAndServerErrors() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         h.api.result = ApiResult.Failure(ApiFailure.Timeout)
         h.repository.setVisible(true)
         runCurrent()
@@ -184,7 +221,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun offlineStartKeepsCacheAnd304KeepsTheOriginalClockOffset() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         val saved = UsageSnapshot(usage, h.clock.wallTime() - 9_000, 1_200, firstTag)
         h.cache.entry = SnapshotIdentity(firstServer, appVersion) to saved
         runCurrent()
@@ -209,7 +246,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun revocationDropsTheSnapshotAndDoesNotRetryAfterForegroundOrRefresh() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         h.repository.setVisible(true)
         runCurrent()
         assertTrue(h.state.usage is UsageState.Ready)
@@ -234,7 +271,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun forgettingDuringWidgetRefreshPreventsLateDataFromReturning() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         runCurrent()
         h.repository.refreshForWidget()
         assertTrue(h.cache.entry != null)
@@ -254,7 +291,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun replacingDeviceCancelsRequestsAndNeverShowsItsPreviousSnapshot() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         h.repository.setVisible(true)
         runCurrent()
         assertTrue(h.state.usage is UsageState.Ready)
@@ -287,7 +324,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun retryAfterSurvivesManualRefreshAndResumingBeforeTheDeadline() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         h.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, ApiErrorCode.RateLimited, 45))
         h.repository.setVisible(true)
         runCurrent()
@@ -313,7 +350,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun pollingUsesTheConfiguredIntervalAndPausesInTheBackground() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         h.repository.setVisible(true)
         runCurrent()
         advanceTimeBy(29_999)
@@ -345,7 +382,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun detailUsesTheListSummaryWhileLoadingAndHidesThatSummaryOn404() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         h.repository.setVisible(true)
         runCurrent()
         val summary = usage.monitors.first()
@@ -387,7 +424,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun aMonitorRemovedFromUsageDoesNotKeepItsDetailAfterAReadFailure() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         h.api.detailOverride = { ApiResult.Success(response, null) }
         h.repository.setVisible(true)
@@ -420,7 +457,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun retryKeepsTheSavedDetailWarningUntilTheRequestSucceeds() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         h.api.detailOverride = { ApiResult.Success(response, null) }
         h.repository.setVisible(true)
@@ -444,7 +481,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun invalidRepliesAndAnHttpConflictKeepTheLastValidDetailUntilRecovery() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         h.api.detailOverride = { ApiResult.Success(response, null) }
         h.repository.setVisible(true)
@@ -489,8 +526,42 @@ class SnapshotRepositoryTest {
     }
 
     @Test
+    fun aNewWidgetReadingAndABackoffCannotMakeAnOldDetailCurrentOnResume() = runTest {
+        val h = SnapshotHarness(this)
+        val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
+        h.api.detailOverride = { ApiResult.Success(detail, null) }
+        runCurrent()
+        h.repository.selectMonitor(detail.monitor.id)
+        h.repository.setVisible(true)
+        runCurrent()
+        h.repository.setVisible(false)
+        runCurrent()
+        val first = usage.monitors.first()
+        val changed = first.copy(primary = checkNotNull(first.primary).copy(usedPercent = 87.5, remainingPercent = 12.5))
+        h.api.result = ApiResult.Success(usage.copy(monitors = listOf(changed)), secondTag)
+        assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
+        assertEquals(true, h.state.detail?.snapshot?.stale)
+        h.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 45))
+        h.repository.setVisible(true)
+        runCurrent()
+        assertEquals(true, h.state.detail?.snapshot?.stale)
+        assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
+        h.api.result = ApiResult.Success(usage, firstTag)
+        advanceTimeBy(45_000)
+        runCurrent()
+        assertEquals(false, h.state.detail?.snapshot?.stale)
+        h.repository.setVisible(false)
+        runCurrent()
+        advanceTimeBy(30_000)
+        h.api.detailOverride = { CompletableDeferred<ApiResult<MonitorResponse>>().await() }
+        h.repository.setVisible(true)
+        runCurrent()
+        assertEquals(true, h.state.detail?.snapshot?.stale)
+    }
+
+    @Test
     fun scheduledPollingRecoversTheOpenDetailAfterANetworkFailure() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         val id = usage.monitors.first().id
         h.repository.setVisible(true)
         runCurrent()
@@ -520,7 +591,7 @@ class SnapshotRepositoryTest {
 
     @Test
     fun scheduledDetailRefreshHonorsRetryAfterWithoutLosingTheSelection() = runTest {
-        val h = Harness(this)
+        val h = SnapshotHarness(this)
         val id = usage.monitors.first().id
         h.repository.setVisible(true)
         runCurrent()
@@ -544,104 +615,5 @@ class SnapshotRepositoryTest {
         assertEquals(2, h.api.validators.size)
         assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
         assertNull(h.state.detail?.problem)
-    }
-
-    private class Harness(scope: TestScope, val cache: TestCache = TestCache()) {
-        val servers = MutableStateFlow<PairedServer?>(firstServer)
-        val api = RecordingApi()
-        val alternate = RecordingApi()
-        var widgetRedraws = 0
-        val revoked = mutableListOf<PairedServer>()
-        val clock = object : SnapshotClock {
-            override fun wallTime() = usage.serverTime - 2_000 + scope.currentTime
-            override fun monotonicTime() = scope.currentTime
-        }
-        val repository = SnapshotRepository(
-            scope.backgroundScope,
-            servers,
-            { if (it == firstServer) api else alternate },
-            {
-                revoked += it
-                servers.value = null
-            },
-            cache,
-            appVersion,
-            clock,
-            onUsageChanged = { widgetRedraws++ },
-        )
-        val state get() = repository.state.value
-    }
-
-    private class RecordingApi : ProviderLimitsApi by FakeProviderLimitsApi() {
-        var result: ApiResult<UsageResponse> = ApiResult.Success(usage, firstTag)
-        var about: ApiResult<InfoResponse> = ApiResult.Failure(ApiFailure.InvalidResponse)
-        var infoReads = 0
-        val validators = mutableListOf<String?>()
-        val requestedDetails = mutableListOf<String>()
-        var usageOverride: (suspend () -> ApiResult<UsageResponse>)? = null
-        var detailOverride: (suspend () -> ApiResult<MonitorResponse>)? = null
-        override suspend fun info(etag: String?): ApiResult<InfoResponse> {
-            infoReads++
-            return about
-        }
-
-        override suspend fun usage(etag: String?): ApiResult<UsageResponse> {
-            validators += etag
-            return usageOverride?.invoke() ?: result
-        }
-
-        override suspend fun monitor(id: String, etag: String?): ApiResult<MonitorResponse> {
-            requestedDetails += id
-            return detailOverride?.invoke() ?: ApiResult.Failure(ApiFailure.InvalidResponse)
-        }
-
-    }
-
-    private class TestCache : SnapshotCache {
-        var entry: Pair<SnapshotIdentity, UsageSnapshot>? = null
-        var failure: Pair<SnapshotIdentity, StoredUsage>? = null
-        var beforeClear: suspend () -> Unit = {}
-
-        override suspend fun loadState(identity: SnapshotIdentity): StoredUsage {
-            if (entry?.first != identity) entry = null
-            if (failure?.first != identity) failure = null
-            return readState(identity)
-        }
-
-        override suspend fun readState(identity: SnapshotIdentity): StoredUsage {
-            val snapshot = entry?.takeIf { it.first == identity }?.second
-            val problem = failure?.takeIf { it.first == identity }?.second
-            return problem?.copy(snapshot = snapshot) ?: StoredUsage(snapshot)
-        }
-
-        override suspend fun save(identity: SnapshotIdentity, snapshot: UsageSnapshot) {
-            entry = identity to snapshot
-            failure = null
-        }
-
-        override suspend fun markFailure(identity: SnapshotIdentity, problem: SnapshotProblem, retryUntil: Long?) {
-            val previous = readState(identity)
-            failure = identity to StoredUsage(problem = problem, retryUntil = retryUntil ?: previous.retryUntil)
-        }
-
-        override suspend fun removeMonitor(identity: SnapshotIdentity, id: String) {
-            val previous = load(identity) ?: return
-            val response = previous.response
-            entry = identity to previous.copy(response = response.copy(monitors = response.monitors.filterNot { it.id == id }), etag = null)
-        }
-
-        override suspend fun clear() {
-            beforeClear()
-            entry = null
-            failure = null
-        }
-    }
-
-    private companion object {
-        val usage = ContractFixtures.decode("usage", MonitorsResponse.serializer())
-        val firstServer = PairedServer("test-server", "http://127.0.0.1:47821", "first", "Desktop")
-        const val appVersion = "0.1.0"
-        const val firstTag = "W/\"snapshot\""
-        const val secondTag = "W/\"snapshot-v2\""
     }
 }

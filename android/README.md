@@ -28,6 +28,10 @@ boundary. The detail screen provides the live countdown. This avoids adding
 a timer or changing the background schedule. See the
 [widget guide](../api/remote-monitoring.md#add-a-home-screen-widget).
 
+Restoring an existing pairing on process startup restores periodic work.
+Only an explicit trigger or a change in pairing requests an immediate read.
+The shared 30-second manual cooldown survives process restarts.
+
 For opt-in, device-side scheduling and submission evidence, see the
 [widget trial procedure](../api/widget-trial.md). It adds no timer or worker.
 
@@ -86,9 +90,13 @@ Android Keystore. The pairing record is excluded from cloud backup and device
 transfer. A 401 clears the matching pairing and returns to Setup.
 
 The most recent usage snapshot is saved locally for offline viewing, up to
-512 KiB. It is marked stale until revalidated. The cache is tied to the paired
-device and the app version and is removed when the pairing changes or the
-server is forgotten. When opening a Monitor, the detail screen can show
+512 KiB including metadata. It is marked stale until revalidated. Larger
+responses can appear in the app, but both widgets show a size warning
+instead of a previous reading. Turn off **Show on mobile** for some
+Monitors and refresh to save a smaller snapshot.
+
+The cache is tied to the paired device and the app version. Changing the
+pairing or forgetting the server removes the saved snapshot. When opening a Monitor, the detail screen can show
 the saved list summary until the detail arrives. Each reading uses the clock
 offset from its own response. If the desktop omits the update time, a cached
 reading shows when the phone received it. A failed detail refresh, including

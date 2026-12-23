@@ -8,7 +8,6 @@ import java.security.GeneralSecurityException
 import java.security.ProviderException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
-import kotlin.math.abs
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
@@ -68,7 +67,7 @@ class HttpProviderLimitsApi(
         get("monitors", etag, MonitorsResponse.serializer())
 
     override suspend fun monitor(id: String, etag: String?): ApiResult<MonitorResponse> {
-        if (!monitorId.matches(id)) return ApiResult.Failure(ApiFailure.InvalidRequest)
+        if (!isMonitorId(id)) return ApiResult.Failure(ApiFailure.InvalidRequest)
         return get("monitors/$id", etag, MonitorResponse.serializer())
     }
 
@@ -157,15 +156,7 @@ class HttpProviderLimitsApi(
                 val body = response.body.readBounded(MAX_RESPONSE_BYTES) ?: return ApiResult.Failure(ApiFailure.InvalidResponse)
                 val value = apiJson.decodeFromString(serializer, body)
                 if (value.apiVersion != 1) return ApiResult.Failure(ApiFailure.UnsupportedVersion)
-                if (value is MonitorsResponse) {
-                    val ids = mutableSetOf<String>()
-                    for (monitor in value.monitors) {
-                        if (!monitorId.matches(monitor.id) || !ids.add(monitor.id) || !monitor.primary.isValid()) {
-                            return ApiResult.Failure(ApiFailure.InvalidResponse)
-                        }
-                    }
-                }
-                if (value is MonitorResponse && !value.monitor.primary.isValid()) {
+                if (value is SnapshotResponse && !value.isValidSnapshot(response.request.url.pathSegments.last())) {
                     return ApiResult.Failure(ApiFailure.InvalidResponse)
                 }
                 ApiResult.Success(value, etag)
@@ -181,10 +172,6 @@ class HttpProviderLimitsApi(
             sink.write(bytes)
         }
     }
-
-    private companion object {
-        val monitorId = Regex("[A-Za-z0-9_-]{1,1007}")
-    }
 }
 
 private const val MAX_RESPONSE_BYTES = 1_048_576L
@@ -194,12 +181,6 @@ private fun ResponseBody.readBounded(limit: Long): String? {
     if (contentLength() > limit || source().request(limit + 1)) return null
     return string()
 }
-
-private fun PrimaryField?.isValid(): Boolean =
-    this == null || (
-        usedPercent in 0.0..100.0 && remainingPercent in 0.0..100.0 &&
-            abs(usedPercent + remainingPercent - 100.0) <= 1e-9
-        )
 
 private fun usableETag(value: String): Boolean {
     if (value.length > 1024) return false

@@ -76,11 +76,7 @@ class AppContainer(context: Context) {
         }
         appScope.launch {
             pairing.restoreNotice()
-            var previous: PairedServer? = null
-            pairingStore.pairingState.distinctUntilChanged().retryPreferenceReads().collect { state ->
-                widgets.pairingChanged(previous, state.server)
-                previous = state.server
-            }
+            widgets.observePairing()
         }
     }
 

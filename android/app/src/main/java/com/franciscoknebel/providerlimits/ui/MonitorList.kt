@@ -55,41 +55,9 @@ internal fun SnapshotList(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (usage) {
-                UsageState.Loading -> item {
-                    val label = stringResource(R.string.monitors_loading)
-                    CircularProgressIndicator(Modifier.semantics { contentDescription = label })
-                }
-                UsageState.Unauthorized -> item {
-                    ListNotice(R.string.pairing_revoked)
-                }
-                is UsageState.Stale -> item {
-                    ListNotice(
-                        title = R.string.monitors_stale,
-                        message = usage.lastError?.message() ?: R.string.snapshot_stale,
-                        timestamp = usage.snapshot.fetchedAt,
-                        onRetry = onRefresh,
-                    )
-                }
-                is UsageState.Unreachable -> item {
-                    ListNotice(usage.reason.message(), onRetry = onRefresh)
-                }
-                is UsageState.ServerError -> item {
-                    ListNotice(usage.reason.message(), onRetry = onRefresh)
-                }
-                is UsageState.Ready, is UsageState.Empty -> Unit
-            }
-            if (snapshot != null && monitors.isEmpty()) {
-                item {
-                    ListNotice(
-                        title = R.string.monitors_empty,
-                        message = if (snapshot.response.monitors.isEmpty()) {
-                            R.string.monitors_empty_instruction
-                        } else {
-                            R.string.monitors_disabled_instruction
-                        },
-                    )
-                }
+            if (usage !is UsageState.Ready) item { UsageNotice(usage, onRefresh) }
+            if (snapshot != null && snapshot.response.monitors.isNotEmpty() && monitors.isEmpty()) {
+                item { ListNotice(R.string.monitors_empty, R.string.monitors_disabled_instruction) }
             }
             if (snapshot != null) {
                 items(items = monitors, key = { it.id }) { monitor ->
@@ -101,7 +69,28 @@ internal fun SnapshotList(
 }
 
 @Composable
-private fun ListNotice(
+internal fun UsageNotice(usage: UsageState, onRetry: () -> Unit) {
+    when (usage) {
+        UsageState.Loading -> {
+            val label = stringResource(R.string.monitors_loading)
+            CircularProgressIndicator(Modifier.semantics { contentDescription = label })
+        }
+        UsageState.Unauthorized -> ListNotice(R.string.pairing_revoked)
+        is UsageState.Stale -> ListNotice(
+            title = R.string.monitors_stale,
+            message = usage.lastError?.message() ?: R.string.snapshot_stale,
+            timestamp = usage.snapshot.fetchedAt,
+            onRetry = onRetry,
+        )
+        is UsageState.Unreachable -> ListNotice(usage.reason.message(), onRetry = onRetry)
+        is UsageState.ServerError -> ListNotice(usage.reason.message(), onRetry = onRetry)
+        is UsageState.Empty -> ListNotice(R.string.monitors_empty, R.string.monitors_empty_instruction, onRetry = onRetry)
+        is UsageState.Ready -> Unit
+    }
+}
+
+@Composable
+internal fun ListNotice(
     @StringRes title: Int,
     @StringRes message: Int? = null,
     timestamp: Long? = null,

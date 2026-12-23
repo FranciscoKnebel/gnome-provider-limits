@@ -379,6 +379,10 @@ class MonitorListWidgetTest {
     fun emptyRevokedAndOfflinePlaceholdersOfferAnAppAction() {
         instrumentation.runOnMainSync {
             assertPlaceholder(snapshot.copy(rows = emptyList()), R.string.monitors_empty, R.string.widget_open_app)
+            assertPlaceholder(
+                WidgetSnapshot.Unavailable(SnapshotProblem.SnapshotTooLarge),
+                R.string.snapshot_too_large, R.string.widget_open_app,
+            )
             assertPlaceholder(WidgetSnapshot.Revoked, R.string.widget_revoked, R.string.widget_pair_again)
             assertPlaceholder(
                 WidgetSnapshot.Unavailable(SnapshotProblem.Unreachable),

@@ -10,8 +10,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.doubleOrNull
 
 @Serializable(with = FieldValueSerializer::class)
 sealed interface FieldValue {
@@ -29,8 +27,8 @@ internal object FieldValueSerializer : KSerializer<FieldValue> {
             ?: throw SerializationException("Expected a scalar field value")
         if (value === JsonNull) return FieldValue.Null
         if (value.isString) return FieldValue.Text(value.content)
-        value.booleanOrNull?.let { return FieldValue.Boolean(it) }
-        value.doubleOrNull?.takeIf(Double::isFinite)?.let { return FieldValue.Number(it) }
+        value.content.toBooleanStrictOrNull()?.let { return FieldValue.Boolean(it) }
+        value.content.jsonDoubleOrNull()?.let { return FieldValue.Number(it) }
         throw SerializationException("Invalid field value")
     }
 

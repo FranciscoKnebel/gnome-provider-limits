@@ -1,6 +1,7 @@
 package com.franciscoknebel.providerlimits.ui
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,13 @@ import com.franciscoknebel.providerlimits.widgets.WidgetLaunch
 import com.franciscoknebel.providerlimits.widgets.configuredMonitorFor
 import com.franciscoknebel.providerlimits.widgets.widgetKind
 import java.io.IOException
+
+// Navigation's default StringType treats the valid Monitor ID "null" as a missing value.
+internal val monitorIdType: NavType<String> = object : NavType<String>(isNullableAllowed = false) {
+    override fun put(bundle: Bundle, key: String, value: String) = bundle.putString(key, value)
+    override fun get(bundle: Bundle, key: String) = bundle.getString(key)
+    override fun parseValue(value: String) = value
+}
 
 private enum class Destination(val route: String, @get:StringRes val title: Int) {
     Setup("setup", R.string.setup_title),
@@ -147,7 +155,7 @@ internal fun AppShell(showDisabled: Boolean, requestedWidget: WidgetLaunch? = nu
             }
             composable(
                 Destination.Detail.route,
-                arguments = listOf(navArgument("monitorId") { type = NavType.StringType }),
+                arguments = listOf(navArgument("monitorId") { type = monitorIdType }),
             ) { detailEntry ->
                 val id = detailEntry.arguments?.getString("monitorId") ?: return@composable
                 SnapshotDetail(

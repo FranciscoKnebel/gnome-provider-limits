@@ -47,9 +47,6 @@ internal fun widgetKind(context: Context, id: Int): WidgetKind? {
     }
 }
 
-internal fun WidgetConfiguration.matches(server: PairedServer): Boolean =
-    serverId == server.serverId && deviceId == server.deviceId
-
 internal fun WidgetConfiguration?.configuredMonitorFor(
     server: PairedServer,
     kind: WidgetKind = WidgetKind.Single,

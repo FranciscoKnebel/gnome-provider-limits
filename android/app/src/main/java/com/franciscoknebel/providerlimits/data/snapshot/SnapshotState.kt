@@ -47,12 +47,14 @@ enum class SnapshotProblem {
     RateLimited,
     NotFound,
     AlreadyRefreshing,
+    SnapshotTooLarge,
 }
 
 data class DetailSnapshot(
     val monitor: MonitorDetail,
     val fetchedAt: Long,
     val clockSkewMillis: Long,
+    val stale: Boolean = false,
 )
 
 data class DetailState(
