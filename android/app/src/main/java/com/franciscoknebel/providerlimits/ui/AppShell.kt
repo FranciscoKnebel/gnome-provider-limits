@@ -136,7 +136,11 @@ fun AppShell(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
                 arguments = listOf(navArgument("monitorId") { type = NavType.StringType }),
             ) { detailEntry ->
                 val id = detailEntry.arguments?.getString("monitorId") ?: return@composable
-                SnapshotDetail(id, repositoryState.detail.takeIf { repositoryState.server == activeServer })
+                SnapshotDetail(
+                    id = id,
+                    state = if (activeServer == null) RepositoryState() else repositoryState,
+                    onRefresh = snapshots::refresh,
+                )
             }
             composable(Destination.Settings.route) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {

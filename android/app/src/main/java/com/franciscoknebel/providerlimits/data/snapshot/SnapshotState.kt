@@ -39,6 +39,7 @@ enum class SnapshotProblem {
     CredentialsUnavailable,
     RateLimited,
     NotFound,
+    AlreadyRefreshing,
 }
 
 data class DetailState(
@@ -47,6 +48,8 @@ data class DetailState(
     val monitor: MonitorDetail? = null,
     val loading: Boolean = true,
     val problem: SnapshotProblem? = null,
+    val clockSkewMillis: Long? = null,
+    val refreshing: Boolean = false,
 )
 
 @Serializable
@@ -59,8 +62,11 @@ data class UsageSnapshot(
     fun ageAt(localTime: Long): Long = (localTime - fetchedAt).coerceAtLeast(0)
 
     fun untilReset(resetAt: Long, localTime: Long): Long =
-        (resetAt - (localTime + clockSkewMillis)).coerceAtLeast(0)
+        untilServerReset(resetAt, localTime, clockSkewMillis)
 }
+
+internal fun untilServerReset(resetAt: Long, localTime: Long, clockSkewMillis: Long): Long =
+    (resetAt - (localTime + clockSkewMillis)).coerceAtLeast(0)
 
 interface SnapshotClock {
     fun wallTime(): Long

@@ -1113,3 +1113,35 @@ msgstr ""
 #: android/app/src/main/res/values/strings.xml:66
 msgid "Unknown Provider"
 msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:67
+msgid "Loading Monitor details"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:69
+msgid "Already refreshing. Try again shortly."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:70
+msgid "This Monitor is disabled in the GNOME extension."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:73
+msgid "Show not applicable"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:74
+msgid "Not applicable"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:75
+msgid "No fields available"
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:76
+msgid "Some fields are unavailable."
+msgstr ""
+
+#: android/app/src/main/res/values/strings.xml:68
+msgid "Refresh snapshot"
+msgstr ""

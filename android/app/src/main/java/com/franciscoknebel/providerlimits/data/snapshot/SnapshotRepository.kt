@@ -4,6 +4,7 @@ import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
+import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
 import com.franciscoknebel.providerlimits.data.remote.ProviderLimitsApi
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import java.io.IOException
@@ -174,8 +175,17 @@ class SnapshotRepository(
             current.copy(
                 usage = usage,
                 detail = current.detail?.let { detail ->
-                    if (detail.problem == SnapshotProblem.NotFound) detail
-                    else detail.copy(summary = snapshot.response.monitors.firstOrNull { it.id == detail.monitorId })
+                    val summary = snapshot.response.monitors.firstOrNull { it.id == detail.monitorId }
+                    when {
+                        detail.problem == SnapshotProblem.NotFound -> detail
+                        summary == null && (detail.monitor != null || detail.summary != null) -> detail.copy(
+                            summary = null,
+                            monitor = null,
+                            problem = SnapshotProblem.NotFound,
+                            clockSkewMillis = null,
+                        )
+                        else -> detail.copy(summary = summary)
+                    }
                 },
             )
         }
@@ -207,33 +217,50 @@ class SnapshotRepository(
                 monitor = previous?.monitor,
                 loading = previous?.monitor == null,
                 problem = if (hidden) SnapshotProblem.NotFound else null,
+                clockSkewMillis = previous?.clockSkewMillis,
+                refreshing = true,
             ))
         }
 
-        request(session, fetch = { session.api.monitor(monitorId) }) { result ->
-            mutableState.update { current ->
-                val detail = current.detail ?: return@update current
-                val updated = when (result) {
-                    is ApiResult.Success -> {
-                        if (result.value.monitor.id == monitorId) detail.copy(
-                            monitor = result.value.monitor,
-                            problem = null,
-                        )
-                        else detail.copy(monitor = null, problem = SnapshotProblem.InvalidResponse)
-                    }
-                    is ApiResult.Failure -> {
-                        val problem = result.error.toProblem()
-                        detail.copy(
-                            summary = detail.summary.takeUnless { problem == SnapshotProblem.NotFound },
-                            monitor = detail.monitor.takeUnless { problem == SnapshotProblem.NotFound },
-                            problem = problem,
-                        )
-                    }
-                    is ApiResult.NotModified -> detail.copy(monitor = null, problem = SnapshotProblem.InvalidResponse)
+        try {
+            request(session, fetch = { session.api.monitor(monitorId) }) { result ->
+                mutableState.update { current ->
+                    val detail = current.detail ?: return@update current
+                    current.copy(detail = detail.withResult(result, clock.wallTime()))
                 }
-                current.copy(detail = updated.copy(loading = false))
+            }
+        } finally {
+            mutableState.update { current ->
+                val detail = current.detail
+                if (detail?.monitorId == monitorId) {
+                    current.copy(detail = detail.copy(loading = false, refreshing = false))
+                } else {
+                    current
+                }
             }
         }
+    }
+
+    private fun DetailState.withResult(result: ApiResult<MonitorResponse>, now: Long): DetailState = when (result) {
+        is ApiResult.Success -> {
+            if (result.value.monitor.id == monitorId) copy(
+                monitor = result.value.monitor,
+                problem = null,
+                clockSkewMillis = result.value.serverTime - now,
+            )
+            else copy(monitor = null, problem = SnapshotProblem.InvalidResponse, clockSkewMillis = null)
+        }
+        is ApiResult.Failure -> {
+            val problem = result.error.toProblem()
+            val hidden = problem == SnapshotProblem.NotFound
+            copy(
+                summary = summary.takeUnless { hidden },
+                monitor = monitor.takeUnless { hidden },
+                problem = problem,
+                clockSkewMillis = clockSkewMillis.takeUnless { hidden },
+            )
+        }
+        is ApiResult.NotModified -> copy(monitor = null, problem = SnapshotProblem.InvalidResponse, clockSkewMillis = null)
     }
 
     private suspend fun <T> request(
@@ -301,9 +328,10 @@ private fun ApiFailure.toProblem(): SnapshotProblem = when (this) {
     ApiFailure.InvalidRequest, ApiFailure.InvalidResponse -> SnapshotProblem.InvalidResponse
     ApiFailure.UnsupportedVersion -> SnapshotProblem.IncompatibleVersion
     ApiFailure.CredentialUnavailable -> SnapshotProblem.CredentialsUnavailable
-    is ApiFailure.Http -> when (kind) {
-        HttpFailureKind.RateLimited -> SnapshotProblem.RateLimited
-        HttpFailureKind.NotFound -> SnapshotProblem.NotFound
+    is ApiFailure.Http -> when {
+        status == 409 -> SnapshotProblem.AlreadyRefreshing
+        kind == HttpFailureKind.RateLimited -> SnapshotProblem.RateLimited
+        kind == HttpFailureKind.NotFound -> SnapshotProblem.NotFound
         else -> SnapshotProblem.ServerError
     }
 }

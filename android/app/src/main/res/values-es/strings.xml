@@ -64,4 +64,14 @@
     <string name="monitors_provider_cursor">Cursor</string>
     <string name="monitors_provider_google">Google</string>
     <string name="monitors_provider_unknown">Proveedor desconocido</string>
+    <string name="detail_loading">Cargando los detalles del monitor</string>
+    <string name="detail_refresh">Actualizar datos</string>
+    <string name="detail_already_refreshing">Ya se está actualizando. Vuelve a intentarlo en breve.</string>
+    <string name="detail_disabled_message">Este monitor está desactivado en la extensión de GNOME.</string>
+    <string name="detail_limits">Límites</string>
+    <string name="detail_telemetry">Telemetría</string>
+    <string name="detail_show_not_applicable">Mostrar campos no aplicables</string>
+    <string name="detail_not_applicable">No aplicable</string>
+    <string name="detail_no_fields">No hay campos disponibles</string>
+    <string name="detail_partial_message">Algunos campos no están disponibles.</string>
 </resources>

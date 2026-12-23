@@ -64,4 +64,14 @@
     <string name="monitors_provider_cursor">Cursor</string>
     <string name="monitors_provider_google">Google</string>
     <string name="monitors_provider_unknown">Unknown Provider</string>
+    <string name="detail_loading">Loading Monitor details</string>
+    <string name="detail_refresh">Refresh snapshot</string>
+    <string name="detail_already_refreshing">Already refreshing. Try again shortly.</string>
+    <string name="detail_disabled_message">This Monitor is disabled in the GNOME extension.</string>
+    <string name="detail_limits">Limits</string>
+    <string name="detail_telemetry">Telemetry</string>
+    <string name="detail_show_not_applicable">Show not applicable</string>
+    <string name="detail_not_applicable">Not applicable</string>
+    <string name="detail_no_fields">No fields available</string>
+    <string name="detail_partial_message">Some fields are unavailable.</string>
 </resources>
