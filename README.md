@@ -1,57 +1,62 @@
-# gnome-provider-limits
+# Provider Limits
 
 [![CI](https://img.shields.io/github/actions/workflow/status/FranciscoKnebel/gnome-provider-limits/ci.yml?branch=main&label=CI&logo=github)](https://github.com/FranciscoKnebel/gnome-provider-limits/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/FranciscoKnebel/gnome-provider-limits/gh-pages/coverage.json)](https://github.com/FranciscoKnebel/gnome-provider-limits/actions/workflows/ci.yml)
-[![GNOME Shell](https://img.shields.io/badge/GNOME_Shell-45-51-4a86cf)](https://extensions.gnome.org)
+[![GNOME Shell](https://img.shields.io/badge/GNOME_Shell-45--51-4a86cf)](https://extensions.gnome.org)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-GNOME Shell extension that displays usage limits for Codex, Claude, OpenCode Go, Grok/SuperGrok, Cursor, and Google (Gemini / Antigravity) in your top bar. It reads usage from existing sign-ins, local state, and official CLIs.
+See how much of your AI coding allowance you have used and when it resets.
+Provider Limits puts Codex, Claude, OpenCode Go, Grok/SuperGrok, Cursor and
+Google (Gemini / Antigravity) in the GNOME top bar. The optional, experimental
+Android Client shows the same readings on your phone and home screen.
 
-> Note: The extension is in active development. If you rely on it daily, test new versions before updating.
-
----
-
-## Motivation
-
-AI coding CLIs enforce session and weekly rate limits that reset at unpredictable times. Checking your usage usually requires running a CLI command or opening a provider dashboard, which interrupts your work.
-
-This extension reads the local files and SQLite databases that providers already save on your machine, such as authentication tokens or credentials files. It shows this data in a compact top-bar indicator and an expandable dropdown panel. The extension does not perform external authentication or send tokens to third parties. It only reads what is already stored locally.
+[Install for GNOME](#installation) ·
+[Website](https://gnome-provider-limits.franciscoknebel.com/) ·
+[Pair an Android phone](api/remote-monitoring.md) ·
+[Remote API](api/README.md)
 
 ## Features
 
-- Monitor Codex, Claude, OpenCode Go, Grok/SuperGrok, Cursor, and Google in a single status bar indicator.
-- Use the compact top bar indicator for quick updates, or click to open the dropdown panel for full details.
-- Choose which fields appear in each zone and arrange their order, customized per provider.
-- Save resources with adaptive polling: updates run every 10 seconds during active usage and slow to 120 seconds once readings stabilize.
-- Rely on fallback chains: readers try the best source first (like OAuth APIs) and fall back to local disk files or CLIs.
-- Protect credentials: the extension reads tokens and cookies fresh on each update and discards them immediately.
-- Translate easily: the interface supports multiple languages.
+- Pick a few Fields for the Status Bar and open the Panel for the rest.
+  Choose Pills, Gauges or Compact for the Status Bar and Gauges, Cards or
+  Compact for the Panel.
+- Create multiple Monitors for a Provider. Give each one its own name,
+  data source where supported, Field order and Visibility.
+- Reuse existing sign-ins. Depending on the Provider, the extension reads
+  local state, queries first-party endpoints or runs the official CLI.
+  Readers discard Provider tokens and cookies after each Refresh.
+- Follow changing usage with a 10-second Refresh interval by default.
+  Once readings stabilize, the default interval rises to 120 seconds.
+- Follow the system language or choose another language in Preferences.
 
-## Mobile app and Remote API (planned)
+## Mobile app and Remote API
 
-A companion Android app and home screen widgets are planned. The extension will
-expose a read-only HTTP API only as an extra opt-in: the server starts only
-after you grant permission in the new **Mobile** tab of the extension
-preferences. When the option is off, no server, pairing code or device
-credential exists.
+The experimental [Android Client](android/README.md) supports Android 8 and
+later. It needs a running GNOME session with a build that includes the
+**Mobile** tab. See the [build instructions](android/README.md#build-and-test)
+and [release status](api/mobile-review.md#release-status-and-follow-ups)
+before testing. When a signed release is available,
+[verify the APK](android/README.md#verify-a-download-or-upgrade) before
+installing or upgrading.
 
-The default is off and loopback-only. Choosing the local network is a separate
-explicit step. The API never exposes provider credentials, cookies or raw
-payloads. The phone can only read the snapshot that the extension already
-refreshes; it cannot register providers, change configuration or trigger a
-provider refresh.
+- Open a Monitor for its Fields, health and live reset countdown. Pull down
+  to fetch the latest snapshot. Only GNOME can change Monitor settings or
+  start a Provider Refresh. Provider credentials stay out of the Remote API.
+- Add a [home-screen widget](api/remote-monitoring.md#add-a-home-screen-widget)
+  for one Monitor or a list of two to six. The widgets share a Widget Snapshot.
+  Tap a row for details. The list’s **Update** action fetches the desktop snapshot.
+- Check each Monitor’s timestamp. A recent fetch can contain an older reading.
+  The app and widgets flag saved readings when the desktop is unreachable.
 
-Pairing is QR-only. The Mobile tab generates a single-use code valid for 120
-seconds, and the app exchanges it for its own device token. You can revoke each
-device and choose which Monitors are visible to the phone in the same tab.
-
-Tracking: [#103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103).
+See [Experimental mobile access](#experimental-mobile-access) for setup and
+revocation. [Issue #103](https://github.com/FranciscoKnebel/gnome-provider-limits/issues/103)
+tracks the remaining validation and release work.
 
 ## Provider support
 
 | Provider         | Limit fields                                                                                       | Telemetry fields                                                | Data source                                                                                                                          |
 | ---------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Codex            | Used % (5h), Used % (weekly), Reset at, Limit reached                                              | Plan type                                                       | OAuth API (`chatgpt.com`), SQLite disk fallback (`~/.codex/logs_2.sqlite`)                                                           |
+| Codex            | Used % (5h), Used % (weekly), Reset at, Limit reached, Reset Credits and expiry                    | Plan type                                                       | OAuth API (`chatgpt.com`), SQLite disk fallback (`~/.codex/logs_2.sqlite`)                                                           |
 | Claude           | Used % (session 5h), Used % (weekly), Used % (Sonnet), Used % (Opus), Reset at                     | Extra usage status                                              | OAuth API (`api.anthropic.com`), CLI PTY fallback                                                                                    |
 | OpenCode Go      | Used % (rolling 5h), Used % (weekly), Used % (monthly), Reset at, Limit reached                    | Total cost, Sessions count                                      | Usage API (`opencode.ai/zen/go/v1/usage`), SQLite telemetry (`~/.local/share/opencode/opencode.db`)                                  |
 | Grok / SuperGrok | Used % (credits), Remaining % (credits), Reset at (credits)                                        | Purchased credits (USD), Shared subscription credits, Plan type | Grok subscription credits API (`cli-chat-proxy.grok.com`), login from `~/.grok/auth.json`                                            |
@@ -64,35 +69,50 @@ the files or environment variables the extension reads.
 
 ## Requirements
 
-- GNOME Shell versions 45 to 51
-- Node.js 22 or newer (required only for building)
-- glib-compile-schemas (from libglib2.0-dev-bin or equivalent package)
-- gnome-extensions CLI (included with GNOME Shell)
-- Python 3 at runtime (uses the standard library to execute the SQLite helper)
+The extension supports GNOME Shell 45 to 51. The SQLite Helper uses
+Python 3 and its standard library.
+
+To build the extension, install Node.js 22 or newer, `glib-compile-schemas`,
+GNU `msgfmt` (gettext) and `zip`. Local installation uses `gnome-extensions`.
 
 ## Installation
+
+[Install the released extension](#from-a-release) for desktop use.
+To test Mobile, [build the extension](#from-source) and the
+[Android Client](android/README.md#build-and-test) from the same checkout
+with the **Mobile** tab. If you already have that checkout, start at `npm ci` in its root.
 
 ### From source
 
 ```bash
 git clone https://github.com/FranciscoKnebel/gnome-provider-limits.git
 cd gnome-provider-limits
+```
+
+For experimental Mobile access, check that the clone includes `android/gradlew`
+and `src/ui/prefs/mobile-page.ts`. If either is missing, select the
+[Mobile preview](https://github.com/FranciscoKnebel/gnome-provider-limits/tree/22a2153b268f1fe79dad4b7bf8fadc01d805013f)
+in the fresh clone before building both components.
+
+```bash
+git fetch origin 22a2153b268f1fe79dad4b7bf8fadc01d805013f
+git switch --detach FETCH_HEAD
+```
+
+Install the extension from the repository root.
+
+```bash
 npm ci
-npm run build
-npm run schema:compile
 npm run install:local
 gnome-extensions enable gnome-provider-limits@franciscoknebel.com
 ```
 
-After installing, restart your GNOME Shell (press `Alt+F2`, type `r`, and hit Enter) or log out and log back in. Configure the settings using the Extensions app or by running:
-
-```bash
-gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
-```
+If GNOME Shell has not picked up the installation, log out and back in,
+then enable Provider Limits in the Extensions app.
 
 ### From a release
 
-Download the `.shell-extension.zip` file from the [releases page](https://github.com/FranciscoKnebel/gnome-provider-limits/releases), then install and enable it:
+Download the `.shell-extension.zip` file from the [latest GNOME release](https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest). Run these commands from the download directory.
 
 ```bash
 gnome-extensions install --force gnome-provider-limits@franciscoknebel.com.shell-extension.zip
@@ -107,14 +127,39 @@ Open the extension preferences using the Extensions app or the command line:
 gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
 ```
 
-From there you can:
-
-- Toggle each provider on or off.
-- Reorder the providers as they appear in the top bar.
-- Choose which fields show up in the status bar and the dropdown panel.
+- Enable, disable and reorder Monitors. Choose whether each appears in both
+  the Status Bar and Panel or only in the Panel.
+- Select and order Fields for each surface, then customize the full and short names.
 - Set the executable path for Claude or Google, or the authentication file for Grok or Cursor.
-- Customize the display names and short labels.
-- Set the interface language (defaults to your system locale).
+- Set the interface language and the short and long Refresh intervals.
+
+### Experimental mobile access
+
+The Remote API is off by default. **This computer only** binds to IPv4
+loopback. **Local network** listens on all IPv4 interfaces over unencrypted
+HTTP. Anyone who can observe the connection can read usage and device
+credentials. **Use a trusted LAN or restrict access to a VPN.** The pairing
+address tells the phone where to connect and does not restrict the listener.
+
+1. In the **Mobile** tab, review Monitor names and **Show on mobile**.
+   Mobile Visibility defaults to on for each Monitor and applies to every
+   paired device, independently of desktop Visibility.
+2. Turn on **Enable Mobile server**, choose **Local network** and select a
+   **Pairing address** the phone can reach. Check **Server status**.
+3. Select **Generate pairing QR**. On Android, tap **Scan QR code**, verify
+   the desktop address and select **Pair device**. Each Pairing Code works
+   once and expires after 120 seconds.
+
+GNOME stores a token digest for each paired device. Turning the server off
+cancels a pending QR and preserves pairings. **Revoke** blocks the device’s next
+request. An offline phone can retain an older snapshot. **Forget server**
+on Android clears its local pairing, saved data and widget associations.
+Revoke access separately on GNOME.
+
+See the [illustrated setup guide](api/remote-monitoring.md) for firewall
+rules and troubleshooting, the [security notes](SECURITY.md#mobile-remote-api)
+for credential handling and the [end-to-end report](api/mobile-e2e.md)
+for tested devices and networks.
 
 ### Provider dependencies
 
@@ -300,18 +345,30 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and guidelin
 
 ### Landing page
 
-The GitHub Pages site lives in `pages/` and is deployed by the `gh-pages` job
-in `.github/workflows/ci.yml`. Preview it locally:
+The [website](https://gnome-provider-limits.franciscoknebel.com/) uses static
+HTML and CSS. From the repository root, preview it at
+`http://127.0.0.1:4000/` and reload after edits.
+
+```bash
+python3 -m http.server 4000 --bind 127.0.0.1 --directory pages
+```
+
+The `gh-pages` job in [.github/workflows/ci.yml](.github/workflows/ci.yml)
+copies `pages/` to the publishing branch on pushes to `main`. To check the
+GitHub Pages build with Jekyll, stop the preview and run these commands
+from the repository root.
 
 ```bash
 cd pages
-bundle install              # first run only
-./bin/serve                # http://127.0.0.1:4000
+bundle install
+./bin/build
+./bin/serve
 ```
 
-`bin/serve` preloads `ruby_compat.rb`, a no-op shim that lets jekyll 3.9
-(`github-pages`) render on Ruby 3.2+ (production runs Ruby 3.1, where it is a
-no-op).
+The examples use illustrative readings. All assets load locally, including
+Newsreader and DM Sans from [Fontsource](https://fontsource.org/),
+[Lobe Icons](https://github.com/lobehub/lobe-icons) for the Providers and
+GitHub, and [Simple Icons](https://simpleicons.org/) for GNOME and Android.
 
 ## Project structure
 
@@ -330,12 +387,16 @@ src/
 │   ├── cursor.ts
 │   └── google.ts
 ├── helpers/             # Subprocess wrappers, SQLite helpers, and HTTP requests
-├── ui/                  # Status bar indicator and dropdown panel components
+├── ui/                  # Status Bar, Panel and preferences
+├── server/              # Opt-in Remote API and Monitor snapshots
+├── qr/                  # Pairing QR encoder
 ├── schemas/             # GSettings XML schemas
 ├── po/                  # Translation files (POTFILES.in, en.po, pt_BR.po)
 ├── icons/               # Symbolic icons
 └── stylesheet.css       # Custom styles and status coloring
-tests/                   # Jasmine tests and mock fixtures
+android/                 # Android Client and home-screen widgets
+api/                     # Remote API contract, setup guide and validation reports
+tests/                   # Node, Jasmine and GJS tests and fixtures
 pages/                   # GitHub Pages website files
 ```
 
