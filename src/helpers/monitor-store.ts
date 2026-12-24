@@ -29,6 +29,7 @@ function readValues(settings: Gio.Settings): MonitorValues | null {
     provider,
     enabled: settings.get_boolean("enabled"),
     visibility,
+    mobileVisible: settings.get_boolean("mobile-visible"),
     displayName: settings.get_string("display-name"),
     shortDisplayName: settings.get_string("display-name-short"),
     authPath: settings.get_string("auth-path"),
@@ -43,6 +44,7 @@ function writeValues(settings: Gio.Settings, values: MonitorValues): void {
   settings.set_string("provider", values.provider);
   settings.set_boolean("enabled", values.enabled);
   settings.set_string("visibility", values.visibility);
+  settings.set_boolean("mobile-visible", values.mobileVisible);
   settings.set_string("display-name", values.displayName);
   settings.set_string("display-name-short", values.shortDisplayName);
   settings.set_string("auth-path", values.authPath);

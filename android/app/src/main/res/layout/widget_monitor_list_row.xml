@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_list_item"
+    android:importantForAccessibility="no"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <ImageView
+        android:id="@+id/widget_health"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_gravity="start|center_vertical"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_health_dot" />
+
+    <LinearLayout
+        android:id="@+id/widget_list_row"
+        android:background="?android:attr/selectableItemBackground"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="yes"
+        android:paddingStart="13dp"
+        android:paddingEnd="0dp"
+        android:minHeight="48dp"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:gravity="center_vertical"
+            android:importantForAccessibility="noHideDescendants"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/WidgetReadingLine"
+                android:id="@+id/widget_title"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/WidgetReadingLine"
+                android:id="@+id/widget_percent"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:gravity="center_vertical"
+            android:importantForAccessibility="noHideDescendants"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/WidgetReadingLine"
+                android:id="@+id/widget_row_updated"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:maxLines="2"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp" />
+
+            <ProgressBar
+                android:id="@+id/widget_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="0.45"
+                android:progressBackgroundTint="#7E83A2"
+                android:progressTint="#667AC0" />
+
+            <TextView
+                style="@style/WidgetReadingLine"
+                android:id="@+id/widget_reset"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:gravity="end|center_vertical"
+                android:maxLines="2"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

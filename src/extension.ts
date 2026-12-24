@@ -25,6 +25,8 @@ import { PROVIDER_FIELDS } from "./readers/fields.js";
 import { GoogleQuotaSources, GoogleReader } from "./readers/google.js";
 import { GrokReader } from "./readers/grok.js";
 import { OpenCodeReader } from "./readers/opencode.js";
+import { RemoteApiController } from "./server/controller.js";
+import type { SnapshotSource } from "./server/snapshot.js";
 import { PanelWidget } from "./ui/panel.js";
 import { StatusBarWidget } from "./ui/statusBar.js";
 import { viewContextFor } from "./ui/viewContext.js";
@@ -271,6 +273,26 @@ export const ProviderLimitsIndicator = GObject.registerClass(
       });
     }
 
+    snapshotSource(serverTime: number): SnapshotSource {
+      return {
+        monitors: this._monitors,
+        results: this._refresh.results,
+        lastRefreshAt: this._refresh.lastRefreshAt,
+        fieldDefs: PROVIDER_FIELDS,
+        serverTime,
+        locale: this._displayLocale(),
+        t: _,
+      };
+    }
+
+    private _displayLocale(): string {
+      return resolveLocale(
+        this._settings.get_string("language"),
+        GLib.getenv("LC_MESSAGES"),
+        GLib.getenv("LANG"),
+      );
+    }
+
     private _render(): void {
       if (this._destroyed) return;
       const view = viewContextFor(
@@ -278,11 +300,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
         this._readers,
         this._refresh.results,
         PROVIDER_FIELDS,
-        resolveLocale(
-          this._settings.get_string("language"),
-          GLib.getenv("LC_MESSAGES"),
-          GLib.getenv("LANG"),
-        ),
+        this._displayLocale(),
         _,
       );
       this._statusBar.render(view);
@@ -371,6 +389,7 @@ export default class ProviderLimitsExtension extends Extension {
     box: IndicatorBox;
   } | null = null;
   private _settings: Gio.Settings | null = null;
+  private _mobileController: RemoteApiController | null = null;
   private _positionChangedId = 0;
   private _startupLanguageChangedId = 0;
   private _enableGeneration = 0;
@@ -379,6 +398,11 @@ export default class ProviderLimitsExtension extends Extension {
     const settings = this.getSettings();
     this._selfHealLanguage(settings);
     this._settings = settings;
+    const mobileController = new RemoteApiController(settings, this.path, {
+      extensionVersion: this.metadata["version-name"] ?? String(this.metadata.version ?? "unknown"),
+      readSnapshot: (now) => this._mounted?.indicator.snapshotSource(now) ?? null,
+    });
+    this._mobileController = mobileController;
     const generation = ++this._enableGeneration;
     let languageChangedDuringStartup = false;
     this._startupLanguageChangedId = settings.connect("changed::language", () => {
@@ -395,6 +419,7 @@ export default class ProviderLimitsExtension extends Extension {
       settings.disconnect(this._startupLanguageChangedId);
       this._startupLanguageChangedId = 0;
       this._mountIndicator(resolveIndicatorBox(settings.get_string("status-bar-position")));
+      mobileController.start();
       this._positionChangedId = settings.connect("changed::status-bar-position", () => {
         if (generation !== this._enableGeneration || !this._mounted || !this._settings) return;
         const nextBox = resolveIndicatorBox(this._settings.get_string("status-bar-position"));
@@ -411,6 +436,8 @@ export default class ProviderLimitsExtension extends Extension {
         settings.disconnect(this._startupLanguageChangedId);
         this._startupLanguageChangedId = 0;
       }
+      mobileController.destroy();
+      this._mobileController = null;
       this._settings = null;
       logError("failed to initialize provider limits extension", error);
     });
@@ -454,6 +481,8 @@ export default class ProviderLimitsExtension extends Extension {
 
   override disable(): void {
     this._enableGeneration++;
+    this._mobileController?.destroy();
+    this._mobileController = null;
     if (this._settings && this._startupLanguageChangedId) {
       this._settings.disconnect(this._startupLanguageChangedId);
     }

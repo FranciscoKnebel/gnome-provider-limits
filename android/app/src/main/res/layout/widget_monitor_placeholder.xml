@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_surface"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="6dp">
+
+    <TextView
+        android:id="@+id/widget_title"
+        style="@style/WidgetReadingLine"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="2"
+        android:autoSizeMaxTextSize="15sp"
+        android:importantForAccessibility="no"
+        android:maxLines="6"
+        android:text="@string/widget_monitor"
+        android:textColor="#1C1D25"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_action"
+        style="@style/WidgetReadingLine"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:autoSizeMaxTextSize="13sp"
+        android:importantForAccessibility="no"
+        android:maxLines="2"
+        android:text="@string/widget_configure"
+        android:textColor="#495D92" />
+</LinearLayout>

@@ -20,7 +20,7 @@ export interface ResetPairing {
 export function deriveResetPairings(
   defs: readonly FieldDef[],
   result: ReaderResult,
-  views: readonly FieldView[],
+  views: readonly Pick<FieldView, "name" | "type" | "resetName">[],
   zoneFields: readonly string[],
   panelFields: readonly string[],
 ): ReadonlyMap<string, ResetPairing> {
@@ -63,7 +63,7 @@ function pairingValueText(
 ): string {
   return pairing.hasValue
     ? formatField({ type: "timestamp", value: pairing.value, zone, locale, t })
-    : "—";
+    : "\u2014";
 }
 
 /** The compact gauge reset slot, e.g. "↻ 1h (14:30)". */

@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "forbidden_origin",
+    "message": "Requests with an Origin header are forbidden."
+  }
+}

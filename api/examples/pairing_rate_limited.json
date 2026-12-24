@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "pairing_rate_limited",
+    "message": "Too many pairing attempts."
+  }
+}

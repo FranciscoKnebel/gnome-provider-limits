@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_surface"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="6dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="14"
+        android:importantForAccessibility="noHideDescendants">
+
+        <ImageView
+            android:id="@+id/widget_health"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_gravity="start|center_vertical"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_health_dot" />
+
+        <TextView
+            style="@style/WidgetReadingLine"
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginStart="14dp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:layout_marginTop="3dp"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/WidgetReadingLine"
+            android:id="@+id/widget_percent"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="21sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/WidgetReadingLine"
+            android:id="@+id/widget_remaining"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/widget_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="3dp"
+        android:importantForAccessibility="no"
+        android:progressBackgroundTint="#7E83A2"
+        android:progressTint="#667AC0" />
+
+    <TextView
+        style="@style/WidgetReadingLine"
+        android:id="@+id/widget_reset"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="12"
+        android:layout_marginTop="3dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        style="@style/WidgetReadingLine"
+        android:id="@+id/widget_updated"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="12"
+        android:importantForAccessibility="no" />
+</LinearLayout>

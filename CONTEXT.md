@@ -29,6 +29,50 @@ the panel and a filtered projection for the status bar, so a panel-only Monitor
 still refreshes and still appears in the panel.
 _Avoid_: Enabled (which controls whether a Monitor is read at all), zone.
 
+**Mobile Visibility**:
+Per-Monitor `mobile-visible` setting that controls whether paired devices can
+read the Monitor through the Remote API. It defaults to true and is managed in
+the Mobile tab. A mobile-visible Monitor can be disabled.
+
+**Remote API**:
+The opt-in HTTP interface for reading the extension's current Monitor snapshot
+over a LAN or VPN. Pairing is its only write operation. The wire format is
+defined in [the v1 contract](api/README.md).
+
+**Mobile tab**:
+The extension preferences page for enabling the Remote API, choosing its
+network scope and port, generating pairing QR codes, revoking paired devices
+and setting Mobile Visibility.
+
+**Pairing Code**:
+A single-use value encoded in a QR generated in the Mobile tab. It expires
+after 120 seconds and is exchanged for a Mobile Device Token by the app.
+
+**Mobile Device Token**:
+A credential issued once to a paired device. The app sends it as a Bearer
+token to read the Remote API. The extension stores its SHA-256 hash with the
+device record and invalidates the token when the device is revoked.
+_Avoid_: API key, provider credential.
+
+**Device Store**:
+The desktop's ordered set of up to eight valid paired device records.
+GNOME Shell writes the order. Revocation removes the selected records, and
+the listener compacts the order. Disabling the listener preserves pairings.
+Forgetting a server clears local Android state without revoking the record
+on the desktop.
+
+**Android Client**:
+The Android app that scans a pairing QR, holds its Mobile Device Token and
+reads Monitor snapshots from the Remote API. Configuration of Monitors and
+Provider Refresh remain on the desktop.
+
+**Widget Snapshot**:
+The cached projection of the latest Monitor data read by the Android Client
+for its home-screen widgets. It carries freshness information so widgets can
+distinguish a current snapshot from stale data. Both widgets share the same
+snapshot cache and update queue. The list widget's Update action re-fetches
+the snapshot through that queue.
+
 **Reader**:
 Component of the extension that knows where and how to read a specific
 provider's local state, and normalize it to the common shape displayed in the

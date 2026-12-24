@@ -1,0 +1,20 @@
+{
+  "metadata": [
+    { "field": "deviceName", "value": " \tPhone 📱\n", "normalized": "Phone 📱" },
+    { "field": "appVersion", "value": " 1.0 ", "normalized": "1.0" },
+    { "field": "deviceName", "value": " \t " },
+    { "field": "deviceName", "value": "Phone\u0000A" },
+    { "field": "appVersion", "value": "a\nb" },
+    { "field": "appVersion", "value": "\u007f" },
+    { "field": "appVersion", "value": "1", "repeat": 41 },
+    { "field": "deviceName", "value": "📱", "repeat": 81 }
+  ],
+  "ids": [
+    { "value": "legacy-1_A", "valid": true },
+    { "value": "a", "repeat": 1007, "valid": true },
+    { "value": "b", "repeat": 1008, "valid": false },
+    { "value": "bad.name", "valid": false },
+    { "value": "bad/path", "valid": false },
+    { "value": "", "valid": false }
+  ]
+}

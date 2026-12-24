@@ -86,7 +86,7 @@ msgstr "Connectez-vous avec `cursor-agent login`."
 msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
 msgstr "Laissez le fichier d'authentification vide pour utiliser ~/.cursor/sdk/auth.json ou ~/.config/cursor/auth.json."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
 msgstr "Limites des fournisseurs"
 
@@ -154,7 +154,7 @@ msgstr "Langue"
 msgid "Display language for the extension."
 msgstr "Langue d'affichage de l'extension."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:11
 msgid "System"
 msgstr "Système"
 
@@ -186,7 +186,7 @@ msgstr "Champs de la barre d'état"
 msgid "Panel fields"
 msgstr "Champs du panneau"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:7
 msgid "Settings"
 msgstr "Paramètres"
 
@@ -679,6 +679,7 @@ msgstr "Utilisez un fichier différent pour chaque moniteur du même fournisseur
 msgid "State directory"
 msgstr "Répertoire d'état"
 
+#: android/app/src/main/res/values/strings.xml:5
 msgid "Monitors"
 msgstr "Moniteurs"
 
@@ -714,3 +715,714 @@ msgstr "Barre d'état et panneau"
 msgid "Panel only"
 msgstr "Panneau uniquement"
 
+#: src/ui/prefs/mobile-devices-group.ts:35
+msgid "Paired devices"
+msgstr "Appareils associés"
+
+#: src/ui/prefs/mobile-devices-group.ts:36
+msgid "Revoked devices must scan a new pairing QR to reconnect."
+msgstr "Les appareils révoqués doivent scanner un nouveau code QR pour se reconnecter."
+
+#: src/ui/prefs/mobile-devices-group.ts:38
+msgid "Device limit"
+msgstr "Limite d’appareils"
+
+#: src/ui/prefs/mobile-devices-group.ts:39 src/ui/prefs/mobile-devices-group.ts:114
+msgid "Revoke all"
+msgstr "Tout révoquer"
+
+#: src/ui/prefs/mobile-devices-group.ts:64
+msgid "%d of %d devices paired"
+msgstr "%d appareils associés sur %d"
+
+#: src/ui/prefs/mobile-devices-group.ts:74
+msgid "Revoke"
+msgstr "Révoquer"
+
+#: src/ui/prefs/mobile-devices-group.ts:77
+msgid "Paired %s"
+msgstr "Associé le %s"
+
+#: src/ui/prefs/mobile-devices-group.ts:81
+msgid "Android"
+msgstr "Android"
+
+#: src/ui/prefs/mobile-devices-group.ts:85
+msgid "Never connected"
+msgstr "Jamais connecté"
+
+#: src/ui/prefs/mobile-devices-group.ts:84
+msgid "Last seen %s"
+msgstr "Dernière connexion : %s"
+
+#: src/ui/prefs/mobile-devices-group.ts:100
+msgid "Could not revoke the selected devices."
+msgstr "Impossible de révoquer les appareils sélectionnés."
+
+#: src/ui/prefs/mobile-devices-group.ts:110
+msgid "Revoke all paired devices?"
+msgstr "Révoquer tous les appareils associés ?"
+
+#: src/ui/prefs/mobile-devices-group.ts:111
+msgid "Each phone must scan a new pairing QR to reconnect."
+msgstr "Chaque téléphone doit scanner un nouveau code QR pour se reconnecter."
+
+#: src/ui/prefs/mobile-monitors-group.ts:22
+msgid "Monitors shared with all paired devices"
+msgstr "Moniteurs partagés avec tous les appareils appairés"
+
+#: src/ui/prefs/mobile-monitors-group.ts:49
+msgid "Show on mobile"
+msgstr "Afficher sur mobile"
+
+#: src/ui/prefs/mobile-page.ts:35
+msgid "Mobile"
+msgstr "Mobile"
+
+#: src/ui/prefs/mobile-page.ts:71
+msgid "Help"
+msgstr "Aide"
+
+#: src/ui/prefs/mobile-page.ts:73
+msgid "Mobile setup and troubleshooting"
+msgstr "Configuration mobile et dépannage"
+
+#: src/ui/prefs/mobile-page.ts:74
+msgid "Find firewall, VPN, and privacy guidance in the user guide."
+msgstr "Consultez le guide pour le pare-feu, le VPN et la confidentialité."
+
+#: src/ui/prefs/mobile-page.ts:78
+msgid "Open guide"
+msgstr "Ouvrir le guide"
+
+#: src/ui/prefs/mobile-pairing-group.ts:48
+msgid "Pair a device"
+msgstr "Associer un appareil"
+
+#: src/ui/prefs/mobile-pairing-group.ts:49
+msgid "Anyone who scans the QR before it expires can pair a device."
+msgstr "Toute personne qui scanne le code QR avant son expiration peut associer un appareil."
+
+#: src/ui/prefs/mobile-pairing-group.ts:52
+msgid "Generate pairing QR"
+msgstr "Générer le QR d’association"
+
+#: src/ui/prefs/mobile-pairing-group.ts:64
+msgid "Regenerate"
+msgstr "Régénérer"
+
+#: src/ui/prefs/mobile-pairing-group.ts:79
+msgid "Could not cancel the pairing QR."
+msgstr "Impossible d’annuler le QR d’association."
+
+#: src/ui/prefs/mobile-pairing-group.ts:128 src/ui/prefs/mobile-pairing-group.ts:165
+msgid "Could not generate a pairing QR for this address and desktop name."
+msgstr "Impossible de générer un QR d’association pour cette adresse et ce nom d’ordinateur."
+
+#: src/ui/prefs/mobile-pairing-group.ts:136
+msgid "QR expires in %s"
+msgstr "Le QR expire dans %s"
+
+#: src/ui/prefs/mobile-pairing-group.ts:163
+msgid "Could not save the pairing QR."
+msgstr "Impossible d’enregistrer le QR d’association."
+
+#: src/ui/prefs/mobile-pairing-group.ts:185
+msgid "Device limit reached. Revoke a device to pair another."
+msgstr "Limite d’appareils atteinte. Révoquez un appareil pour en associer un autre."
+
+#: src/ui/prefs/mobile-pairing-group.ts:187
+msgid "Select Local network to pair a phone."
+msgstr "Sélectionnez Réseau local pour associer un téléphone."
+
+#: src/ui/prefs/mobile-server-group.ts:47
+msgid "Server"
+msgstr "Serveur"
+
+#: src/ui/prefs/mobile-server-group.ts:49
+msgid "Enable Mobile server"
+msgstr "Activer le serveur mobile"
+
+#: src/ui/prefs/mobile-server-group.ts:50
+msgid "Local network shares Monitor usage over unencrypted HTTP on all IPv4 interfaces. Use a trusted LAN or restrict access to a VPN. The pairing address only sets the QR URL. The Remote API never shares Provider credentials with phones."
+msgstr "Le réseau local partage les données des moniteurs par HTTP non chiffré sur toutes les interfaces IPv4. Utilisez un réseau local de confiance ou limitez l’accès à un VPN. L’adresse d’appairage définit uniquement l’URL du code QR. L’API distante ne transmet jamais les identifiants des fournisseurs aux téléphones."
+
+#: src/ui/prefs/mobile-server-group.ts:56
+msgid "Network scope"
+msgstr "Périmètre réseau"
+
+#: src/ui/prefs/mobile-server-group.ts:57
+msgid "This computer only"
+msgstr "Cet ordinateur uniquement"
+
+#: src/ui/prefs/mobile-server-group.ts:57
+msgid "Local network"
+msgstr "Réseau local"
+
+#: src/ui/prefs/mobile-server-group.ts:66
+msgid "Port"
+msgstr "Port"
+
+#: src/ui/prefs/mobile-server-group.ts:69
+msgid "Server status"
+msgstr "État du serveur"
+
+#: src/ui/prefs/mobile-server-group.ts:70
+msgid "Loopback address"
+msgstr "Adresse de boucle locale"
+
+#: src/ui/prefs/mobile-server-group.ts:72
+msgid "Pairing address"
+msgstr "Adresse d’association"
+
+#: src/ui/prefs/mobile-server-group.ts:152
+msgid "No LAN or VPN address detected."
+msgstr "Aucune adresse LAN ou VPN détectée."
+
+#: src/ui/prefs/mobile-server-group.ts:163
+msgid "Listening at %s"
+msgstr "À l’écoute sur %s"
+
+#: src/ui/prefs/mobile-server-group.ts:164
+msgid "Listening on port %d"
+msgstr "À l’écoute sur le port %d"
+
+#: src/ui/prefs/mobile-server-group.ts:168
+msgid "This port is already in use. Choose a different port."
+msgstr "Ce port est déjà utilisé. Choisissez un autre port."
+
+#: src/ui/prefs/mobile-server-group.ts:171
+msgid "Could not start the server. Check the network scope and port."
+msgstr "Impossible de démarrer le serveur. Vérifiez le périmètre réseau et le port."
+
+#: src/ui/prefs/mobile-server-group.ts:174
+msgid "Stopped"
+msgstr "Arrêté"
+
+#: android/app/src/main/res/values/strings.xml:4
+msgid "Setup"
+msgstr "Configuration initiale"
+
+#: android/app/src/main/res/values/strings.xml:6
+msgid "Monitor details"
+msgstr "Détails du moniteur"
+
+#: android/app/src/main/res/values/strings.xml:8
+msgid "No Monitors available"
+msgstr "Aucun moniteur disponible"
+
+#: android/app/src/main/res/values/strings.xml:9
+msgid "Back"
+msgstr "Retour"
+
+#: android/app/src/main/res/values/strings.xml:10
+msgid "Theme"
+msgstr "Thème"
+
+#: android/app/src/main/res/values/strings.xml:12
+msgid "Light"
+msgstr "Clair"
+
+#: android/app/src/main/res/values/strings.xml:13
+msgid "Dark"
+msgstr "Sombre"
+
+#: android/app/src/main/res/values/strings.xml:14
+msgid "Scan QR code"
+msgstr "Scanner le code QR"
+
+#: android/app/src/main/res/values/strings.xml:15
+msgid "Generate a pairing QR in the extension’s Mobile tab."
+msgstr "Générez un code QR d’association dans l’onglet Mobile de l’extension."
+
+#: android/app/src/main/res/values/strings.xml:16
+msgid "Allow camera access in Android settings to scan a pairing QR."
+msgstr "Autorisez l’accès à la caméra dans les paramètres Android pour scanner le code QR."
+
+#: android/app/src/main/res/values/strings.xml:17
+msgid "Open app settings"
+msgstr "Ouvrir les paramètres de l’application"
+
+#: android/app/src/main/res/values/strings.xml:18
+msgid "Pair with this desktop?"
+msgstr "Associer cet ordinateur ?"
+
+#: android/app/src/main/res/values/strings.xml:19
+msgid "Pair device"
+msgstr "Associer l’appareil"
+
+#: android/app/src/main/res/values/strings.xml:21
+msgid "This address may be outside a private network. Use a VPN before pairing on an untrusted network."
+msgstr "Cette adresse peut se trouver hors d’un réseau privé. Utilisez un VPN avant toute association sur un réseau non fiable."
+
+#: android/app/src/main/res/values/strings.xml:22
+msgid "This pairing QR is invalid or has already been used."
+msgstr "Ce code QR est invalide ou a déjà été utilisé."
+
+#: android/app/src/main/res/values/strings.xml:23
+msgid "The pairing QR expired. Generate a new one in the Mobile tab."
+msgstr "Le code QR a expiré. Générez-en un nouveau dans l’onglet Mobile."
+
+#: android/app/src/main/res/values/strings.xml:24
+msgid "The device limit was reached. Revoke a device in the Mobile tab before pairing again."
+msgstr "La limite d’appareils est atteinte. Révoquez un appareil dans l’onglet Mobile avant de réessayer."
+
+#: android/app/src/main/res/values/strings.xml:25
+msgid "Could not reach the desktop. Check your network and try again."
+msgstr "Impossible de joindre l’ordinateur. Vérifiez le réseau et réessayez."
+
+#: android/app/src/main/res/values/strings.xml:26
+msgid "This version of the Remote API is not supported. Update the app or extension."
+msgstr "Cette version de l’API distante n’est pas prise en charge. Mettez à jour l’application ou l’extension."
+
+#: android/app/src/main/res/values/strings.xml:27
+msgid "The desktop could not pair this device. Try generating a new QR."
+msgstr "L’ordinateur n’a pas pu associer cet appareil. Générez un nouveau code QR."
+
+#: android/app/src/main/res/values/strings.xml:28
+msgid "Could not access secure pairing storage."
+msgstr "Impossible d’accéder au stockage sécurisé de l’association."
+
+#: android/app/src/main/res/values/strings.xml:29
+msgid "This device no longer has access. Scan a new pairing QR."
+msgstr "Cet appareil n’a plus accès. Scannez un nouveau code QR d’association."
+
+#: android/app/src/main/res/values/strings.xml:30
+msgid "Re-pair"
+msgstr "Associer de nouveau"
+
+#: android/app/src/main/res/values/strings.xml:31
+msgid "Forget server"
+msgstr "Oublier le serveur"
+
+#: android/app/src/main/res/values/strings.xml:32
+msgid "Remove the paired server and its credential from this device?"
+msgstr "Supprimer le serveur associé et son identifiant d’accès de cet appareil ?"
+
+#: android/app/src/main/res/values/strings.xml:33
+msgid "Could not open the camera."
+msgstr "Impossible d’ouvrir la caméra."
+
+#: android/app/src/main/res/values/strings.xml:34
+msgid "Showing saved Monitor data."
+msgstr "Affichage des données enregistrées des moniteurs."
+
+#: android/app/src/main/res/values/strings.xml:35
+msgid "Remote API rate limit reached. Waiting to retry."
+msgstr "La limite de l’API distante est atteinte. Nouvelle tentative après une pause."
+
+#: android/app/src/main/res/values/strings.xml:36
+msgid "This Monitor is unavailable."
+msgstr "Ce moniteur est indisponible."
+
+#: android/app/src/main/res/values/strings.xml:37
+msgid "Could not load Monitor data."
+msgstr "Impossible de charger les données des moniteurs."
+
+#: android/app/src/main/res/values/strings.xml:38
+msgid "Loading Monitors"
+msgstr "Chargement des moniteurs"
+
+#: android/app/src/main/res/values/strings.xml:39
+msgid "Stale data"
+msgstr "Données périmées"
+
+#: android/app/src/main/res/values/strings.xml:40
+msgid "Snapshot from %1$s"
+msgstr "Données du %1$s"
+
+#: android/app/src/main/res/values/strings.xml:41
+msgid "Configure Monitors in the GNOME extension and enable Show on mobile in the Mobile tab."
+msgstr "Configurez les moniteurs dans l’extension GNOME et activez Afficher sur mobile dans l’onglet Mobile."
+
+#: android/app/src/main/res/values/strings.xml:42
+msgid "All Monitors are disabled. Turn on Show disabled in Settings to view them."
+msgstr "Tous les moniteurs sont désactivés. Activez Afficher les moniteurs désactivés dans les paramètres."
+
+#: android/app/src/main/res/values/strings.xml:43
+msgid "Show disabled"
+msgstr "Afficher les moniteurs désactivés"
+
+#: android/app/src/main/res/values/strings.xml:44
+msgid "Retry"
+msgstr "Réessayer"
+
+#: android/app/src/main/res/values/strings.xml:46
+msgid "Updated %1$s"
+msgstr "Mis à jour le %1$s"
+
+#: android/app/src/main/res/values/strings.xml:47
+msgid "%1$s used"
+msgstr "%1$s utilisé"
+
+#: android/app/src/main/res/values/strings.xml:48
+msgid "Resets in %1$s"
+msgstr "Réinitialisation dans %1$s"
+
+#: android/app/src/main/res/values/strings.xml:49
+msgid "Reset due"
+msgstr "Réinitialisation prévue"
+
+#: android/app/src/main/res/values/strings.xml:50
+msgid "Health: %1$s"
+msgstr "État : %1$s"
+
+#: android/app/src/main/res/values/strings.xml:51
+msgid "Healthy"
+msgstr "Fonctionnel"
+
+#: android/app/src/main/res/values/strings.xml:52
+msgid "Warning"
+msgstr "Avertissement"
+
+#: android/app/src/main/res/values/strings.xml:53
+msgid "Critical"
+msgstr "Critique"
+
+#: android/app/src/main/res/values/strings.xml:57
+msgid "Waiting for first refresh"
+msgstr "En attente de la première actualisation"
+
+#: android/app/src/main/res/values/strings.xml:58
+msgid "Disabled"
+msgstr "Désactivé"
+
+#: android/app/src/main/res/values/strings.xml:59
+msgid "Unknown"
+msgstr "Inconnu"
+
+#: android/app/src/main/res/values/strings.xml:60
+msgid "Codex"
+msgstr "Codex"
+
+#: android/app/src/main/res/values/strings.xml:61
+msgid "Claude"
+msgstr "Claude"
+
+#: android/app/src/main/res/values/strings.xml:62
+msgid "OpenCode Go"
+msgstr "OpenCode Go"
+
+#: android/app/src/main/res/values/strings.xml:63
+msgid "Grok"
+msgstr "Grok"
+
+#: android/app/src/main/res/values/strings.xml:64
+msgid "Cursor"
+msgstr "Cursor"
+
+#: android/app/src/main/res/values/strings.xml:65
+msgid "Google"
+msgstr "Google"
+
+#: android/app/src/main/res/values/strings.xml:66
+msgid "Unknown Provider"
+msgstr "Fournisseur inconnu"
+
+#: android/app/src/main/res/values/strings.xml:67
+msgid "Loading Monitor details"
+msgstr "Chargement des détails du moniteur"
+
+#: android/app/src/main/res/values/strings.xml:69
+msgid "Already refreshing. Try again shortly."
+msgstr "Une actualisation est déjà en cours. Réessayez dans un instant."
+
+#: android/app/src/main/res/values/strings.xml:70
+msgid "This Monitor is disabled in the GNOME extension."
+msgstr "Ce moniteur est désactivé dans l’extension GNOME."
+
+#: android/app/src/main/res/values/strings.xml:73
+msgid "Show not applicable"
+msgstr "Afficher les champs non applicables"
+
+#: android/app/src/main/res/values/strings.xml:74
+msgid "Not applicable"
+msgstr "Non applicable"
+
+#: android/app/src/main/res/values/strings.xml:75
+msgid "No fields available"
+msgstr "Aucun champ disponible"
+
+#: android/app/src/main/res/values/strings.xml:76
+msgid "Some fields are unavailable."
+msgstr "Certains champs sont indisponibles."
+
+#: android/app/src/main/res/values/strings.xml:68
+msgid "Refresh snapshot"
+msgstr "Actualiser les données"
+
+#: android/app/src/main/res/values/strings.xml:77
+msgid "Paired server"
+msgstr "Serveur associé"
+
+#: android/app/src/main/res/values/strings.xml:78
+msgid "No desktop paired"
+msgstr "Aucun ordinateur associé"
+
+#: android/app/src/main/res/values/strings.xml:79
+msgid "Desktop paired"
+msgstr "Ordinateur associé"
+
+#: android/app/src/main/res/values/strings.xml:80
+msgid "Server address"
+msgstr "Adresse du serveur"
+
+#: android/app/src/main/res/values/strings.xml:81
+msgid "Device name"
+msgstr "Nom de l’appareil"
+
+#: android/app/src/main/res/values/strings.xml:82
+msgid "Device ID"
+msgstr "Identifiant de l’appareil"
+
+#: android/app/src/main/res/values/strings.xml:83
+msgid "Paired on"
+msgstr "Date d’association"
+
+#: android/app/src/main/res/values/strings.xml:84
+msgid "Revoke this device in the extension’s Mobile tab. The app asks you to pair again when the desktop rejects access."
+msgstr "Révoquez cet appareil dans l’onglet Mobile de l’extension. L’application vous demandera de l’associer à nouveau si l’ordinateur refuse l’accès."
+
+#: android/app/src/main/res/values/strings.xml:85
+msgid "Snapshot polling interval"
+msgstr "Intervalle de consultation des données"
+
+#: android/app/src/main/res/values/strings.xml:87
+msgid "The app checks for saved Monitor data while it is open. Provider Refresh stays on the desktop."
+msgstr "L’application consulte les données enregistrées des moniteurs lorsqu’elle est ouverte. Les fournisseurs sont actualisés sur l’ordinateur."
+
+#: android/app/src/main/res/values/strings.xml:88
+msgid "Widget defaults"
+msgstr "Moniteurs par défaut des widgets"
+
+#: android/app/src/main/res/values/strings.xml:89
+msgid "Select the Monitors to preselect for the next widget."
+msgstr "Choisissez les moniteurs à présélectionner pour le prochain widget."
+
+#: android/app/src/main/res/values/strings.xml:90
+msgid "About"
+msgstr "À propos"
+
+#: android/app/src/main/res/values/strings.xml:91
+msgid "App version"
+msgstr "Version de l’application"
+
+#: android/app/src/main/res/values/strings.xml:92
+msgid "Remote API version"
+msgstr "Version de l’API distante"
+
+#: android/app/src/main/res/values/strings.xml:93
+msgid "Extension version"
+msgstr "Version de l’extension"
+
+#: android/app/src/main/res/values/strings.xml:94
+msgid "Android API level"
+msgstr "Niveau d’API Android"
+
+#: android/app/src/main/res/values/strings.xml:95
+msgid "Mobile setup guide"
+msgstr "Guide de configuration mobile"
+
+#: android/app/src/main/res/values/strings.xml:96
+msgid "GNOME extension repository"
+msgstr "Dépôt de l’extension GNOME"
+
+#: android/app/src/main/res/values/strings.xml:97
+msgid "Privacy"
+msgstr "Confidentialité"
+
+#: android/app/src/main/res/values/strings.xml:98
+msgid "This app saves pairing details, preferences and the latest Monitor snapshot on this device. The Mobile Device Token is encrypted with a key held in Android Keystore. The pairing code is never saved."
+msgstr "L’application conserve les données d’association, les préférences et les dernières données des moniteurs sur cet appareil. Le jeton de l’appareil mobile est chiffré avec une clé conservée dans Android Keystore. Le code d’association n’est jamais enregistré."
+
+#: android/app/src/main/res/values/strings.xml:99
+msgid "Export diagnostics"
+msgstr "Exporter les diagnostics"
+
+#: android/app/src/main/res/values/strings.xml:100
+msgid "Share"
+msgstr "Partager"
+
+#: android/app/src/main/res/values/strings.xml:101
+msgid "No app could open this action."
+msgstr "Aucune application n’a pu ouvrir cette action."
+
+#: android/app/src/main/res/values/strings.xml:102
+msgid "Could not save settings."
+msgstr "Impossible d’enregistrer les paramètres."
+
+#: android/app/src/main/res/values/strings.xml:86
+msgid "Seconds"
+msgstr "Secondes"
+
+#: android/app/src/main/res/values/strings.xml:103
+msgid "%1$d to %2$d"
+msgstr "De %1$d à %2$d"
+
+#: android/app/src/main/res/values/strings.xml:104
+msgid "Apply"
+msgstr "Appliquer"
+
+#: android/app/src/main/res/values/strings.xml:105
+msgid "Monitor widget"
+msgstr "Widget de moniteur"
+
+#: android/app/src/main/res/values/strings.xml:106
+msgid "Usage, health and reset time for one Monitor."
+msgstr "Utilisation, état et heure de réinitialisation d’un moniteur."
+
+#: android/app/src/main/res/values/strings.xml:107
+msgid "Configure widget"
+msgstr "Configurer le widget"
+
+#: android/app/src/main/res/values/strings.xml:108
+msgid "Access revoked"
+msgstr "Accès révoqué"
+
+#: android/app/src/main/res/values/strings.xml:109
+msgid "Pair again"
+msgstr "Associer à nouveau"
+
+#: android/app/src/main/res/values/strings.xml:110
+msgid "Waiting for Monitor data"
+msgstr "En attente des données du moniteur"
+
+#: android/app/src/main/res/values/strings.xml:111
+msgid "Open app"
+msgstr "Ouvrir l’application"
+
+#: android/app/src/main/res/values/strings.xml:112
+msgid "%1$s left"
+msgstr "%1$s restant"
+
+#: android/app/src/main/res/values/strings.xml:113
+msgid "Reset at %1$s"
+msgstr "Réinitialisation à %1$s"
+
+#: android/app/src/main/res/values/strings.xml:114
+msgid "Stale · %1$s"
+msgstr "Périmé · %1$s"
+
+#: android/app/src/main/res/values/strings.xml:115
+msgid "Pair a desktop to configure this widget."
+msgstr "Associez un ordinateur pour configurer ce widget."
+
+#: android/app/src/main/res/values/strings.xml:116
+msgid "Choose a Monitor"
+msgstr "Choisir un moniteur"
+
+#: android/app/src/main/res/values/strings.xml:117
+msgid "This Monitor is unavailable. Choose another."
+msgstr "Ce moniteur est indisponible. Choisissez-en un autre."
+
+#: android/app/src/main/res/values/strings.xml:118
+msgid "Show reset times"
+msgstr "Afficher les heures de réinitialisation"
+
+#: android/app/src/main/res/values/strings.xml:119
+msgid "Save widget"
+msgstr "Enregistrer le widget"
+
+#: android/app/src/main/res/values/strings.xml:120
+msgid "Could not save the widget. Check the paired desktop and Monitor."
+msgstr "Impossible d’enregistrer le widget. Vérifiez l’ordinateur associé et le moniteur."
+
+#: android/app/src/main/res/values/strings.xml:121
+msgid "Monitor list widget"
+msgstr "Widget de liste de moniteurs"
+
+#: android/app/src/main/res/values/strings.xml:122
+msgid "Usage, health and reset times for selected Monitors."
+msgstr "Utilisation, état et heures de réinitialisation des moniteurs sélectionnés."
+
+#: android/app/src/main/res/values/strings.xml:123
+msgid "Update"
+msgstr "Actualiser"
+
+#: android/app/src/main/res/values/strings.xml:124
+msgid "Updating Monitors"
+msgstr "Actualisation des moniteurs"
+
+#: android/app/src/main/res/values/strings.xml:125
+msgid "Offline"
+msgstr "Hors ligne"
+
+#: android/app/src/main/res/values/strings.xml:126
+msgid "Choose 2 to 6 Monitors"
+msgstr "Choisissez de 2 à 6 moniteurs"
+
+#: android/app/src/main/res/values/strings.xml:127
+msgid "Some selected Monitors are unavailable."
+msgstr "Certains moniteurs sélectionnés sont indisponibles."
+
+#: android/app/src/main/res/values/strings.xml:128
+msgid "Move %1$s up"
+msgstr "Monter %1$s"
+
+#: android/app/src/main/res/values/strings.xml:129
+msgid "Move %1$s down"
+msgstr "Descendre %1$s"
+
+#: android/app/src/main/res/values/strings.xml:130
+msgid "Next"
+msgstr "Suite"
+
+#: android/app/src/main/res/values/strings.xml:131
+msgid "⚠ %1$s"
+msgstr "⚠ %1$s"
+
+#: android/app/src/main/res/values/strings.xml:132
+msgid "↻ %1$s"
+msgstr "↻ %1$s"
+
+#: android/app/src/main/res/values/strings.xml:133
+msgid "⚠ Snapshot %1$s"
+msgstr "⚠ Capture %1$s"
+
+#: android/app/src/main/res/values/strings.xml:134
+msgid "No reading"
+msgstr "Aucune donnée"
+
+#: android/app/src/main/res/values/strings.xml:135
+msgid "Snapshot too large. Share fewer Monitors."
+msgstr "Trop de données. Partagez moins de moniteurs."
+
+#: android/app/src/main/res/values/strings.xml:136
+msgid "Updating"
+msgstr "Mise à jour"
+
+#: android/app/src/main/res/values/strings.xml:137
+msgid "No response"
+msgstr "Sans réponse"
+
+#: android/app/src/main/res/values/strings.xml:138
+msgid "Wrong version"
+msgstr "Version non gérée"
+
+#: android/app/src/main/res/values/strings.xml:139
+msgid "Storage error"
+msgstr "Erreur de stockage"
+
+#: android/app/src/main/res/values/strings.xml:140
+msgid "API rate limit"
+msgstr "Limite de l’API"
+
+#: android/app/src/main/res/values/strings.xml:141
+msgid "Already updating"
+msgstr "Déjà en cours"
+
+#: android/app/src/main/res/values/strings.xml:142
+msgid "Too much data"
+msgstr "Trop de données"
+
+#: android/app/src/main/res/values/strings.xml:143
+msgid "Monitor missing"
+msgstr "Moniteur absent"
+
+#: android/app/src/main/res/values/strings.xml:144
+msgid "Invalid data"
+msgstr "Données invalides"
+
+#: android/app/src/main/res/values/strings.xml:145
+msgid "Server error"
+msgstr "Erreur serveur"

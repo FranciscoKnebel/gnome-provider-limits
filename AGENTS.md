@@ -58,6 +58,28 @@ npm run pack                 # build + compile schemas + gnome-extensions pack
 npm run install:local        # pack + gnome-extensions install --force
 ```
 
+### Android Client
+
+Use JDK 21 and Android SDK Platform 36 with Build Tools 36.0.0. Set
+`JAVA_HOME` and `ANDROID_HOME`, then run the Android checks:
+
+```bash
+cd android
+./gradlew lintDebug testDebugUnitTest assembleDebug
+```
+
+See [the Android README](android/README.md) for installation and versioning.
+
+Keep Monitor configuration and Provider Refresh in the extension. The
+[Remote API contract](api/README.md) permits snapshot reads and the QR pairing
+exchange. Android tests use local fixtures or test servers. Keep Pairing Codes
+and Mobile Device Tokens out of logs, backups, APK fixtures, and release notes.
+Keep Provider text allowlists and the shared request fixtures aligned with
+the Remote API contract. GNOME Shell owns the Device Store order. Preferences
+revoke individual records. Test both processes when changing this boundary.
+Use an emulator or isolated profile for destructive tests. Keep physical
+battery measurements separate from scheduling and rendering tests.
+
 ### Landing page (GitHub Pages)
 
 The site lives in `pages/` and is deployed by the `gh-pages` job in
@@ -119,13 +141,13 @@ src/
 ├── icons/                 # symbolic SVG
 └── stylesheet.css         # St styling + usage color thresholds
 pages/                     # GitHub Pages site (kept separate from app code)
-├── index.md               # splash landing page
-├── _config.yml            # Jekyll config (minimal-mistakes theme)
+├── index.html             # static landing page
+├── _config.yml            # GitHub Pages configuration
 ├── Gemfile                # github-pages gem + Ruby 4.0 stdlib shims
 ├── ruby_compat.rb         # re-adds Object#tainted? no-op for jekyll 3.9 on Ruby 3.2+
 ├── bin/                   # serve, build wrappers (preload ruby_compat.rb)
 ├── CNAME                  # custom domain
-└── assets/images/         # demo screenshots / placeholders
+└── assets/                # stylesheet, fonts, icons, engravings and screenshots
 ```
 
 ## Adding a new provider
@@ -168,7 +190,7 @@ The suite is split between two runners:
   `npm run test:coverage` runs both suites with the same c8 coverage data.
 - **GJS** (`npm run test:gjs`): builds `dist/` and runs
   `tests/run-gjs-tests.mjs` against the specs in `tests/helpers`,
-  `tests/readers`, and `tests/ui`. Covers gi-dependent modules; CI runs it
+  `tests/readers`, `tests/ui`, `tests/server` and `tests/qr`. CI runs it
   with `gjs` and `gi://Soup`. The prefs UI test reports SKIP when the
   Gtk/Adw typelibs or a display are unavailable. `npm run check:all` runs
   `npm run check` followed by this suite, and `npm run test:gjs` skips
