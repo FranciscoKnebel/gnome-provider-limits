@@ -7,16 +7,10 @@ import Gtk from "gi://Gtk?version=4.0";
 import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
-import {
-  asMonitorId,
-  isValidMonitorId,
-  type MonitorId,
-  uniqueValidMonitorIds,
-  type MonitorConfig,
-} from "../../helpers/monitor-identity.js";
+import type { MonitorConfig } from "../../helpers/monitor-identity.js";
 import { PROVIDER_META } from "../../helpers/monitor-source.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
-import { moveAdjacentValue } from "../../helpers/reorder.js";
+import { moveAdjacentValue, reorderValue } from "../../helpers/reorder.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../readers/fields.js";
 import type { FieldDef, FieldType } from "../../readers/fieldTypes.js";
 import type { FieldValue } from "../../readers/fieldValues.js";
@@ -184,13 +178,14 @@ function buildFieldOrderGroup(
     description: _("Reorder active fields with the arrow buttons or by dragging."),
   });
 
+  const fields = new Map(available.map((field) => [field.name, field]));
+  const save = (next: string[] | null) => next !== null && settings.set_strv(key, next);
   const { listBox, destroy } = buildReorderableList(
     settings,
     key,
-    (name, context) => {
-      const def = available.find((field) => field.name === name);
-      if (!def) return null;
-
+    () => settings.get_strv(key).flatMap((name) => fields.get(name) ?? []),
+    (def, { index, visibleValues }) => {
+      const { name } = def;
       const row = new Adw.ActionRow({
         title: _(def.label),
         subtitle: formatPreview(def, zone, locale),
@@ -203,10 +198,12 @@ function buildFieldOrderGroup(
       row.add_prefix(dragHandle);
 
       const moveButtons = createMoveButtons({
-        settings,
-        key,
-        visibleValues: context.visibleValues,
-        index: context.index,
+        index,
+        total: visibleValues.length,
+        onMove: (offset) => {
+          const visible = visibleValues.map((field) => field.name);
+          save(moveAdjacentValue(settings.get_strv(key), visible, name, offset));
+        },
         moveUpLabel: _("Move field up"),
         moveDownLabel: _("Move field down"),
       });
@@ -227,13 +224,10 @@ function buildFieldOrderGroup(
       row.add_suffix(removeButton);
 
       setupDragSource(row, name);
-      setupDropTarget(row, settings, key, name);
+      setupDropTarget(row, (source) => save(reorderValue(settings.get_strv(key), source, name)));
       return row;
     },
-    {
-      isRenderable: (name) => available.some((field) => field.name === name),
-      emptyText: _("No fields selected."),
-    },
+    _("No fields selected."),
   );
   destroyCallbacks.push(destroy);
   group.add(listBox);
@@ -242,7 +236,7 @@ function buildFieldOrderGroup(
 
 export interface MonitorRowOptions {
   readonly monitor: MonitorConfig;
-  readonly orderSettings: Gio.Settings;
+  readonly onDrop?: (source: string) => boolean;
   readonly index?: number;
   readonly total?: number;
   readonly onMove?: (offset: -1 | 1) => void;
@@ -260,7 +254,7 @@ export const MonitorExpanderRow = GObject.registerClass(
     declare _bindings: SettingsBinding[];
 
     override _init(settings: Gio.Settings, options: MonitorRowOptions) {
-      const { monitor, orderSettings, onMove, onRemove, language = "" } = options;
+      const { monitor, onDrop, onMove, onRemove, language = "" } = options;
       const provider = monitor.provider;
       super._init({
         title: monitor.displayName || provider,
@@ -291,28 +285,18 @@ export const MonitorExpanderRow = GObject.registerClass(
       const dragHandle = new Gtk.Image({ icon_name: "list-drag-handle-symbolic" });
       this.add_prefix(dragHandle);
       setupDragSource(this, monitor.id);
-      setupDropTarget(this, orderSettings, "monitor-order", monitor.id);
+      if (onDrop) setupDropTarget(this, onDrop);
 
       if (onMove && options.index !== undefined && options.total !== undefined) {
-        const upButton = new Gtk.Button({
-          icon_name: "go-up-symbolic",
-          valign: Gtk.Align.CENTER,
-          tooltip_text: _("Move monitor up"),
-          sensitive: options.index > 0,
-        });
-        upButton.add_css_class("flat");
-        upButton.connect("clicked", () => onMove(-1));
-        this.add_suffix(upButton);
-
-        const downButton = new Gtk.Button({
-          icon_name: "go-down-symbolic",
-          valign: Gtk.Align.CENTER,
-          tooltip_text: _("Move monitor down"),
-          sensitive: options.index < options.total - 1,
-        });
-        downButton.add_css_class("flat");
-        downButton.connect("clicked", () => onMove(1));
-        this.add_suffix(downButton);
+        this.add_suffix(
+          createMoveButtons({
+            index: options.index,
+            total: options.total,
+            onMove,
+            moveUpLabel: _("Move monitor up"),
+            moveDownLabel: _("Move monitor down"),
+          }),
+        );
       }
 
       if (onRemove) {
@@ -505,41 +489,24 @@ export const MonitorsPage = GObject.registerClass(
           "Enable, configure, and reorder monitors. Expand one to edit its source and fields.",
         ),
       });
-      const monitors = new Map<MonitorId, MonitorConfig>();
       const { listBox, destroy } = buildReorderableList(
         this._settings,
         "monitor-order",
-        (id, context) => {
-          const monitor = monitors.get(asMonitorId(id));
-          if (!monitor) return null;
-          return new MonitorExpanderRow(this._store.settingsFor(monitor.id), {
+        () => this._store.list(),
+        (monitor, { index, visibleValues }) =>
+          new MonitorExpanderRow(this._store.settingsFor(monitor.id), {
             monitor,
-            orderSettings: this._settings,
-            index: context.index,
-            total: context.visibleValues.length,
+            index,
+            total: visibleValues.length,
             language: this._language,
             onMove: (offset) => {
-              const current = this._settings.get_strv("monitor-order");
-              const reordered = moveAdjacentValue(
-                current,
-                context.visibleValues,
-                monitor.id,
-                offset,
-              );
-              if (reordered) this._settings.set_strv("monitor-order", reordered);
+              const target = visibleValues[index + offset];
+              if (target) this._store.move(monitor.id, target.id);
             },
+            onDrop: (source) => this._store.move(source, monitor.id),
             onRemove: () => this._store.remove(monitor.id),
-          });
-        },
-        {
-          beforeRender: () => {
-            monitors.clear();
-            for (const config of this._store.list()) monitors.set(config.id, config);
-          },
-          normalizeValues: uniqueValidMonitorIds,
-          isRenderable: isValidMonitorId,
-          emptyText: _("No monitors configured."),
-        },
+          }),
+        _("No monitors configured."),
       );
       this._destroyCallbacks.push(destroy);
       group.add(listBox);

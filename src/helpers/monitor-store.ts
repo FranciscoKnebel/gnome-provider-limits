@@ -17,6 +17,7 @@ import {
 } from "./monitor-identity.js";
 import { legacyToMonitorValues, migrationSeeds } from "./monitor-source.js";
 import { isProviderName } from "./provider-settings.js";
+import { reorderValue } from "./reorder.js";
 
 export type MonitorChangeHandler = (id: MonitorId, key: string) => void;
 
@@ -75,8 +76,10 @@ export class MonitorStore {
   }
 
   migrate(): void {
-    this.normalizeOrder();
-    if (this._settings.get_int("settings-version") >= SETTINGS_VERSION) return;
+    if (this._settings.get_int("settings-version") >= SETTINGS_VERSION) {
+      this.normalizeOrder();
+      return;
+    }
 
     const legacy = providerRecord((provider) => this._readLegacy(provider));
     const seeds = migrationSeeds(legacy, this._settings.get_strv("providers-order"));
@@ -84,27 +87,31 @@ export class MonitorStore {
     for (const [id, values] of seeds) {
       writeValues(this._open(id), values);
     }
-    this._setOrder(seeds.map(([id]) => id));
+    this._updateOrder(() => seeds.map(([id]) => id));
     this._settings.set_int("settings-version", SETTINGS_VERSION);
   }
 
   normalizeOrder(): void {
-    this._setOrder(this._settings.get_strv("monitor-order"));
+    this._updateOrder((ids) => ids);
   }
 
-  /** Every write of monitor-order goes through here, so reads never need repair. */
-  private _setOrder(values: readonly string[]): void {
-    const ids = uniqueValidMonitorIds(values);
-    const current = this._settings.get_strv("monitor-order");
-    if (ids.length !== current.length || ids.some((id, index) => id !== current[index])) {
-      this._settings.set_strv("monitor-order", ids);
-    }
+  private _readOrder(): { stored: string[]; ids: MonitorId[] } {
+    const stored = this._settings.get_strv("monitor-order");
+    return { stored, ids: uniqueValidMonitorIds(stored) };
+  }
+
+  private _updateOrder(change: (ids: MonitorId[]) => string[] | null): boolean {
+    const { stored, ids } = this._readOrder();
+    const next = change(ids);
+    if (!next) return false;
+    if (next.length === stored.length && next.every((id, i) => id === stored[i])) return false;
+    return this._settings.set_strv("monitor-order", next);
   }
 
   /** Pure read: never repairs persisted state as a side effect. */
   list(): MonitorConfig[] {
     const configs: MonitorConfig[] = [];
-    for (const id of uniqueValidMonitorIds(this._settings.get_strv("monitor-order"))) {
+    for (const id of this._readOrder().ids) {
       const config = this._read(id);
       if (config) configs.push(config);
     }
@@ -112,8 +119,7 @@ export class MonitorStore {
   }
 
   get(id: MonitorId): MonitorConfig | null {
-    const ids = uniqueValidMonitorIds(this._settings.get_strv("monitor-order"));
-    return ids.includes(id) ? this._read(id) : null;
+    return this._readOrder().ids.includes(id) ? this._read(id) : null;
   }
 
   private _read(id: MonitorId): MonitorConfig | null {
@@ -129,12 +135,16 @@ export class MonitorStore {
     const id = asMonitorId(GLib.uuid_string_random());
     const values = legacyToMonitorValues(provider, this._readLegacy(provider));
     writeValues(this._open(id), { ...values, enabled: true, visibility: "both" });
-    this._setOrder([...this._settings.get_strv("monitor-order"), id]);
+    this._updateOrder((ids) => [...ids, id]);
     return id;
   }
 
+  move(source: string, target: MonitorId): boolean {
+    return this._updateOrder((ids) => reorderValue(ids, source, target));
+  }
+
   remove(id: MonitorId): void {
-    this._setOrder(this._settings.get_strv("monitor-order").filter((value) => value !== id));
+    this._updateOrder((ids) => ids.filter((value) => value !== id));
     this.unwatch(id);
     if (!isValidMonitorId(id)) return;
     const instance = this._open(id);
