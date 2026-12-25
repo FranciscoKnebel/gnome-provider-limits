@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
-import { assert, load, timers } from "../helpers/node-harness.mjs";
+import { enableExtension } from "../helpers/extension-harness.mjs";
+import { assert, load } from "../helpers/node-harness.mjs";
 
 const { defaultValuesFor } = load("src/readers/fields.ts");
 const { statusBarView } = load("src/ui/viewContext.ts");
@@ -11,11 +12,7 @@ function monitor(id, overrides = {}) {
   return { ...defaultValuesFor("codex"), id, displayName: id, ...overrides };
 }
 
-class Actor {
-  add_child() {}
-}
-
-async function startIndicator(t, monitors) {
+async function startExtension(t, monitors) {
   const handlers = new Map();
   const settings = {
     get_int: () => 10,
@@ -34,19 +31,13 @@ async function startIndicator(t, monitors) {
   let changed;
   let pending;
 
-  const { ProviderLimitsIndicator } = load("src/extension.ts", {
-    GObject: { registerClass: (klass) => klass },
-    Gio: { icon_new_for_string: () => null },
-    GLib: { ...timers(), getenv: () => null, build_filenamev: (parts) => parts.join("/") },
-    St: { Icon: Actor, BoxLayout: Actor },
-    PanelMenu: {
-      Button: class extends Actor {
-        menu = { addMenuItem() {} };
-        _init() {}
-        destroy() {}
-      },
-    },
+  let forceRefresh;
+  const snapshot = await enableExtension(t, {
+    settings,
     PanelWidget: class {
+      constructor(_settings, _openPreferences, refresh) {
+        forceRefresh = refresh;
+      }
       setRunning() {}
       render(view) {
         panel.push(view.models.map((model) => model.monitorId));
@@ -88,13 +79,9 @@ async function startIndicator(t, monitors) {
       }
     },
   });
-  const indicator = new ProviderLimitsIndicator();
-  indicator._init({ getSettings: () => settings, path: "/test" });
-  t.after(() => indicator.destroy());
-  await setImmediate();
-
   return {
-    indicator,
+    snapshot,
+    forceRefresh,
     watched,
     reads,
     destroyed,
@@ -123,13 +110,13 @@ test("moving Monitors immediately reuses results by ID across the Panel, Status 
   const b = monitor("b", { visibility: "panel-only" });
   const c = monitor("c", { mobileVisible: false });
   const off = monitor("off", { enabled: false });
-  const h = await startIndicator(t, [a, b, c, off]);
-  const before = h.indicator.snapshotSource(1);
+  const h = await startExtension(t, [a, b, c, off]);
+  const before = h.snapshot(1);
   assert.deepEqual(h.reads, ["a", "b", "c"]);
   h.setOrder(c, off, b, a);
   assert.deepEqual(h.panel.at(-1), ["c", "b", "a"]);
   assert.deepEqual(h.bar.at(-1), ["c", "a"]);
-  const after = h.indicator.snapshotSource(2);
+  const after = h.snapshot(2);
   assert.deepEqual(
     snapshotMonitors(after).monitors.map(({ id, lastUpdated }) => [id, lastUpdated]),
     [
@@ -148,19 +135,19 @@ test("moving Monitors immediately reuses results by ID across the Panel, Status 
 test("moving Monitors during a Running Refresh keeps the winning results in the new order", async (t) => {
   const a = monitor("a");
   const b = monitor("b");
-  const h = await startIndicator(t, [a, b]);
+  const h = await startExtension(t, [a, b]);
   const complete = h.holdReads();
-  const refresh = h.indicator.refresh();
-  const before = h.indicator.snapshotSource(1);
+  h.forceRefresh();
+  const before = h.snapshot(1);
   h.setOrder(b, a);
   assert.deepEqual(h.panel.at(-1), ["b", "a"]);
   assert.deepEqual(h.bar.at(-1), ["b", "a"]);
-  assert.equal(h.indicator.snapshotSource(2).results, before.results);
+  assert.equal(h.snapshot(2).results, before.results);
   assert.deepEqual(h.reads, ["a", "b", "a", "b"]);
   complete();
-  await refresh;
+  await setImmediate();
 
-  const after = h.indicator.snapshotSource(3);
+  const after = h.snapshot(3);
   assert.deepEqual(
     snapshotMonitors(after).monitors.map(({ id, lastUpdated }) => [id, lastUpdated]),
     [
@@ -179,7 +166,7 @@ test("Monitor additions, replacements and removals reconcile Readers, results an
   const b = monitor("b");
   const c = monitor("c");
   const off = monitor("off", { enabled: false });
-  const h = await startIndicator(t, [a, off]);
+  const h = await startExtension(t, [a, off]);
   h.setOrder(b, off, a);
   await setImmediate();
   assert.deepEqual(h.reads, ["a", "b", "a"]);
@@ -189,7 +176,7 @@ test("Monitor additions, replacements and removals reconcile Readers, results an
   h.setOrder(c, off, a);
   assert.deepEqual(h.destroyed, ["b"]);
   assert.deepEqual(h.panel.at(-1), ["a"]);
-  assert.equal(h.indicator.snapshotSource(1).results.has("b"), false);
+  assert.equal(h.snapshot(1).results.has("b"), false);
   await setImmediate();
   assert.deepEqual(h.panel.at(-1), ["c", "a"]);
   assert.deepEqual(h.watched, new Set(["a", "off", "c"]));
@@ -203,5 +190,5 @@ test("Monitor additions, replacements and removals reconcile Readers, results an
   assert.deepEqual(h.destroyed, ["b", "off", "c"]);
   assert.deepEqual(h.watched, new Set(["a"]));
   await setImmediate();
-  assert.deepEqual([...h.indicator.snapshotSource(2).results.keys()], ["a"]);
+  assert.deepEqual([...h.snapshot(2).results.keys()], ["a"]);
 });
