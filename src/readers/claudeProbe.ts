@@ -24,8 +24,8 @@ export interface CliFailureUpdateOptions {
 }
 
 export function nextCliFailureAt(options: CliFailureUpdateOptions): number | null {
-  if (options.payload !== null && options.payload !== undefined) return null;
   if (options.cancelled) return options.previous;
+  if (options.payload !== null && options.payload !== undefined) return null;
   return options.now;
 }
 

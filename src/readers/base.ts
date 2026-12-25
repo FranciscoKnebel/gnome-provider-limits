@@ -81,7 +81,7 @@ export function fieldStatusDegrades(status: FieldStatus): boolean {
 }
 
 export abstract class BaseReader<P extends ProviderName = ProviderName> {
-  protected _lastGood: ReaderResult | null = null;
+  private _lastGood: ReaderResult | null = null;
 
   constructor(protected readonly monitor: MonitorConfig<P>) {}
 
@@ -194,22 +194,23 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     };
   }
 
-  protected _rememberResult(result: ReaderResult): ReaderResult {
-    if (result.status === ReaderStatus.OK || result.status === ReaderStatus.PARTIAL) {
-      this._lastGood = result;
-    }
-    return result;
+  protected _isFreshResult(result: ReaderResult): boolean {
+    return (
+      !result.fromCache &&
+      (result.status === ReaderStatus.OK || result.status === ReaderStatus.PARTIAL)
+    );
   }
 
   protected _finalizeResult(
-    result: ReaderResult,
+    result: ReaderResult | null,
     pathsTried: readonly string[],
     fallbackMessage: string,
   ): ReaderResult {
-    if (result.status === ReaderStatus.ERROR) {
-      return this._lastGoodOrError(result.lastError ?? fallbackMessage, pathsTried);
+    if (result && this._isFreshResult(result)) {
+      this._lastGood = result;
+      return result;
     }
-    return this._rememberResult(result);
+    return this._lastGoodOrError(result?.lastError ?? fallbackMessage, pathsTried);
   }
 
   protected _lastGoodOrError(message: string, pathsTried: readonly string[]): ReaderResult {
