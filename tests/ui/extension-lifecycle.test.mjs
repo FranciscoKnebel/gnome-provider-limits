@@ -22,8 +22,6 @@ function indicator(onChangeCapture) {
       }
       destroy() {}
     },
-    currentRefreshInterval: () => 10,
-    DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS: 10,
     PROVIDER_FIELDS: {},
     resolveLocale: () => "en",
     viewContextFor: (monitors) => ({

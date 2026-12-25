@@ -129,10 +129,10 @@ gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
 
 - Enable, disable and reorder Monitors. Choose whether each appears in both
   the Status Bar and Panel or only in the Panel.
-- Move the Status Bar to the left or right in **General**. Moving it keeps
-  current readings and lets any Running Refresh finish.
 - Select and order Fields for each surface, then customize the full and short names.
 - Set the executable path for Claude or Google, or the authentication file for Grok or Cursor.
+- Move the Status Bar to the left or right in **General**. Moving it keeps
+  current readings and lets any Running Refresh finish.
 - Set the interface language and the short and long Refresh intervals.
 
 ### Experimental mobile access

@@ -23,10 +23,6 @@ export class RefreshCoordinator {
 
   constructor(private readonly deps: Dependencies) {}
 
-  get running(): boolean {
-    return this.pending > 0;
-  }
-
   drop(id: MonitorId): void {
     this.results.delete(id);
   }
@@ -35,6 +31,10 @@ export class RefreshCoordinator {
     this.destroyed = true;
     this.generation++;
     this.results.clear();
+  }
+
+  get running(): boolean {
+    return this.pending > 0;
   }
 
   async refresh(options?: { force?: boolean }): Promise<void> {
