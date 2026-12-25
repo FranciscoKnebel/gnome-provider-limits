@@ -20,8 +20,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
@@ -39,22 +41,76 @@ class SnapshotCacheTest {
     private val snapshot = UsageSnapshot(response, response.serverTime, 50, "etag")
 
     @Test
-    fun hiddenMonitorRemovalSurvivesReopeningWithoutLosingBackoff() = runBlocking {
+    fun removalOnlyChangesTheMatchingSnapshotAndPreservesBackoff() = runBlocking {
+        val current = identity.copy(pairedAt = 2_000L)
         val hidden = response.monitors.first().id
-        useCache {
-            it.save(identity, snapshot)
-            it.markFailure(identity, SnapshotProblem.RateLimited, 1234L)
-            it.removeMonitor(identity.copy(deviceId = "old"), hidden)
-            assertEquals(snapshot, it.loadState(identity).snapshot)
-            it.removeMonitor(identity, hidden)
+        val retryUntil = snapshot.fetchedAt + 30_000
+        val saved = StoredUsage(snapshot, SnapshotProblem.RateLimited, retryUntil)
+        val filtered = snapshot.copy(response = response.copy(monitors = response.monitors.drop(1)), etag = null)
+        val expected = saved.copy(snapshot = filtered)
+        useCache { preferences ->
+            for (cache in listOf(preferences, TestSnapshotCache())) {
+                cache.save(current, snapshot)
+                cache.markFailure(current, SnapshotProblem.RateLimited, retryUntil)
+                cache.removeMonitor(current.copy(deviceId = "old"), hidden)
+                cache.removeMonitor(current.copy(pairedAt = 1_000L), hidden)
+                assertEquals(saved, cache.readState(current))
+                cache.removeMonitor(current, "unknown")
+                assertEquals(saved, cache.readState(current))
+                cache.removeMonitor(current, hidden)
+                assertEquals(expected, cache.readState(current))
+            }
         }
-        useCache {
-            val restored = it.readState(identity)
-            val filtered = checkNotNull(restored.snapshot)
-            assertEquals(response.monitors.drop(1), filtered.response.monitors)
-            assertNull(filtered.etag)
-            assertEquals(SnapshotProblem.RateLimited, restored.problem)
-            assertEquals(1234L, restored.retryUntil)
+        useCache { assertEquals(expected, it.readState(current)) }
+    }
+
+    @Test
+    fun detail404KeepsTheHiddenMonitorOutOfTheOfflineAppAndWidget() = runBlocking {
+        val visible = response.monitors.first()
+        val hidden = visible.copy(id = "hidden")
+        val saved = snapshot.copy(
+            response = response.copy(monitors = listOf(visible, hidden)),
+            fetchedAt = snapshot.fetchedAt - 4_000,
+            etag = SnapshotHarness.firstTag,
+        )
+        val filtered = saved.copy(response = response.copy(monitors = listOf(visible)), etag = null)
+        val failed = UsageState.Stale(saved, 4_000, SnapshotProblem.ServerError)
+        val stale = failed.copy(snapshot = filtered)
+
+        MockWebServer().use { desktop ->
+            desktop.start()
+            val server = PairedServer("server", desktop.url("/").toString().trimEnd('/'), "device", "Desktop")
+            val key = SnapshotIdentity(server, identity.appVersion)
+            desktop.enqueue(MockResponse.Builder().code(503).build())
+            desktop.enqueue(MockResponse.Builder().code(404).build())
+            useCache { cache ->
+                cache.save(key, saved)
+                withRepository(server, cache) { repository ->
+                    repository.setVisible(true)
+                    val result = withTimeout(5_000) {
+                        repository.state.first { it.usage == failed }
+                        repository.selectMonitor(hidden.id)
+                        repository.state.first { it.detail?.problem == SnapshotProblem.NotFound }
+                    }
+                    assertEquals(stale, result.usage)
+                    assertNull(result.detail?.summary)
+                }
+            }
+            useCache { cache ->
+                val stored = cache.readState(key)
+                assertEquals(StoredUsage(filtered, SnapshotProblem.ServerError), stored)
+                val config = WidgetConfiguration(server.serverId, server.deviceId, listOf(hidden.id, visible.id))
+                val widget = widgetSnapshot(
+                    config, PairingState(server), stored, snapshot.fetchedAt,
+                ) as WidgetSnapshot.Monitors
+                assertTrue(widget.stale)
+                assertEquals(listOf(visible.id), widget.rows.map { it.id })
+                withRepository(server, cache) { reopened ->
+                    val restored = withTimeout(5_000) { reopened.state.first { it.usage != UsageState.Loading } }
+                    assertEquals(stale, restored.usage)
+                }
+            }
+            assertEquals(2, desktop.requestCount)
         }
     }
 

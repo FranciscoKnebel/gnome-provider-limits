@@ -110,10 +110,9 @@ internal class PreferencesSnapshotCache(private val dataStore: DataStore<Prefere
     override suspend fun removeMonitor(identity: SnapshotIdentity, id: String) {
         dataStore.edit { preferences ->
             val entry = preferences.entry()?.takeIf { it.identity == identity } ?: return@edit
-            val response = entry.snapshot.response
-            val filtered = response.copy(monitors = response.monitors.filterNot { it.id == id })
+            val filtered = entry.snapshot.withoutMonitorIfPresent(id) ?: return@edit
             preferences[entryKey] = apiJson.encodeToString(
-                CacheEntry.serializer(), entry.copy(snapshot = entry.snapshot.copy(response = filtered, etag = null)),
+                CacheEntry.serializer(), entry.copy(snapshot = filtered),
             )
         }
     }
