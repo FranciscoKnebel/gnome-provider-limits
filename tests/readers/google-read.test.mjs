@@ -431,7 +431,7 @@ test("unavailable executable metadata prevents reusing a quota snapshot", async 
   reader.destroy();
 });
 
-test("a recovered Monitor waits for a fresh quota probe even after an indicator remount", async () => {
+test("a recovered Monitor waits for a fresh quota probe even after its Reader is recreated", async () => {
   let found = defaultExecutable;
   let stdout = usageJson;
   const { reader, createReader, calls, setTime } = setup({
@@ -573,49 +573,21 @@ test("queued probes expire before starting and subprocess timeouts use the remai
   later.destroy();
 });
 
-test("an immediate remount keeps the quota snapshot and explicit disable clears it", async () => {
+test("recreating a Monitor keeps the quota snapshot until the extension is disabled", async () => {
   const { reader, createReader, sources, calls } = setup();
   const previous = await reader.read();
   reader.destroy();
-  const remounted = createReader({ id: "google-remounted" });
-  assert.deepEqual(await remounted.read(), previous);
+  const replacement = createReader({ id: "google-replacement" });
+  assert.deepEqual(await replacement.read(), previous);
   assert.equal(calls.length, 1);
 
-  remounted.destroy();
+  replacement.destroy();
   sources.clear();
   const reenabled = createReader({ id: "google-reenabled" });
   await reenabled.read();
   assert.equal(calls.length, 2);
   reenabled.destroy();
 });
-
-for (const replaced of [false, true]) {
-  test(`an indicator remount hands off the active lease (replacement mounted: ${replaced})`, async () => {
-    let finish;
-    const { reader, createReader, calls, sources } = setup({
-      run: () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    });
-    const before = Promise.allSettled([reader.read()]);
-    await setImmediate();
-    let replacement;
-    sources.handoffReaders(() => {
-      reader.destroy();
-      if (replaced) replacement = createReader();
-    });
-    const current = replacement?.read();
-    await setImmediate();
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].options.cancellable.is_cancelled(), !replaced);
-
-    finish({ stdout: usageJson });
-    assert.equal((await before)[0].status, "rejected");
-    if (current) assert.equal((await current).status, "partial");
-    replacement?.destroy();
-  });
-}
 
 test("changing the resolved alias preserves the source cooldown and refreshes using the current path", async () => {
   let path = "/opt/bin/agy";

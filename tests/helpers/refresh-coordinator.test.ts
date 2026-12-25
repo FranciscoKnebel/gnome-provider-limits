@@ -57,12 +57,15 @@ describe("RefreshCoordinator", () => {
     readers.set(id, { read: () => (++calls === 1 ? first.promise : second.promise) });
     const old = coordinator.refresh();
     const latest = coordinator.refresh({ force: true });
+    expect(coordinator.running).toBeTrue();
     second.resolve(result(2));
     await latest;
+    expect(coordinator.running).toBeTrue();
     expect(coordinator.results.get(id)).toEqual(result(2));
     expect(events).toEqual(["start", "start", "publish"]);
     first.resolve(result(1));
     await old;
+    expect(coordinator.running).toBeFalse();
     expect(coordinator.results.get(id)).toEqual(result(2));
     expect(events).toEqual(["start", "start", "publish", "stop:1"]);
   });

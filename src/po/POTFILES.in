@@ -7,6 +7,7 @@ src/readers/opencode.ts
 src/readers/grok.ts
 src/readers/cursor.ts
 src/readers/google.ts
+src/ui/indicator.ts
 src/ui/statusBar.ts
 src/ui/statusBarGauges.ts
 src/ui/statusBarCompact.ts

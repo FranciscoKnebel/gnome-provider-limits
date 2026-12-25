@@ -23,6 +23,10 @@ export class RefreshCoordinator {
 
   constructor(private readonly deps: Dependencies) {}
 
+  get running(): boolean {
+    return this.pending > 0;
+  }
+
   drop(id: MonitorId): void {
     this.results.delete(id);
   }
