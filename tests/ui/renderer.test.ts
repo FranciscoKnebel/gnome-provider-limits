@@ -1,5 +1,4 @@
 import { resolveLocale } from "../../src/helpers/locale.js";
-import { currentRefreshInterval } from "../../src/helpers/refresh.js";
 import { clampFillRatio, clampPercent, fieldTone, percentTone } from "../../src/ui/fieldRows.js";
 
 describe("renderer formatters", () => {
@@ -85,20 +84,6 @@ describe("renderer formatters", () => {
       expect(fieldTone("used", null)).toBeUndefined();
       expect(fieldTone("remaining", null)).toBeUndefined();
       expect(fieldTone("remaining", Number.NaN)).toBeUndefined();
-    });
-  });
-
-  describe("currentRefreshInterval", () => {
-    it("uses the short interval below the stable reads threshold", () => {
-      expect(currentRefreshInterval(2, 3, 10, 120)).toBe(10);
-    });
-
-    it("uses the long interval at the threshold", () => {
-      expect(currentRefreshInterval(3, 3, 10, 120)).toBe(120);
-    });
-
-    it("uses the long interval above the threshold", () => {
-      expect(currentRefreshInterval(4, 3, 10, 120)).toBe(120);
     });
   });
 

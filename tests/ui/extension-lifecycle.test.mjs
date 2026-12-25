@@ -16,11 +16,6 @@ function indicator(onChangeCapture) {
   glib.getenv = () => null;
   let disposed = false;
   const calls = [];
-  const { RefreshCoordinator } = load("src/helpers/refresh-coordinator.ts", {
-    readerResultsEqual: (a, b) => JSON.stringify(a.fields) === JSON.stringify(b.fields),
-    ReaderStatus: { ERROR: "error" },
-    maskSecrets: (value) => value,
-  });
   const { ProviderLimitsIndicator: K } = load("src/extension.ts", {
     GObject: { registerClass: (k) => k },
     PanelMenu: {
@@ -52,10 +47,6 @@ function indicator(onChangeCapture) {
       release() {}
       destroy() {}
     },
-    RefreshCoordinator,
-    currentRefreshInterval: () => 10,
-    ReaderStatus: { ERROR: "ERROR" },
-    DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS: 10,
     PROVIDER_FIELDS: {},
     resolveLocale: () => "en",
     viewContextFor: (monitors) => ({
@@ -127,7 +118,6 @@ test("stable Refresh updates visible timestamps/countdowns while Panel is open",
   await i.refresh();
   at = 200;
   await i.refresh();
-  assert.equal(i._refresh.stableReads, 1);
   assert.equal(calls.filter(([name]) => name === "panel").length, 2);
   assert.equal(calls.filter(([name]) => name === "status").length, 2);
   assert.equal(i._refresh.results.get("codex").lastUpdated, 200);
@@ -148,6 +138,70 @@ test("scheduled timer releases its ID before dispatch, including overlapping Ref
   assert.notEqual(i._refreshSourceId, null);
   i.destroy();
   assert.equal(glib.sources.size, 0);
+});
+
+async function scheduledDelays(t, results, overrides = {}) {
+  const { i, glib } = indicator();
+  t.after(() => i.destroy());
+  const settings = {
+    "refresh-short-interval-seconds": 10,
+    "refresh-long-interval-seconds": 120,
+    "refresh-stable-reads-threshold": 3,
+    ...overrides,
+  };
+  i._settings.get_int = (key) => settings[key];
+  const schedule = t.mock.method(glib, "timeout_add_seconds");
+  let reading;
+  i._readers.set("codex", {
+    read: async () => reading,
+    destroy() {},
+  });
+  i._restartRefreshTimer();
+  for (const result of results) {
+    reading = result;
+    glib.fire(i._refreshSourceId);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return schedule.mock.calls.slice(1).map((call) => call.arguments[1]);
+}
+
+test("identical Reader errors keep scheduling short Refresh cycles", async (t) => {
+  const error = { status: "error", fields: [], lastError: "failure" };
+  assert.deepEqual(await scheduledDelays(t, [error, error, error, error]), [10, 10, 10, 10]);
+});
+
+test("recovery needs three unchanged reads before going long and a change goes short", async (t) => {
+  const error = { status: "error", fields: [], lastError: "failure" };
+  const readings = [50, 50, 50, 50, 50, 51].map((value, lastUpdated) => ({
+    status: "ok",
+    fields: [{ name: "used", value, status: "ok" }],
+    lastUpdated,
+  }));
+  const delays = await scheduledDelays(t, [error, ...readings]);
+  assert.deepEqual(delays, [10, 10, 10, 10, 120, 120, 10]);
+});
+
+test("Reader UNAVAILABLE goes long immediately while PARTIAL waits for stability", async (t) => {
+  const unavailable = { status: "unavailable", fields: [] };
+  const partial = {
+    status: "partial",
+    fields: [
+      { name: "used", value: 50, status: "ok" },
+      { name: "reset", value: null, status: "unavailable" },
+    ],
+  };
+  const delays = await scheduledDelays(t, [unavailable, partial, partial, partial, partial]);
+  assert.deepEqual(delays, [120, 10, 10, 10, 120]);
+});
+
+test("the Refresh timer respects the configured threshold and the ten-second floor", async (t) => {
+  const ok = { status: "ok", fields: [] };
+  const delays = await scheduledDelays(t, [ok, ok, ok], {
+    "refresh-short-interval-seconds": 1,
+    "refresh-long-interval-seconds": 240,
+    "refresh-stable-reads-threshold": 2,
+  });
+  assert.deepEqual(delays, [10, 10, 240]);
 });
 
 for (const elapsed of [0, 3000])
