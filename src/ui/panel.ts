@@ -7,9 +7,6 @@ import { resolvePanelStyle, type PanelStyle } from "./styleCatalog.js";
 import { STYLE_REGISTRY, type PanelStyleSpec } from "./styles.js";
 import type { MonitorViewContext } from "./viewContext.js";
 
-export type { PanelStyle } from "./styleCatalog.js";
-export type { PanelStyleSection } from "./panelShell.js";
-
 export class PanelWidget extends PopupMenu.PopupMenuSection {
   private readonly _settings: Gio.Settings;
   private readonly _openPreferences: () => void;
@@ -73,7 +70,7 @@ export class PanelWidget extends PopupMenu.PopupMenuSection {
 
   render(view: MonitorViewContext, lastRefreshAt: number | null): void {
     const section = this._ensureSection();
-    section.render({ lastRefreshAt, view });
+    section.render({ view });
     section.shell.renderFooter(lastRefreshAt, view.locale);
   }
 

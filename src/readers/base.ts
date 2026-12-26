@@ -27,7 +27,6 @@ export enum FieldStatus {
   ERROR = "error",
 }
 
-/** Full typed names for the two fields of a used/remaining percent pair. */
 export interface PercentFieldNames<P extends ProviderName> {
   readonly used: FieldName<P>;
   readonly remaining: FieldName<P>;
@@ -172,25 +171,17 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     lastError?: string,
   ): ReaderResult {
     return {
-      provider: this.providerName,
+      ...this._okResult(fields, pathsTried),
       status: ReaderStatus.PARTIAL,
-      fields,
-      lastUpdated: Date.now(),
       lastError: lastError ?? null,
-      pathsTried,
-      fromCache: false,
     };
   }
 
   protected _errorResult(message: string, pathsTried: readonly string[]): ReaderResult {
     return {
-      provider: this.providerName,
+      ...this._okResult([], pathsTried),
       status: ReaderStatus.ERROR,
-      fields: [],
-      lastUpdated: Date.now(),
       lastError: message,
-      pathsTried,
-      fromCache: false,
     };
   }
 

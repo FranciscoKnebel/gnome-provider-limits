@@ -2,8 +2,8 @@ import Adw from "gi://Adw";
 import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 
+import { gettext as _ } from "../../helpers/gettext.js";
 import { localIpv4Addresses } from "../../helpers/mobile-addresses.js";
-import { gettext as _ } from "./gettext.js";
 import { bindSetting, unbindSettings, type SettingsBinding } from "./shared.js";
 
 const SERVER_KEYS = [
@@ -61,7 +61,6 @@ export class MobileServerGroup {
       upper: 65535,
       step_increment: 1,
       page_increment: 100,
-      value: _settings.get_int("mobile-port"),
     });
     const port = new Adw.SpinRow({ title: _("Port"), adjustment });
     bindSetting(_settings, "mobile-port", adjustment, "value", this._bindings);

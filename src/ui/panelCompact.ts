@@ -50,9 +50,7 @@ export function createExpandAllControl(): ExpandAllControl {
   return { button, label };
 }
 
-/** Rebuilds the compact panel body from the canonical models and their facts. */
 export class CompactPanelSection extends PanelStyleSection {
-  private _lastRefreshAt: number | null = null;
   private _lastView: MonitorViewContext;
   private _defaultExpanded = false;
   private _expandedOverrides: Map<MonitorId, boolean> = new Map();
@@ -67,11 +65,10 @@ export class CompactPanelSection extends PanelStyleSection {
       pointerSignals: ["clicked"],
     });
     this._lastView = emptyViewContext("", _);
-    this.render({ lastRefreshAt: null, view: this._lastView });
+    this.render({ view: this._lastView });
   }
 
   override render(context: PanelRenderContext): void {
-    this._lastRefreshAt = context.lastRefreshAt;
     this._lastView = context.view;
     this._defaultExpanded = context.view.activeMonitors.length <= 2;
 
@@ -107,7 +104,7 @@ export class CompactPanelSection extends PanelStyleSection {
     const next = forceState ?? !current;
     if (next === current) return;
     this._expandedOverrides.set(monitorId, next);
-    this.render({ lastRefreshAt: this._lastRefreshAt, view: this._lastView });
+    this.render({ view: this._lastView });
   }
 
   private _renderedMonitorIds(): MonitorId[] {
@@ -122,7 +119,7 @@ export class CompactPanelSection extends PanelStyleSection {
       this._defaultExpanded,
       this._expandedOverrides,
     );
-    this.render({ lastRefreshAt: this._lastRefreshAt, view: this._lastView });
+    this.render({ view: this._lastView });
   }
 
   private _syncToolbar(): void {
@@ -272,11 +269,11 @@ export class CompactPanelSection extends PanelStyleSection {
     });
     hairlineTrack.add_child(hairlineFill);
 
-    const fillState = { ratio: header.fillRatio };
+    const { fillRatio } = header;
     hairlineTrack.connect("notify::width", () => {
-      this._updateHairlineWidth(hairlineTrack, hairlineFill, fillState.ratio);
+      this._updateHairlineWidth(hairlineTrack, hairlineFill, fillRatio);
     });
-    this._syncHairlineBar(hairlineTrack, hairlineFill, header.fillRatio, headerTone);
+    this._syncHairlineBar(hairlineTrack, hairlineFill, fillRatio, headerTone);
 
     headerStack.add_child(hairlineTrack);
     headerRow.add_child(headerStack);
@@ -433,10 +430,6 @@ export class CompactPanelSection extends PanelStyleSection {
     ratio: number | null,
     tone: UsageFacts["tone"],
   ): void {
-    fill.remove_style_class_name("hairline-warning");
-    fill.remove_style_class_name("hairline-critical");
-    fill.remove_style_class_name("hairline-error");
-
     if (tone === "warning") fill.add_style_class_name("hairline-warning");
     else if (tone === "critical") fill.add_style_class_name("hairline-critical");
     else if (tone === "error") fill.add_style_class_name("hairline-error");

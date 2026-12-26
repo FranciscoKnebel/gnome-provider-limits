@@ -37,9 +37,6 @@ export async function configureTranslations(
       // Follow GLib's language preference list; absent catalogs use source strings.
     }
   }
-  if (generation === configureGeneration) {
-    catalog = new Map();
-  }
 }
 
 export function gettext(text: string): string {

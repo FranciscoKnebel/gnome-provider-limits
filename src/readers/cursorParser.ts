@@ -1,4 +1,5 @@
-import { capProviderPercent, epochMilliseconds } from "./providerNumbers.js";
+import { isRecord } from "./isRecord.js";
+import { capProviderPercent, centsToDollars, epochMilliseconds } from "./providerNumbers.js";
 
 export const CURSOR_BACKEND_URL = "https://api2.cursor.sh";
 
@@ -25,10 +26,6 @@ export interface CursorUsage {
 export interface CursorPlanInfo {
   planName: string | null;
   resetAt: number | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function hasWhitespaceOrControl(value: string): boolean {
@@ -65,9 +62,7 @@ function decodeBase64UrlUtf8(input: string): string | null {
   let buffer = 0;
   let bits = 0;
   for (let i = 0; i < normalized.length; i++) {
-    const char = normalized[i];
-    if (char === undefined) return null;
-    const idx = BASE64_ALPHABET.indexOf(char);
+    const idx = BASE64_ALPHABET.indexOf(normalized.charAt(i));
     if (idx < 0) return null;
     buffer = (buffer << 6) | idx;
     bits += 6;
@@ -178,14 +173,6 @@ export function parseCursorExchangeResponse(raw: unknown, now = Date.now()): str
   return token;
 }
 
-function centsToDollars(value: unknown): number | null {
-  if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value))) {
-    return null;
-  }
-  const cents = Number(value);
-  return Number.isSafeInteger(cents) && cents >= 0 ? cents / 100 : null;
-}
-
 function epochTimestampMs(value: unknown): number | null {
   if (typeof value === "number") {
     if (!Number.isFinite(value) || value <= 0) return null;
@@ -264,7 +251,6 @@ export function normalizeCursorUsagePayload(raw: unknown): CursorUsage | null {
   if (!isRecord(raw)) return null;
   const planUsage = isRecord(raw.planUsage) ? raw.planUsage : null;
   const spendLimitUsage = isRecord(raw.spendLimitUsage) ? raw.spendLimitUsage : null;
-  if (raw.enabled === false && !planUsage && !spendLimitUsage) return null;
 
   let usedPercentCredits = capProviderPercent(planUsage?.totalPercentUsed);
   if (planUsage && planUsage.totalPercentUsed == null) {

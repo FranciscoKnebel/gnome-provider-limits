@@ -1,7 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { assertDeepEqual, assertEqual, assertNotNull } from "./assert.js";
+import { assertDeepEqual, assertEqual, assertNotNull, collectResults } from "./assert.js";
 
 const ROOT = GLib.path_get_dirname(
   GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
@@ -9,20 +9,8 @@ const ROOT = GLib.path_get_dirname(
 
 const url = (relative) => GLib.Uri.resolve_relative(import.meta.url, relative, GLib.UriFlags.NONE);
 
-function resetMain(settings) {
-  for (const key of settings.list_keys()) settings.reset(key);
-}
-
 export async function run() {
-  const results = [];
-  const test = async (name, body) => {
-    try {
-      await body();
-      results.push({ name, passed: true });
-    } catch (error) {
-      results.push({ name, passed: false, error: String(error) });
-    }
-  };
+  const { results, test } = collectResults();
 
   GLib.setenv("GSETTINGS_BACKEND", "memory", true);
   GLib.setenv("GSETTINGS_SCHEMA_DIR", `${ROOT}/src/schemas`, true);
@@ -43,6 +31,14 @@ export async function run() {
     }
   };
 
+  const setup = ({ legacy = false } = {}) => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    for (const key of settings.list_keys()) settings.reset(key);
+    if (legacy) resetMonitors();
+    else settings.set_int("settings-version", 1);
+    return { settings, store: new MonitorStore(settings, `${ROOT}/src`) };
+  };
+
   await test("bundled schemas work without the default schema source", () => {
     const launcher = Gio.SubprocessLauncher.new(
       Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
@@ -61,9 +57,7 @@ export async function run() {
   });
 
   await test("migration creates one monitor per enabled provider", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    resetMonitors();
+    const { settings, store } = setup({ legacy: true });
     settings.set_boolean("codex-enabled", true);
     settings.set_boolean("claude-enabled", false);
     settings.set_boolean("opencode-enabled", false);
@@ -73,7 +67,6 @@ export async function run() {
     settings.set_string("google-cli-path", "/tmp/google-auth.json");
     settings.set_strv("providers-order", ["google", "codex"]);
 
-    const store = new MonitorStore(settings, `${ROOT}/src`);
     store.migrate();
 
     assertEqual(settings.get_int("settings-version"), 1, "version should be bumped");
@@ -99,11 +92,8 @@ export async function run() {
   });
 
   await test("migration is idempotent", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    resetMonitors();
+    const { settings, store: first } = setup({ legacy: true });
     settings.set_boolean("codex-enabled", true);
-    const first = new MonitorStore(settings, `${ROOT}/src`);
     first.migrate();
     const before = first.list().map((monitor) => monitor.id);
     first.destroy();
@@ -119,12 +109,9 @@ export async function run() {
   });
 
   await test("migration writes only the final order and later repairs it once", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    resetMonitors();
+    const { settings, store } = setup({ legacy: true });
     settings.set_boolean("codex-enabled", true);
     settings.set_strv("monitor-order", ["stale", "stale", "bad/id"]);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
     const changes = [];
     const signal = settings.connect("changed::monitor-order", () =>
       changes.push(settings.get_strv("monitor-order")),
@@ -145,12 +132,9 @@ export async function run() {
   });
 
   await test("migration retries rejected Monitor values, order, and version writes", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    resetMonitors();
+    const { settings, store } = setup({ legacy: true });
     settings.set_boolean("codex-enabled", true);
     settings.set_string("codex-display-name", "Work");
-    const store = new MonitorStore(settings, `${ROOT}/src`);
     const legacy = store.settingsFor("legacy-codex");
     const expectFailure = () => {
       let message;
@@ -195,10 +179,7 @@ export async function run() {
   });
 
   await test("rejected order changes preserve stored values and watches, and roll back new records", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const { settings, store } = setup();
     try {
       const id = store.add("google");
       const monitor = store.settingsFor(id);
@@ -227,10 +208,7 @@ export async function run() {
   });
 
   await test("adding and removing a monitor updates monitor-order", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const { settings, store } = setup();
 
     const id = store.add("google");
     assertNotNull(id, "new monitor id should exist");
@@ -243,10 +221,7 @@ export async function run() {
   });
 
   await test("moves use the current normalized Monitor IDs and only write a real move", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const { settings, store } = setup();
     const first = store.add("codex");
     const second = store.add("codex");
     const third = store.add("codex");
@@ -281,10 +256,7 @@ export async function run() {
   });
 
   await test("removing a monitor resets dconf keys even when unopened on that store", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const writer = new MonitorStore(settings, `${ROOT}/src`);
+    const { settings, store: writer } = setup();
     const id = writer.add("google");
     writer.settingsFor(id).set_string("display-name", "Custom Google");
     writer.destroy();
@@ -303,10 +275,7 @@ export async function run() {
   });
 
   await test("schema rejects invalid provider and visibility values", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const { store } = setup();
     const id = store.add("google");
     const monitor = store.settingsFor(id);
 
@@ -322,10 +291,7 @@ export async function run() {
   });
 
   await test("visibility persists on a monitor instance", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const { store } = setup();
     const id = store.add("google");
 
     store.settingsFor(id).set_string("visibility", "panel-only");
@@ -334,10 +300,7 @@ export async function run() {
   });
 
   await test("watch dispatches changes by monitor id and key", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const { store } = setup();
     const id = store.add("codex");
     const seen = [];
     store.onChange((changedId, key) => seen.push([changedId, key]));
@@ -349,10 +312,7 @@ export async function run() {
   });
 
   await test("release disconnects the watch and discards the instance without resetting values", () => {
-    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
-    resetMain(settings);
-    settings.set_int("settings-version", 1);
-    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const { store } = setup();
     const id = store.add("codex");
     const monitor = store.settingsFor(id);
     const seen = [];

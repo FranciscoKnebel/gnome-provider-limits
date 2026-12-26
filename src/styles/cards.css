@@ -13,10 +13,6 @@
   border-color: rgba(229, 165, 10, 0.45);
 }
 
-.pl-status-pill-loading {
-  padding: 1px 8px;
-}
-
 .pl-status-name {
   font-weight: bold;
   color: inherit;
@@ -63,11 +59,6 @@
   spacing: 8px;
 }
 
-.pl-empty-card {
-  padding: 18px 16px;
-  spacing: 6px;
-}
-
 .pl-card-header {
   spacing: 8px;
 }
@@ -91,11 +82,6 @@
 .pl-badge-live {
   background-color: rgba(46, 194, 126, 0.18);
   color: #2ec27e;
-}
-
-.pl-badge-cached {
-  background-color: rgba(229, 165, 10, 0.2);
-  color: #e5a50a;
 }
 
 .pl-badge-unavailable {

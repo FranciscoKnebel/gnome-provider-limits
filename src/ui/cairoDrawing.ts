@@ -15,25 +15,11 @@ export const TONE_RGB: Record<GaugeTone, RgbTuple> = {
 };
 
 /** The single fill-math home: ratio, sweep angles and color for every gauge surface. */
-export function gaugeArc(
-  ratio: number | null,
-  tone: GaugeTone,
-): Pick<GaugeSpec, "ratio" | "hasValue" | "startAngle" | "endAngle" | "tone" | "rgb" | "isError"> {
-  if (ratio === null) {
-    return {
-      ratio: 0,
-      hasValue: false,
-      startAngle: GAUGE_START_ANGLE,
-      endAngle: GAUGE_START_ANGLE,
-      tone,
-      rgb: TONE_RGB[tone],
-      isError: false,
-    };
-  }
+export function gaugeArc(ratio: number | null, tone: GaugeTone): GaugeSpec {
   const clamped = clampFillRatio(ratio);
   return {
     ratio: clamped,
-    hasValue: true,
+    hasValue: ratio !== null,
     startAngle: GAUGE_START_ANGLE,
     endAngle: GAUGE_START_ANGLE + clamped * GAUGE_SWEEP_ANGLE,
     tone,

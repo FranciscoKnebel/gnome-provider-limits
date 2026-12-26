@@ -1,16 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { copyFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { projectFixture } from "./project-fixture.mjs";
 
 export function catalogFixture(t, prefix = "provider-i18n-") {
-  const cwd = mkdtempSync(join(tmpdir(), prefix));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const write = (name, content) => {
-    const file = join(cwd, name);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, content);
-  };
+  const { cwd, write } = projectFixture(t, prefix);
   mkdirSync(join(cwd, "scripts"));
   for (const file of [
     "check-i18n.mjs",

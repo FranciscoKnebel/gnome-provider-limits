@@ -27,16 +27,12 @@ export const PROVIDER_META: Record<ProviderName, ProviderSourceMeta> = {
   google: { authPath: false, stateDir: false, cliPath: true, envKey: null },
 };
 
-export function usesAuthPath(provider: ProviderName): boolean {
-  return PROVIDER_META[provider].authPath;
-}
-
 export function legacyToMonitorValues<P extends ProviderName>(
   provider: P,
   legacy: LegacyProviderValues,
 ): MonitorValues<P> {
   // Historical Google settings stored a credential path in the CLI key.
-  const legacyAuthFile = provider === "google" || usesAuthPath(provider);
+  const legacyAuthFile = provider === "google" || PROVIDER_META[provider].authPath;
   return {
     ...defaultValuesFor(provider),
     enabled: legacy.enabled,
@@ -85,17 +81,4 @@ export function monitorEnv(monitor: MonitorConfig, base: Env, home: string): Env
 /** Exact state directory for OpenCode, overriding XDG_DATA_HOME resolution. */
 export function monitorDataDir(monitor: MonitorConfig, base: Env, home: string): string {
   return monitorSource(monitor, home).stateDir ?? resolveOpenCodeDataDir(base, home);
-}
-
-/** Final auth-file path: explicit monitor source, then env override, then default. */
-export function resolveAuthFilePath(
-  monitor: MonitorConfig,
-  home: string,
-  envPath: string | null,
-  fallback: string,
-): string {
-  const explicit = monitorSource(monitor, home).authPath;
-  if (explicit) return explicit;
-  const fromEnv = envPath?.trim() ? expandHomePath(envPath.trim(), home) : "";
-  return fromEnv || expandHomePath(fallback, home);
 }

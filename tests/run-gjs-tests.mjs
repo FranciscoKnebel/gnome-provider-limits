@@ -48,25 +48,21 @@ async function runTestFile(filePath) {
     const results = await mod.run();
     for (const r of results) {
       if (r.skipped) {
-        log(`SKIP: ${filePath} › ${r.name}${r.reason ? ` (${r.reason})` : ""}`);
+        print(`SKIP: ${filePath} › ${r.name}${r.reason ? ` (${r.reason})` : ""}`);
         skipped++;
       } else if (r.passed) {
-        log(`PASS: ${filePath} › ${r.name}`);
+        print(`PASS: ${filePath} › ${r.name}`);
         passed++;
       } else {
-        log(`FAIL: ${filePath} › ${r.name}\n  ${r.error}`);
+        print(`FAIL: ${filePath} › ${r.name}\n  ${r.error}`);
         failed++;
       }
     }
   } catch (_e) {
-    log(`FAIL: ${filePath}\n  ${String(_e)}`);
-    log(`${_e.stack}`);
+    print(`FAIL: ${filePath}\n  ${String(_e)}`);
+    print(`${_e.stack}`);
     failed++;
   }
-}
-
-function log(msg) {
-  print(msg);
 }
 
 async function main() {
@@ -74,25 +70,25 @@ async function main() {
   try {
     files = discoverTests();
   } catch (error) {
-    log(`FAIL: GJS test discovery\n  ${String(error)}`);
+    print(`FAIL: GJS test discovery\n  ${String(error)}`);
     System.exit(FAILED);
   }
 
   if (files.length === 0) {
-    log("No test files found");
+    print("No test files found");
     System.exit(FAILED);
   }
 
-  log(`Found ${files.length} test file(s)`);
-  log("");
+  print(`Found ${files.length} test file(s)`);
+  print("");
 
   for (const file of files) {
     await runTestFile(file);
   }
 
   const total = passed + failed + skipped;
-  log("");
-  log(`Results: ${passed} passed, ${failed} failed, ${skipped} skipped (${total} total)`);
+  print("");
+  print(`Results: ${passed} passed, ${failed} failed, ${skipped} skipped (${total} total)`);
 
   System.exit(failed > 0 ? FAILED : PASSED);
 }

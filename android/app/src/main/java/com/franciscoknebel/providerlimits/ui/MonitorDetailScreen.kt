@@ -68,7 +68,7 @@ internal fun SnapshotDetail(
     val fields = remember(monitor, showNotApplicable) {
         monitor?.detailFields(showNotApplicable).orEmpty()
     }
-    val primary = summary?.primary.usable().takeUnless { disabled }
+    val primary = summary?.primary.takeUnless { disabled }
     val cached = summary?.fromCache == true ||
         (monitor == null && state.usage is UsageState.Stale) ||
         (reading != null && (reading.stale || detail.problem != null))
@@ -161,13 +161,7 @@ private fun DetailHeader(summary: MonitorSummary, cached: Boolean, fetchedAt: Lo
             style = MaterialTheme.typography.headlineSmall,
         )
         MonitorMetadata(summary.displayName, summary.provider, summary.healthLabel(), cached)
-        val updated = summary.lastUpdated
-        val timestamp = when {
-            updated != null -> stringResource(R.string.monitors_updated, monitorTime(updated - skew))
-            cached && fetchedAt != null -> stringResource(R.string.monitors_snapshot_time, monitorTime(fetchedAt))
-            else -> null
-        }
-        timestamp?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        MonitorTimestamp(summary.lastUpdated, skew, cached, fetchedAt)
     }
 }
 

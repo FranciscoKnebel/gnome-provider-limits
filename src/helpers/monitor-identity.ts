@@ -59,12 +59,8 @@ export interface MonitorValues<P extends ProviderName = ProviderName> {
   readonly panelFields: readonly string[];
 }
 
-interface MonitorConfigBase extends Omit<MonitorValues, "provider"> {
+export type MonitorConfig<P extends ProviderName = ProviderName> = MonitorValues<P> & {
   readonly id: MonitorId;
-}
-
-export type MonitorConfig<P extends ProviderName = ProviderName> = MonitorConfigBase & {
-  readonly provider: P;
 };
 
 /** Discriminated union so a switch narrows to the matching reader constructor. */
@@ -80,15 +76,5 @@ export function appearsInStatusBar(visibility: MonitorVisibility): boolean {
 }
 
 export function uniqueValidMonitorIds(values: readonly string[]): MonitorId[] {
-  const seen = new Set<MonitorId>();
-  const ids: MonitorId[] = [];
-
-  for (const value of values) {
-    if (!isValidMonitorId(value) || seen.has(asMonitorId(value))) continue;
-    const id = asMonitorId(value);
-    seen.add(id);
-    ids.push(id);
-  }
-
-  return ids;
+  return [...new Set(values.filter(isValidMonitorId).map(asMonitorId))];
 }

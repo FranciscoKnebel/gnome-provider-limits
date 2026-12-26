@@ -19,13 +19,6 @@ import {
 import { applyHealthToneClass, applyToneClass } from "./tone.js";
 import { cardsMessages, cardsRunningMessages, type Translate } from "./viewMessages.js";
 
-interface ProgressRowWidgets {
-  track: St.BoxLayout;
-  fill: St.BoxLayout;
-  fillPercent: number;
-  hasValue: boolean;
-}
-
 const BADGE_CLASS_BY_KIND: Record<CardBadgeKind, string> = {
   live: "pl-card-badge pl-badge-live",
   partial: "pl-card-badge pl-badge-partial",
@@ -40,7 +33,50 @@ function bannerStyleClass(kind: BannerKind): string {
     : "pl-diagnostic-banner pl-banner-error";
 }
 
-/** Rebuilds the cards panel body from the canonical models and their facts. */
+function fieldRow(view: FieldView, kind: "progress" | "kv", accessibleText: string): St.BoxLayout {
+  const progress = kind === "progress";
+  const container = new St.BoxLayout({
+    ...boxLayoutOrientation(true),
+    x_expand: true,
+    style_class: progress ? "pl-progress-row" : "pl-kv-row",
+  });
+  const line = new St.BoxLayout({
+    x_expand: true,
+    style_class: progress ? "pl-progress-header" : "pl-kv-line",
+  });
+  const label = new St.Label({
+    text: view.labelText,
+    style_class: progress
+      ? "provider-limits-field-label pl-progress-label"
+      : "provider-limits-field-label pl-kv-label",
+    x_expand: true,
+    x_align: Clutter.ActorAlign.START,
+  });
+  label.accessible_name = view.labelText;
+  const value = new St.Label({
+    text: view.valueText,
+    style_class: progress
+      ? "provider-limits-field-value pl-progress-value"
+      : "provider-limits-field-value pl-kv-value",
+    x_align: Clutter.ActorAlign.END,
+  });
+  value.accessible_name = accessibleText;
+  applyToneClass(value, view.tone);
+
+  line.add_child(label);
+  line.add_child(value);
+  container.add_child(line);
+  return container;
+}
+
+function appendFieldError(container: St.BoxLayout, errorText: string | undefined): void {
+  if (!errorText) return;
+  const errorLabel = createErrorLabel(errorText, "provider-limits-error pl-field-error");
+  errorLabel.x_align = Clutter.ActorAlign.START;
+  errorLabel.accessible_name = errorText;
+  container.add_child(errorLabel);
+}
+
 export class CardsPanelSection extends PanelStyleSection {
   private _running = false;
 
@@ -175,43 +211,7 @@ export class CardsPanelSection extends PanelStyleSection {
       locale,
       t,
     );
-    const label = view.labelText;
-    const valueText = view.valueText;
-    const tone = view.tone;
-    const fillPercent = view.fillPercent ?? 0;
-    const hasValue = view.fillPercent !== undefined;
-
-    const container = new St.BoxLayout({
-      ...boxLayoutOrientation(true),
-      x_expand: true,
-      style_class: "pl-progress-row",
-    });
-
-    const top = new St.BoxLayout({
-      x_expand: true,
-      style_class: "pl-progress-header",
-    });
-
-    const labelWidget = new St.Label({
-      text: label,
-      style_class: "provider-limits-field-label pl-progress-label",
-      x_expand: true,
-      x_align: Clutter.ActorAlign.START,
-    });
-    labelWidget.accessible_name = label;
-
-    const valueWidget = new St.Label({
-      text: valueText,
-      style_class: "provider-limits-field-value pl-progress-value",
-      x_align: Clutter.ActorAlign.END,
-    });
-    valueWidget.accessible_name = accessibleText;
-    applyToneClass(valueWidget, tone);
-
-    top.add_child(labelWidget);
-    top.add_child(valueWidget);
-    container.add_child(top);
-
+    const container = fieldRow(view, "progress", accessibleText);
     const track = new St.BoxLayout({
       style_class: "pl-progress-track",
       x_expand: true,
@@ -221,7 +221,7 @@ export class CardsPanelSection extends PanelStyleSection {
       x_align: Clutter.ActorAlign.START,
       y_expand: true,
     });
-    applyToneClass(fill, tone);
+    applyToneClass(fill, view.tone);
     track.add_child(fill);
     container.add_child(track);
 
@@ -236,88 +236,28 @@ export class CardsPanelSection extends PanelStyleSection {
       container.add_child(resetLabel);
     }
 
-    if (errorText) {
-      const errorLabel = createErrorLabel(errorText, "provider-limits-error pl-field-error");
-      errorLabel.x_align = Clutter.ActorAlign.START;
-      errorLabel.accessible_name = errorText;
-      container.add_child(errorLabel);
-    }
+    appendFieldError(container, errorText);
 
-    const widgets: ProgressRowWidgets = {
-      track,
-      fill,
-      fillPercent,
-      hasValue,
+    const fillPercent = view.fillPercent ?? 0;
+    const syncFill = () => {
+      if (fillPercent <= 0) {
+        fill.visible = false;
+        fill.width = 0;
+        return;
+      }
+      fill.visible = true;
+      const trackWidth = typeof track.width === "number" ? track.width : 0;
+      const targetWidth = computeBarWidthPx(trackWidth, fillPercent);
+      if (fill.width !== targetWidth) fill.width = targetWidth;
     };
-
-    this._syncProgressFill(widgets);
-    track.connect("notify::width", () => {
-      this._syncProgressFill(widgets);
-    });
-
+    syncFill();
+    track.connect("notify::width", syncFill);
     parent.add_child(container);
   }
 
-  private _syncProgressFill(widgets: ProgressRowWidgets): void {
-    if (!widgets.hasValue || widgets.fillPercent <= 0) {
-      widgets.fill.visible = false;
-      widgets.fill.width = 0;
-      return;
-    }
-
-    widgets.fill.visible = true;
-    const trackWidth = typeof widgets.track.width === "number" ? widgets.track.width : 0;
-    const targetWidth = computeBarWidthPx(trackWidth, widgets.fillPercent);
-    if (widgets.fill.width !== targetWidth) {
-      widgets.fill.width = targetWidth;
-    }
-  }
-
   private _buildKeyValueRow(parent: St.BoxLayout, view: FieldView): void {
-    const label = view.labelText;
-    const valueText = view.valueText;
-    const accessibleText = view.accessibleText;
-    const tone = view.tone;
-    const errorText = view.errorText;
-
-    const container = new St.BoxLayout({
-      ...boxLayoutOrientation(true),
-      x_expand: true,
-      style_class: "pl-kv-row",
-    });
-
-    const line = new St.BoxLayout({
-      x_expand: true,
-      style_class: "pl-kv-line",
-    });
-
-    const labelWidget = new St.Label({
-      text: label,
-      style_class: "provider-limits-field-label pl-kv-label",
-      x_expand: true,
-      x_align: Clutter.ActorAlign.START,
-    });
-    labelWidget.accessible_name = label;
-
-    const valueWidget = new St.Label({
-      text: valueText,
-      style_class: "provider-limits-field-value pl-kv-value",
-      x_align: Clutter.ActorAlign.END,
-    });
-    valueWidget.accessible_name = accessibleText;
-    applyToneClass(valueWidget, tone);
-
-    line.add_child(labelWidget);
-    line.add_child(valueWidget);
-    container.add_child(line);
-
-    if (errorText) {
-      const errorLabel = createErrorLabel(errorText, "provider-limits-error pl-field-error");
-      errorLabel.x_align = Clutter.ActorAlign.START;
-      errorLabel.accessible_name = errorText;
-      container.add_child(errorLabel);
-    }
-
+    const container = fieldRow(view, "kv", view.accessibleText);
+    appendFieldError(container, view.errorText);
     parent.add_child(container);
   }
 }

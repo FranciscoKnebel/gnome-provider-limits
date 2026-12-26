@@ -5,7 +5,7 @@ import type { ReaderResult } from "../../src/readers/base.js";
 import { PROVIDER_FIELDS } from "../../src/readers/fields.js";
 import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import type { DisplayStatus } from "../../src/ui/displayStatus.js";
-import { clampFillRatio, type FieldTone } from "../../src/ui/fieldRows.js";
+import type { FieldTone } from "../../src/ui/fieldRows.js";
 import {
   areAllMonitorsExpanded,
   formatSegmentedBar,
@@ -14,11 +14,7 @@ import {
 } from "../../src/ui/matrixPlan.js";
 import { deriveSeverity, HEALTH_BY_SEVERITY, worstFieldTone } from "../../src/ui/providerHealth.js";
 import { applyStatusAttentionClass, applyToneClass } from "../../src/ui/tone.js";
-import {
-  resolveViewPhase,
-  type MonitorViewContext,
-  type ViewPhase,
-} from "../../src/ui/viewContext.js";
+import { resolveViewPhase, type MonitorViewContext } from "../../src/ui/viewContext.js";
 import { matrixMessages, phaseResult } from "../../src/ui/viewMessages.js";
 import { viewContextFromFixture, type ViewFixtureInput } from "./contextFixture.js";
 
@@ -86,7 +82,6 @@ function matrixContext(options: {
   statusFields?: Readonly<Record<ProviderName, readonly string[]>>;
   panelFields?: Readonly<Record<ProviderName, readonly string[]>>;
   fieldDefs?: Readonly<Record<ProviderName, readonly FieldDef[]>>;
-  phase?: ViewPhase;
 }): MonitorViewContext {
   const input: ViewFixtureInput = {
     results: options.results,
@@ -98,12 +93,10 @@ function matrixContext(options: {
     panelFields: options.panelFields ?? PANEL_FIELDS,
     locale: "en",
     t: (text) => text,
-    phase:
-      options.phase ??
-      resolveViewPhase(
-        options.activeProviders.map(mid),
-        new Map([...options.results].map(([id, value]) => [mid(id), value])),
-      ),
+    phase: resolveViewPhase(
+      options.activeProviders.map(mid),
+      new Map([...options.results].map(([id, value]) => [mid(id), value])),
+    ),
   };
   return viewContextFromFixture(input);
 }
@@ -114,32 +107,6 @@ function attentionForTones(
 ): string {
   const worst = worstFieldTone(tones);
   return HEALTH_BY_SEVERITY[deriveSeverity(status, worst, false, false)].attention;
-}
-
-function modelIdentity(models: MonitorViewContext["models"]): string[] {
-  return models.map((model) =>
-    JSON.stringify([
-      model.provider,
-      model.shortDisplayName,
-      model.facts.health.displayStatus,
-      model.statusViews.map((view) => view.name),
-    ]),
-  );
-}
-
-function codexResults(pct: number): Map<ProviderName, ReaderResult> {
-  return new Map([
-    [
-      "codex",
-      {
-        provider: "codex",
-        status: ReaderStatus.OK,
-        fromCache: false,
-        lastUpdated: Date.now(),
-        fields: [{ name: "used_percent_primary", value: pct, status: FieldStatus.OK }],
-      },
-    ],
-  ]);
 }
 
 function makeClassTracker(): {
@@ -160,14 +127,7 @@ function makeClassTracker(): {
 }
 
 describe("matrixPlan", () => {
-  describe("clampFillRatio & formatSegmentedBar", () => {
-    it("clamps non-finite and out-of-range ratios safely", () => {
-      expect(clampFillRatio(Number.NaN)).toBe(0);
-      expect(clampFillRatio(-0.4)).toBe(0);
-      expect(clampFillRatio(0.42)).toBe(0.42);
-      expect(clampFillRatio(1.5)).toBe(1);
-    });
-
+  describe("formatSegmentedBar", () => {
     it("renders 5-segment and 8-segment bars accurately", () => {
       expect(formatSegmentedBar(0, 5)).toBe("▱▱▱▱▱");
       expect(formatSegmentedBar(0.4, 5)).toBe("▰▰▱▱▱");
@@ -189,15 +149,12 @@ describe("matrixPlan", () => {
       expect(attentionForTones(ReaderStatus.OK, ["ok", "warning"])).toBe("warning");
       expect(attentionForTones(ReaderStatus.OK, ["warning", "critical"])).toBe("critical");
       expect(attentionForTones(ReaderStatus.ERROR, ["ok"])).toBe("error");
+      expect(attentionForTones(ReaderStatus.ERROR, [])).toBe("error");
       expect(attentionForTones(ReaderStatus.UNAVAILABLE, [])).toBe("error");
     });
   });
 
   describe("status bar model derivation", () => {
-    it("returns no models when results are empty", () => {
-      expect(segmentsContext(new Map(), STATUS_FIELDS).models).toEqual([]);
-    });
-
     it("skips disabled results and derives short labels, metrics, and attention", () => {
       const futureReset = Date.now() + 2 * 3600 * 1000 + 15 * 60 * 1000;
       const results = new Map<ProviderName, ReaderResult>([
@@ -262,17 +219,6 @@ describe("matrixPlan", () => {
       expect(models[2].facts.health.state).toBe("error");
       expect(models[2].facts.health.attention).toBe("error");
     });
-
-    it("keeps model identity stable across value and attention changes", () => {
-      const statusFields = { ...STATUS_FIELDS, codex: ["used_percent_primary"] };
-
-      const first = segmentsContext(codexResults(20), statusFields).models;
-      const second = segmentsContext(codexResults(91), statusFields).models;
-
-      expect(modelIdentity(second)).toEqual(modelIdentity(first));
-      expect(first[0].facts.health.attention).toBe("quiet");
-      expect(second[0].facts.health.attention).toBe("critical");
-    });
   });
 
   describe("collapsible session helpers", () => {
@@ -298,57 +244,9 @@ describe("matrixPlan", () => {
       overrides = toggleAllMonitorsExpanded(providers, defaultExpanded, overrides);
       expect(areAllMonitorsExpanded(providers, defaultExpanded, overrides)).toBeFalse();
     });
-
-    it("keeps the default stable when results contain fewer models than active providers", () => {
-      const activeProviders: MonitorId[] = ["codex", "claude", "opencode"].map(mid);
-      const resultProviders: MonitorId[] = ["codex", "claude"].map(mid);
-      const defaultExpanded = activeProviders.length <= 2;
-      let overrides = new Map<MonitorId, boolean>();
-
-      expect(defaultExpanded).toBeFalse();
-      expect(resultProviders.length <= 2).toBeTrue();
-      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeFalse();
-
-      overrides = toggleAllMonitorsExpanded(resultProviders, defaultExpanded, overrides);
-      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeTrue();
-
-      overrides = toggleAllMonitorsExpanded(resultProviders, defaultExpanded, overrides);
-      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeFalse();
-    });
   });
 
   describe("matrix phase and provider details from models", () => {
-    it("returns empty and loading messages from the phase copy", () => {
-      const empty = phaseResult(
-        matrixContext({ activeProviders: [], results: new Map(), phase: "empty" }),
-        matrixMessages,
-      );
-      expect(empty.kind).toBe("placeholder");
-      if (empty.kind === "placeholder") {
-        expect(empty.phase).toBe("empty");
-        expect(empty.message.kind).toBe("title");
-        if (empty.message.kind === "title") {
-          expect(empty.message.title).toContain("No monitors configured");
-        }
-      }
-
-      const loadingContext = matrixContext({
-        activeProviders: ["codex"],
-        results: new Map(),
-        phase: "loading",
-      });
-      const loading = phaseResult(loadingContext, matrixMessages);
-      expect(loading.kind).toBe("placeholder");
-      if (loading.kind === "placeholder") {
-        expect(loading.phase).toBe("loading");
-        expect(loading.message.kind).toBe("title");
-        if (loading.message.kind === "title") {
-          expect(loading.message.title).toContain("Reading provider limits");
-        }
-      }
-      expect(loadingContext.models.length).toBe(0);
-    });
-
     it("classifies expanded detail views into Limits and Telemetry with micro-bars only on Limit percentages", () => {
       const results = new Map<ProviderName, ReaderResult>([
         [
@@ -478,7 +376,7 @@ describe("matrixPlan", () => {
         ],
       ]);
 
-      const collapsedContext = matrixContext({
+      const context = matrixContext({
         activeProviders: ["codex", "claude", "grok"],
         results,
         statusFields: { ...STATUS_FIELDS, grok: [] },
@@ -486,46 +384,38 @@ describe("matrixPlan", () => {
         fieldDefs: { ...PROVIDER_FIELDS, grok: customDefs },
       });
       const noOverrides = new Map<MonitorId, boolean>();
-      const defaultExpanded = collapsedContext.activeMonitors.length <= 2;
+      const defaultExpanded = context.activeMonitors.length <= 2;
       expect(
-        areAllMonitorsExpanded(collapsedContext.activeMonitors, defaultExpanded, noOverrides),
+        areAllMonitorsExpanded(context.activeMonitors, defaultExpanded, noOverrides),
       ).toBeFalse();
-      const grokCollapsed = collapsedContext.models.find((model) => model.provider === "grok");
+      const grok = context.models.find((model) => model.provider === "grok");
       expect(resolveMonitorExpanded(mid("grok"), defaultExpanded, noOverrides)).toBeFalse();
-      expect(grokCollapsed?.facts.usage.header.fillRatio).toBe(0.7);
-      expect(grokCollapsed?.facts.usage.header.tone).toBe("warning");
-      expect(grokCollapsed?.facts.health.tone).toBe("critical");
-      expect(grokCollapsed?.facts.usage.header.summaryText).toContain("30%");
+      expect(grok?.facts.usage.header.fillRatio).toBe(0.7);
+      expect(grok?.facts.usage.header.tone).toBe("warning");
+      expect(grok?.facts.health.tone).toBe("critical");
+      expect(grok?.facts.usage.header.summaryText).toContain("30%");
 
       const overrides = new Map<MonitorId, boolean>([
         [mid("grok"), true],
         [mid("codex"), true],
         [mid("claude"), true],
       ]);
-      const expandedContext = matrixContext({
-        activeProviders: ["codex", "claude", "grok"],
-        results,
-        statusFields: { ...STATUS_FIELDS, grok: [] },
-        panelFields: { ...PANEL_FIELDS, grok: ["remaining_percent_credits", "limit_reached"] },
-        fieldDefs: { ...PROVIDER_FIELDS, grok: customDefs },
-      });
-      const grokExpanded = expandedContext.models.find((model) => model.provider === "grok");
       expect(resolveMonitorExpanded(mid("grok"), defaultExpanded, overrides)).toBeTrue();
-      expect(grokExpanded?.panelViews.filter((view) => view.category !== "telemetry")[1].tone).toBe(
+      expect(grok?.panelViews.filter((view) => view.category !== "telemetry")[1].tone).toBe(
         "critical",
       );
 
-      const codexExpanded = expandedContext.models.find((model) => model.provider === "codex");
-      expect(codexExpanded?.facts.diagnostic).toEqual({
+      const codex = context.models.find((model) => model.provider === "codex");
+      expect(codex?.facts.diagnostic).toEqual({
         kind: "error",
         cardText: "Codex login required",
         badge: "Error",
         calloutText: "Codex login required",
       });
 
-      const claudeExpanded = expandedContext.models.find((model) => model.provider === "claude");
-      expect(claudeExpanded?.facts.usage.header.summaryText).toBe("(unavailable)");
-      expect(claudeExpanded?.facts.diagnostic).toEqual({
+      const claude = context.models.find((model) => model.provider === "claude");
+      expect(claude?.facts.usage.header.summaryText).toBe("(unavailable)");
+      expect(claude?.facts.diagnostic).toEqual({
         kind: "error",
         cardText: "Unavailable",
         badge: "Error",

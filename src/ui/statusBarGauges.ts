@@ -3,28 +3,18 @@ import St from "gi://St";
 
 import { connectRepaint, drawMicroRing } from "./cairoDrawing.js";
 import { StatusBarRenderer } from "./statusBarRenderer.js";
-import { buildStatusSegment, statusValueLabels } from "./statusBarSegments.js";
+import { buildStatusSegment, spinnerLabel, statusValueLabels } from "./statusBarSegments.js";
 import type { MonitorViewContext } from "./viewContext.js";
 import { statusGaugesMessages } from "./viewMessages.js";
 
 const MICRO_GAUGE_SIZE = 14;
 
-/** Rebuilds the micro-gauge status bar from one freshly derived view. */
 export class GaugesStatusBarRenderer extends StatusBarRenderer {
   protected override renderView(context: MonitorViewContext): void {
-    if (
-      this.renderPlaceholderFor(context, statusGaugesMessages, (message) => {
-        const label = new St.Label({
-          text: message.placeholder,
-          style_class: "pl-status-placeholder",
-          y_align: Clutter.ActorAlign.CENTER,
-        });
-        label.accessible_name = message.accessibleText;
-        return label;
-      })
-    ) {
-      return;
-    }
+    const loading = this.renderPlaceholderFor(context, statusGaugesMessages, (message) =>
+      spinnerLabel(message, "pl-status-placeholder"),
+    );
+    if (loading) return;
 
     this.renderSegments(context.models, (model) =>
       buildStatusSegment(model, { segmentClass: "pl-micro-gauge-segment" }, (current) => {

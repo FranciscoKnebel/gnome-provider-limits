@@ -27,7 +27,6 @@ export function matchRoute(path: string): ApiRoute | null {
   switch (path) {
     case "/api/v1/health":
     case "/api/v1/pair":
-      return { path };
     case "/api/v1/info":
     case "/api/v1/monitors":
     case "/api/v1/usage":

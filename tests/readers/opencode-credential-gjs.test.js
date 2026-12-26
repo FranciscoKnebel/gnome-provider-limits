@@ -1,7 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { assert, assertEqual } from "../helpers/assert.js";
+import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
 
 const { OpenCodeReader } = await import("../../dist/readers/opencode.js");
@@ -36,9 +36,7 @@ export async function run() {
 
     const cancellable = new Gio.Cancellable();
     const credentials = await reader._availableCredentials(cancellable);
-    assertEqual(credentials.map((c) => c.source).join(","), "v2-database,v1-auth-file");
-    assertEqual(credentials[0].token, "st-active-token");
-    assertEqual(credentials[1].token, "sk-legacy-token");
+    assertDeepEqual(credentials, ["st-active-token", "sk-legacy-token"]);
 
     const attempted = [];
     reader._getHttp = () => ({
@@ -60,7 +58,7 @@ export async function run() {
     await runSql(db, "DELETE FROM credential");
     clearSqliteCache();
     const v1Only = await reader._availableCredentials(cancellable);
-    assertEqual(v1Only.map((c) => c.source).join(","), "v1-auth-file");
+    assertDeepEqual(v1Only, ["sk-legacy-token"]);
     return [{ name, passed: true }];
   } catch (error) {
     return [{ name, passed: false, error: String(error) }];

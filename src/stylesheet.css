@@ -10,9 +10,6 @@
 .pl-status-pill-partial {
   border-color: rgba(229, 165, 10, 0.45);
 }
-.pl-status-pill-loading {
-  padding: 1px 8px;
-}
 .pl-status-name {
   font-weight: bold;
   color: inherit;
@@ -50,10 +47,6 @@
   margin: 4px 8px;
   spacing: 8px;
 }
-.pl-empty-card {
-  padding: 18px 16px;
-  spacing: 6px;
-}
 .pl-card-header {
   spacing: 8px;
 }
@@ -73,10 +66,6 @@
 .pl-badge-live {
   background-color: rgba(46, 194, 126, 0.18);
   color: #2ec27e;
-}
-.pl-badge-cached {
-  background-color: rgba(229, 165, 10, 0.2);
-  color: #e5a50a;
 }
 .pl-badge-unavailable {
   background-color: rgba(224, 27, 36, 0.2);
@@ -200,28 +189,10 @@
   opacity: 0.72;
   padding: 0 2px;
 }
-.pl-status-segment {
-  spacing: 5px;
-}
-.pl-status-gauge {
-  width: 14px;
-  height: 14px;
-}
-.pl-status-label {
-  font-weight: 700;
-  font-size: 0.92em;
-  color: inherit;
-}
 .pl-status-value {
   font-size: 0.92em;
   font-feature-settings: "tnum";
   color: inherit;
-}
-.pl-status-divider {
-  width: 1px;
-  height: 12px;
-  margin: 0 3px;
-  background-color: rgba(127, 127, 127, 0.35);
 }
 .pl-cockpit-panel {
   min-width: 372px;
@@ -651,13 +622,6 @@
 }
 .provider-limits-row-error {
   font-size: 0.8em;
-}
-.provider-limits-empty-row {
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-.provider-limits-empty-label {
-  font-size: 0.88em;
 }
 .provider-limits-tnum {
   font-feature-settings: "tnum";

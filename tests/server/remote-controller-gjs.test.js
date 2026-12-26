@@ -1,54 +1,43 @@
-import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { SCHEMA_ID } from "../../dist/constants.js";
 import { RemoteApiController } from "../../dist/server/controller.js";
 import { createCredential } from "../../dist/server/credentials.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
 import { GSettingsDevices } from "../../dist/server/gsettings-devices.js";
 import { GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
-import { RemoteApiServer } from "../../dist/server/server.js";
-import { assertDeepEqual, assertEqual } from "../helpers/assert.js";
+import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
+import { wait } from "../helpers/wait.js";
+import { memorySettings, ROOT } from "./memory-settings.js";
 
-const ROOT = GLib.path_get_dirname(
-  GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
-);
-
-const sleep = (milliseconds) =>
-  new Promise((resolve) => {
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
-      resolve();
-      return GLib.SOURCE_REMOVE;
-    });
-  });
-
-class StubRemoteApiServer extends RemoteApiServer {
-  boundPort = null;
+class StubRemoteApiServer {
+  port = null;
   status = "listening";
   starts = [];
 
-  get port() {
-    return this.boundPort;
-  }
-
   start(bind, port) {
     this.starts.push([bind, port]);
-    if (this.status === "listening") this.boundPort = port;
+    if (this.status === "listening") this.port = port;
     return this.status;
   }
 
   stop() {
-    this.boundPort = null;
+    this.port = null;
   }
 }
 
 export async function run() {
-  GLib.setenv("GSETTINGS_BACKEND", "memory", true);
-  const source = Gio.SettingsSchemaSource.new_from_directory(`${ROOT}/src/schemas`, null, false);
-  const schema = source.lookup(SCHEMA_ID, false);
-  const settings = new Gio.Settings({ settings_schema: schema });
-  const prefs = new Gio.Settings({ settings_schema: schema });
+  const { schema, createSettings } = memorySettings();
+  const settings = createSettings();
+  const prefs = createSettings();
   const handoff = new GSettingsPairingHandoff(prefs);
+  function publish(expiresAt) {
+    const code = createCredential(credentialCrypto);
+    assert(
+      handoff.write({ code, expiresAt, address: "http://192.0.2.7:47821" }),
+      "expected pairing handoff publication to succeed",
+    );
+    return code;
+  }
   const resets = () => {
     for (const key of schema.list_keys().filter((name) => name.startsWith("mobile-")))
       settings.reset(key);
@@ -76,11 +65,7 @@ export async function run() {
 
   await test("post-bind initialization failure stops listening and allows a clean restart", (controller, server) => {
     prefs.set_boolean("mobile-server-enabled", true);
-    handoff.write({
-      code: createCredential(credentialCrypto),
-      expiresAt: Date.now() + 120000,
-      address: "http://192.0.2.7:47821",
-    });
+    publish(Date.now() + 120000);
     const original = Object.getOwnPropertyDescriptor(GSettingsDevices.prototype, "ids");
     let calls = 0;
     try {
@@ -92,7 +77,7 @@ export async function run() {
       assertEqual(server.starts.length, 1);
       assertEqual(server.port, null);
       assertEqual(prefs.get_string("mobile-server-status"), "bind-failed");
-      assertEqual(handoff.read().code, "");
+      assertEqual(handoff.read().code.length, 0);
       prefs.set_strv("mobile-device-order", [GLib.uuid_string_random()]);
       assertEqual(calls, 1);
     } finally {
@@ -129,14 +114,7 @@ export async function run() {
   await test("failed status publication stops the listener and allows a clean restart", (controller, server) => {
     prefs.set_boolean("mobile-server-enabled", true);
     prefs.set_string("mobile-server-status", "listening");
-    assertEqual(
-      handoff.write({
-        code: createCredential(credentialCrypto),
-        expiresAt: Date.now() + 120000,
-        address: "http://192.0.2.7:47821",
-      }),
-      true,
-    );
+    publish(Date.now() + 120000);
     const setString = settings.set_string.bind(settings);
     settings.set_string = (key, value) => key !== "mobile-server-status" && setString(key, value);
     try {
@@ -159,17 +137,11 @@ export async function run() {
 
   await test("pairing updates and expiry clear the handoff without restarting the listener", async (controller, server) => {
     prefs.set_boolean("mobile-server-enabled", true);
-    const expired = createCredential(credentialCrypto);
-    handoff.write({ code: expired, expiresAt: Date.now() - 50, address: "http://192.0.2.7:47821" });
+    publish(Date.now() - 50);
     controller.start();
     assertEqual(handoff.read().code.length, 0);
-    const expiresSoon = createCredential(credentialCrypto);
-    handoff.write({
-      code: expiresSoon,
-      expiresAt: Date.now() + 40,
-      address: "http://192.0.2.7:47821",
-    });
-    await sleep(100);
+    publish(Date.now() + 40);
+    await wait(100);
     assertEqual(handoff.read().code.length, 0);
     assertEqual(handoff.read().expiresAt, 0);
     assertEqual(handoff.read().address, "");
@@ -179,17 +151,15 @@ export async function run() {
   await test("destroy closes the listener and disconnects configuration and pairing watchers", (controller, server) => {
     prefs.set_boolean("mobile-server-enabled", true);
     controller.start();
-    handoff.write({
-      code: createCredential(credentialCrypto),
-      expiresAt: Date.now() + 5000,
-      address: "http://192.0.2.7:47821",
-    });
+    publish(Date.now() + 5000);
     controller.destroy();
     assertEqual(server.port, null);
     assertEqual(handoff.read().code.length, 0);
     assertEqual(prefs.get_string("mobile-server-status"), "stopped");
     prefs.set_int("mobile-port", 47825);
     assertEqual(server.starts.length, 1);
+    const fresh = publish(Date.now() + 5000);
+    assert(handoff.read().code === fresh, "destroyed controller cleared a fresh handoff");
   });
 
   return results;

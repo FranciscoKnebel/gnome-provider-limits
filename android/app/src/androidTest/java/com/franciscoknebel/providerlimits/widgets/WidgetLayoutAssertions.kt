@@ -9,6 +9,8 @@ import android.view.ViewGroup
 import android.widget.RemoteViews
 import android.widget.TextView
 import com.franciscoknebel.providerlimits.R
+import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
+import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.ui.monitorTime
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -16,6 +18,19 @@ import java.util.Date
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+
+internal fun widgetMonitor(id: String, displayName: String) = WidgetMonitor(
+    id = id,
+    displayName = displayName,
+    status = MonitorStatus.Ok,
+    severity = MonitorSeverity.Ok,
+    fromCache = false,
+    lastUpdated = 1_764_960_000_000L,
+    usedPercent = 42.5,
+    remainingPercent = 57.5,
+    resetAt = 1_764_960_030_000L,
+    remainingMillis = 30_000L,
+)
 
 internal fun minimumWidget(
     context: Context,

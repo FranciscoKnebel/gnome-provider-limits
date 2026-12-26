@@ -1,12 +1,7 @@
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-
 import { parseGoogleUsage } from "../../src/readers/googleParser.js";
+import { fixture } from "../helpers/fixtures.js";
 
-const RECORDED_OUTPUT = readFileSync(
-  new URL("../../../tests/fixtures/google-agy-usage.json", pathToFileURL(__filename)),
-  "utf8",
-);
+const RECORDED_OUTPUT = fixture("google-agy-usage.json");
 const RESET = "2030-04-02T12:00:00Z";
 
 function output(...buckets: unknown[]): string {

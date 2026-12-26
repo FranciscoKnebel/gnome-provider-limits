@@ -52,21 +52,15 @@ describe("nextRetry", () => {
       deadlineMs: 15_000,
     });
 
-    expect(delayMs).not.toBeNull();
     expectDelay(delayMs, 2000, 2500);
   });
 
   it("treats a zero Retry-After as no delay beyond jitter", () => {
-    const { delayMs } = nextRetry({
-      attempt: 1,
-      statusCode: 429,
-      retryAfterSeconds: 0,
-      baseDelayMs: 0,
-      elapsedMs: 0,
-      deadlineMs: 15_000,
-    });
-
-    expect(delayMs).toBe(0);
+    const options = { attempt: 1, statusCode: 429, retryAfterSeconds: 0 };
+    const random = spyOn(Math, "random").and.returnValue(0);
+    expect(nextRetry(options).delayMs).toBe(0);
+    random.and.returnValue(0.9999);
+    expect(nextRetry(options).delayMs).toBe(499);
   });
 
   it("grows exponentially on 5xx", () => {
@@ -129,14 +123,11 @@ describe("nextRetry", () => {
   });
 
   it("keeps jitter bounded by the base delay", () => {
-    for (let i = 0; i < 100; i++) {
-      const { delayMs } = nextRetry({
-        attempt: 2,
-        statusCode: 500,
-        elapsedMs: 0,
-        deadlineMs: 15_000,
-      });
-      expectDelay(delayMs, 2000, 2500);
-    }
+    const options = { attempt: 2, statusCode: 500 };
+    const random = spyOn(Math, "random").and.returnValue(0);
+    expect(nextRetry(options).delayMs).toBe(2000);
+    random.and.returnValue(0.9999);
+    expect(nextRetry(options).delayMs).toBe(2499);
+    expect(nextRetry({ ...options, baseDelayMs: 0 }).delayMs).toBe(0);
   });
 });

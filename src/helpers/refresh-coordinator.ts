@@ -75,7 +75,7 @@ export class RefreshCoordinator {
       const settled = await Promise.allSettled(
         entries.map((entry) => entry.reader.read({ force, refreshCycle })),
       );
-      if (generation !== this.generation || this.destroyed) return;
+      if (generation !== this.generation) return;
       const next = new Map<MonitorId, ReaderResult>();
       const nextStability = new Map<MonitorId, Stability>();
       for (const [index, outcome] of settled.entries()) {

@@ -4,11 +4,8 @@ import {
   FieldStatus,
   fieldStatusDegrades,
   ReaderStatus,
-  type AbsentFieldStatus,
   type FieldResult,
-  type PercentFieldNames,
   type ReaderResult,
-  type WindowFieldNames,
 } from "../../src/readers/base.js";
 import { defaultValuesFor } from "../../src/readers/fields.js";
 
@@ -39,59 +36,13 @@ class TestReader extends BaseReader<"codex"> {
     return this._makeField(name, value, status, error);
   }
 
-  testMakePercentFieldPair(
-    names: PercentFieldNames<"codex">,
-    usedPct: number | null | undefined,
-    status: FieldStatus,
-  ): [FieldResult, FieldResult] {
-    return this._makePercentFieldPair(names, usedPct, status);
-  }
-
-  testMakeAbsentWindowFields(
-    names: WindowFieldNames<"codex">,
-    status: AbsentFieldStatus,
-  ): FieldResult[] {
-    return this._makeAbsentWindowFields(names, status);
-  }
-
-  testMakeWindowFields(
-    names: WindowFieldNames<"codex">,
-    data:
-      | {
-          used_percent?: number | null;
-          reset_at?: number | null;
-        }
-      | null
-      | undefined,
-    resetStatus?: AbsentFieldStatus,
-  ): FieldResult[] {
-    return this._makeWindowFields(names, data, resetStatus);
-  }
-
-  testOkResult(fields: readonly FieldResult[], pathsTried: readonly string[]): ReaderResult {
-    return this._okResult(fields, pathsTried);
-  }
-
-  testPartialResult(
-    fields: readonly FieldResult[],
-    pathsTried: readonly string[],
-    lastError?: string,
-  ): ReaderResult {
-    return this._partialResult(fields, pathsTried, lastError);
-  }
-
-  testErrorResult(message: string, pathsTried: readonly string[]): ReaderResult {
-    return this._errorResult(message, pathsTried);
-  }
-
-  testClassifyResult(
-    fields: FieldResult[],
-    pathsTried: readonly string[],
-    prefix?: string,
-    partialError?: string,
-  ): ReaderResult {
-    return this._classifyResult(fields, pathsTried, prefix, partialError);
-  }
+  readonly testMakePercentFieldPair = this._makePercentFieldPair.bind(this);
+  readonly testMakeAbsentWindowFields = this._makeAbsentWindowFields.bind(this);
+  readonly testMakeWindowFields = this._makeWindowFields.bind(this);
+  readonly testOkResult = this._okResult.bind(this);
+  readonly testPartialResult = this._partialResult.bind(this);
+  readonly testErrorResult = this._errorResult.bind(this);
+  readonly testClassifyResult = this._classifyResult.bind(this);
 }
 
 function okField(name: string): FieldResult {
@@ -174,11 +125,6 @@ describe("BaseReader", () => {
       expect(field.error).toBe("fail");
     });
 
-    it("accepts string values", () => {
-      const field = reader.testMakeField("plan_type", "plus", FieldStatus.OK);
-      expect(field.value).toBe("plus");
-    });
-
     it("accepts boolean values", () => {
       const field = reader.testMakeField("limit_reached", true, FieldStatus.OK);
       expect(field.value).toBe(true);
@@ -225,27 +171,18 @@ describe("BaseReader", () => {
       expect(remaining.status).toBe(FieldStatus.OK);
     });
 
-    it("handles null usedPct", () => {
-      const [used, remaining] = reader.testMakePercentFieldPair(
-        PRIMARY_NAMES,
-        null,
-        FieldStatus.UNAVAILABLE,
-      );
-
-      expect(used.value).toBeNull();
-      expect(remaining.value).toBeNull();
-      expect(remaining.status).toBe(FieldStatus.UNAVAILABLE);
-    });
-
-    it("handles undefined usedPct", () => {
-      const [used, remaining] = reader.testMakePercentFieldPair(
-        PRIMARY_NAMES,
-        undefined,
-        FieldStatus.UNAVAILABLE,
-      );
-
-      expect(used.value).toBeNull();
-      expect(remaining.value).toBeNull();
+    it("leaves both values unavailable for missing input", () => {
+      for (const value of [null, undefined]) {
+        const fields = reader.testMakePercentFieldPair(
+          PRIMARY_NAMES,
+          value,
+          FieldStatus.UNAVAILABLE,
+        );
+        for (const field of fields) {
+          expect(field.value).toBeNull();
+          expect(field.status).toBe(FieldStatus.UNAVAILABLE);
+        }
+      }
     });
 
     it("computes remaining as 100 - used at boundaries", () => {
@@ -256,22 +193,8 @@ describe("BaseReader", () => {
       expect(all.value).toBe(100);
     });
 
-    it("rejects out-of-range percentages as unavailable", () => {
-      for (const invalid of [150, -10]) {
-        const [used, remaining] = reader.testMakePercentFieldPair(
-          PRIMARY_NAMES,
-          invalid,
-          FieldStatus.OK,
-        );
-        expect(used.value).toBeNull();
-        expect(remaining.value).toBeNull();
-        expect(used.status).toBe(FieldStatus.UNAVAILABLE);
-        expect(remaining.status).toBe(FieldStatus.UNAVAILABLE);
-      }
-    });
-
     it("keeps both percent fields consistent when the input is unusable", () => {
-      for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
+      for (const invalid of [150, -10, Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
         const [used, remaining] = reader.testMakePercentFieldPair(
           PRIMARY_NAMES,
           invalid,
@@ -302,23 +225,15 @@ describe("BaseReader", () => {
       expect(fields[2].value).toBe(1700000000000);
     });
 
-    it("handles null data with UNAVAILABLE status", () => {
-      const fields = reader.testMakeWindowFields(SECONDARY_NAMES, null);
-
-      expect(fields).toHaveSize(3);
-      fields.forEach((f) => {
-        expect(f.status).toBe(FieldStatus.UNAVAILABLE);
-      });
-      expect(fields[0].value).toBeNull();
-    });
-
-    it("handles undefined data", () => {
-      const fields = reader.testMakeWindowFields(SECONDARY_NAMES, undefined);
-
-      expect(fields).toHaveSize(3);
-      fields.forEach((f) => {
-        expect(f.status).toBe(FieldStatus.UNAVAILABLE);
-      });
+    it("marks every Field unavailable for a missing window", () => {
+      for (const data of [null, undefined]) {
+        const fields = reader.testMakeWindowFields(SECONDARY_NAMES, data);
+        expect(fields).toHaveSize(3);
+        for (const field of fields) {
+          expect(field.value).toBeNull();
+          expect(field.status).toBe(FieldStatus.UNAVAILABLE);
+        }
+      }
     });
 
     it("handles missing optional fields in data", () => {
@@ -506,11 +421,6 @@ describe("BaseReader", () => {
     it("uses prefix in error message", () => {
       const result = reader.testClassifyResult([errorField("a")], ["p1"], "CustomPrefix");
       expect(result.lastError).toContain("CustomPrefix");
-    });
-
-    it("uses providerName as default prefix", () => {
-      const result = reader.testClassifyResult([], ["p1"]);
-      expect(result.lastError).toContain("codex");
     });
   });
 

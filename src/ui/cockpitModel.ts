@@ -35,8 +35,6 @@ export function computeGaugeGeometry(view: FieldView): RadialGaugeGeometry {
 }
 
 export function chunkGauges<T>(items: readonly T[]): T[][] {
-  if (items.length === 0) return [];
-  if (items.length <= 3) return [[...items]];
   if (items.length === 4) return [items.slice(0, 2), items.slice(2, 4)];
 
   const rows: T[][] = [];

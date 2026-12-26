@@ -152,8 +152,11 @@ function bindSettings(
   );
 }
 
-function toolbarTimestamp(): St.Label {
-  return new St.Label({
+function toolbarActors(
+  styleClass: string,
+  controls: Omit<PanelFooterActors, "lastRefreshLabel">,
+): PanelFooterActors {
+  const lastRefreshLabel = new St.Label({
     text: "",
     style_class: "provider-limits-dim pl-footer-timestamp",
     x_expand: true,
@@ -161,6 +164,16 @@ function toolbarTimestamp(): St.Label {
     y_align: Clutter.ActorAlign.CENTER,
     visible: false,
   });
+  const toolbar = new St.BoxLayout({
+    style_class: styleClass,
+    x_expand: true,
+    y_align: Clutter.ActorAlign.CENTER,
+  });
+  toolbar.add_child(controls.refreshControl);
+  toolbar.add_child(lastRefreshLabel);
+  toolbar.add_child(controls.settingsControl);
+  controls.row.add_child(toolbar);
+  return { ...controls, lastRefreshLabel };
 }
 
 function hudTimestamp(): St.Label {
@@ -177,35 +190,24 @@ export function buildGaugesFooter(options: FooterOptions): FooterBuild {
   const row = footerRow("pl-footer-row");
   const spinner = createSpinner();
   const refreshLabel = label();
-  const refresh = actionControl(
+  const refreshControl = actionControl(
     [spinner, refreshLabel],
     "pl-footer-button pl-refresh-button",
     "pl-footer-button-box",
     true,
   );
-  bindRefresh(refresh, "clicked", options);
+  bindRefresh(refreshControl, "clicked", options);
 
   const settingsLabel = label();
-  const settings = new St.Button({
+  const settingsControl = new St.Button({
     child: settingsLabel,
     style_class: "pl-footer-button pl-settings-button",
     ...ACTION_PROPS,
   });
-  bindSettings(settings, "clicked", options);
-
-  const lastRefreshLabel = toolbarTimestamp();
-  const toolbar = new St.BoxLayout({
-    style_class: "pl-footer-toolbar",
-    x_expand: true,
-    y_align: Clutter.ActorAlign.CENTER,
-  });
-  toolbar.add_child(refresh);
-  toolbar.add_child(lastRefreshLabel);
-  toolbar.add_child(settings);
-  row.add_child(toolbar);
+  bindSettings(settingsControl, "clicked", options);
 
   return finishFooter(
-    { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
+    toolbarActors("pl-footer-toolbar", { row, refreshControl, settingsControl, spinner }),
     { refresh: refreshLabel, settings: settingsLabel },
   );
 }
@@ -216,37 +218,26 @@ export function buildCardsFooter(options: FooterOptions): FooterBuild {
   const spinner = createSpinner();
   const refreshIcon = icon(["view-refresh-symbolic", "pl-footer-icon"]);
   const refreshLabel = label("pl-footer-action-label");
-  const refresh = actionControl(
+  const refreshControl = actionControl(
     [spinner, ...(refreshIcon ? [refreshIcon] : []), refreshLabel],
     "pl-footer-action pl-refresh-action",
     undefined,
     false,
   );
-  bindRefresh(refresh, "button-release-event", options);
+  bindRefresh(refreshControl, "button-release-event", options);
 
   const settingsIcon = icon(["preferences-system-symbolic", "pl-footer-icon"]);
   const settingsLabel = label("pl-footer-action-label");
-  const settings = actionControl(
+  const settingsControl = actionControl(
     [...(settingsIcon ? [settingsIcon] : []), settingsLabel],
     "pl-footer-action pl-settings-action",
     undefined,
     false,
   );
-  bindSettings(settings, "button-release-event", options);
-
-  const lastRefreshLabel = toolbarTimestamp();
-  const toolbar = new St.BoxLayout({
-    style_class: "pl-panel-footer",
-    x_expand: true,
-    y_align: Clutter.ActorAlign.CENTER,
-  });
-  toolbar.add_child(refresh);
-  toolbar.add_child(lastRefreshLabel);
-  toolbar.add_child(settings);
-  row.add_child(toolbar);
+  bindSettings(settingsControl, "button-release-event", options);
 
   return finishFooter(
-    { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
+    toolbarActors("pl-panel-footer", { row, refreshControl, settingsControl, spinner }),
     { refresh: refreshLabel, settings: settingsLabel },
     refreshIcon,
     "pl-footer-action-disabled",

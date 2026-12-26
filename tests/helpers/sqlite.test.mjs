@@ -46,6 +46,7 @@ for state in ['plain','complete','closed-wal','wal-only','shm-only','journal']:
     if state == 'closed-wal': assert json.loads(r.stdout) == [{'v': 1}], r.stdout
     if state in ('wal-only','shm-only','journal'): assert r.returncode != 0, (state,r.stdout)
     assert run(db, 'create table forbidden(v)').returncode != 0
+    assert run(db, 'insert into t values(2)').returncode != 0, (state, 'INSERT succeeded')
     if state not in ('journal','closed-wal'): c.close()
 # Sidecar cleanup at different points during open/read must never be undone.
 for i, delay in enumerate([0, 0.005, 0.02, 0.04, 0.08]):

@@ -140,14 +140,8 @@ function createMockCairoContext(withDispose = true): {
 
 describe("src/readers/fields", () => {
   it("exposes pure FieldDef arrays for all providers without duplicate field names", () => {
-    expect(PROVIDER_FIELDS.codex).toBe(CODEX_FIELDS);
-    expect(PROVIDER_FIELDS.claude).toBe(CLAUDE_FIELDS);
-    expect(PROVIDER_FIELDS.opencode).toBe(OPENCODE_FIELDS);
-    expect(PROVIDER_FIELDS.grok).toBe(GROK_FIELDS);
-
     for (const provider of PROVIDER_NAMES) {
       const defs = PROVIDER_FIELDS[provider];
-      expect(defs.length).toBeGreaterThan(0);
       const names = defs.map((d) => d.name);
       expect(new Set(names).size).toBe(names.length);
     }

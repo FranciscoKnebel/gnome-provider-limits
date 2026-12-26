@@ -8,11 +8,8 @@ function httpHarness() {
   const glib = timers();
   glib.get_monotonic_time = () => 0;
   const errors = load("src/helpers/http.ts", {
-    Gio: gio,
     GLib: glib,
     Soup: { Session: StubClass, Message: { new: () => ({}) } },
-    RETRY_MAX_ATTEMPTS: 3,
-    RETRY_DEADLINE_MS: 15000,
   });
   return { glib, ...errors };
 }
@@ -31,7 +28,6 @@ test("HTTP destroy is terminal during active IO and backoff, and cancels overlap
     };
     const first = client.getJson("https://example.invalid");
     const second = client.getJson("https://example.invalid");
-    // Attach rejection observers before cancellation.
     const settled = Promise.allSettled([first, second]);
     await new Promise((resolve) => setImmediate(resolve));
     client.destroy();
@@ -77,13 +73,10 @@ test("HTTP error construction through actual Codex Reader logging excludes provi
   const output = [];
   t.mock.method(console, "warn", (...args) => output.push(args));
   const { ScopedReader } = load("src/readers/scoped.ts", {
-    Gio: gio,
     BaseReader: StubClass,
     HttpClient,
   });
   const { CodexReader: K } = load("src/readers/codex.ts", {
-    CODEX_FIELDS: [],
-    Gio: gio,
     ScopedReader,
     HttpError,
     TokenError,

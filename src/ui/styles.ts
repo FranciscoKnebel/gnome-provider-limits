@@ -10,9 +10,12 @@ import { CompactStatusBarRenderer } from "./statusBarCompact.js";
 import { GaugesStatusBarRenderer } from "./statusBarGauges.js";
 import { PillsStatusBarRenderer } from "./statusBarPills.js";
 import type { StatusBarSectionRenderer } from "./statusBarRenderer.js";
-import { STYLE_CATALOG, type PanelStyle, type StatusBarStyle } from "./styleCatalog.js";
-
-export type { PanelStyle, StatusBarStyle } from "./styleCatalog.js";
+import {
+  STYLE_CATALOG,
+  type PanelStyle,
+  type StatusBarStyle,
+  type StyleCatalogEntry,
+} from "./styleCatalog.js";
 
 export interface PanelSectionHost {
   readonly createShell: (extraControls?: readonly St.Widget[]) => PanelShell;
@@ -22,18 +25,13 @@ export type PanelSectionFactory = (host: PanelSectionHost) => PanelStyleSection;
 export type StatusBarRendererFactory = (parent: St.BoxLayout) => StatusBarSectionRenderer;
 export type FooterFactory = (options: FooterOptions) => FooterBuild;
 
-export interface StyleSpec<Id extends string> {
-  readonly id: Id;
-  readonly label: string;
-}
-
-export interface PanelStyleSpec extends StyleSpec<PanelStyle> {
+export interface PanelStyleSpec extends StyleCatalogEntry<PanelStyle> {
   readonly shellPlacement: ShellPlacement;
   readonly footerFactory: FooterFactory;
   readonly factory: PanelSectionFactory;
 }
 
-export interface StatusBarStyleSpec extends StyleSpec<StatusBarStyle> {
+export interface StatusBarStyleSpec extends StyleCatalogEntry<StatusBarStyle> {
   readonly factory: StatusBarRendererFactory;
 }
 

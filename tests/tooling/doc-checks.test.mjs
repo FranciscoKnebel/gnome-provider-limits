@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { unknownCommands } from "../../scripts/doc-commands.mjs";
 import { inspectMarkdown, parseLink } from "../../scripts/link-checks.mjs";
 import { markdownFiles } from "../../scripts/markdown-files.mjs";
 import { classifyRemote } from "../../scripts/remote-link-checks.mjs";
+import { projectFixture } from "./project-fixture.mjs";
 
 test("the command checker rejects an unknown script", () => {
   assert.deepEqual(
@@ -52,15 +51,10 @@ test("remote validation confirms HEAD failures with GET and exempts the pending 
 });
 
 test("public Mobile docs join the shared checks without generated Android output", (t) => {
-  const root = mkdtempSync(path.join(tmpdir(), "mobile-docs-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const paths = ["api/guide", "android", "android/app/build", "android/.gradle"].map((name) => {
-    const dir = path.join(root, name);
-    mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, "new.md");
-    writeFileSync(file, "[Local](missing.md)\nnpm run typo");
-    return file;
-  });
+  const { cwd: root, write } = projectFixture(t, "mobile-docs-");
+  const paths = ["api/guide", "android", "android/app/build", "android/.gradle"].map((name) =>
+    write(name + "/new.md", "[Local](missing.md)\nnpm run typo"),
+  );
   assert.deepEqual(markdownFiles(root), paths.slice(0, 2));
 });
 

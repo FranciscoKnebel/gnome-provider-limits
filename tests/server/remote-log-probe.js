@@ -15,15 +15,10 @@ let code;
 let token;
 try {
   code = fixture.issueQr();
-  const paired = await fixture.http({
-    method: "POST",
-    path: "/api/v1/pair",
-    body: JSON.stringify({
-      code,
-      deviceName: "Test phone",
-      platform: "android",
-      appVersion: "1.0",
-    }),
+  const paired = await fixture.pair(code, {
+    deviceName: "Test phone",
+    platform: "android",
+    appVersion: "1.0",
   });
   assertEqual(paired.status, 200);
   token = paired.body.deviceToken;

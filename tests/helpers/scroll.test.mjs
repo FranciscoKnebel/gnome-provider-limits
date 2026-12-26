@@ -9,8 +9,10 @@ test("setScrollViewChild uses add_actor when set_child is unavailable", () => {
   const modernCalls = [];
   setScrollViewChild({ set_child: (child) => modernCalls.push(child) }, actor);
   assert.deepEqual(modernCalls, [actor]);
+  assert.strictEqual(modernCalls[0], actor);
 
   const legacyCalls = [];
   setScrollViewChild({ add_actor: (child) => legacyCalls.push(child) }, actor);
   assert.deepEqual(legacyCalls, [actor]);
+  assert.strictEqual(legacyCalls[0], actor);
 });

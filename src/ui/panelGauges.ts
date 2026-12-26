@@ -34,7 +34,6 @@ export class GaugesPanelSection extends PanelStyleSection {
   constructor(shell: PanelShell) {
     super(shell);
     this._lastContext = {
-      lastRefreshAt: null,
       view: emptyViewContext("", _),
     };
 
@@ -44,16 +43,11 @@ export class GaugesPanelSection extends PanelStyleSection {
       selectTab: (tab, focusTabButton) => this.selectTab(tab, focusTabButton),
       handleArrowNavigation: (event) => this._handleArrowNavigation(event),
       getActiveTab: () => this._activeTab,
-      getEnabledMonitors: () => this._enabledMonitors,
     };
     this._overview = new OverviewRenderer(host);
     this._detail = new DetailRenderer(host);
     this.shell.setBodyKeyHandler((event) => this._handleArrowNavigation(event));
     this.shell.setFooterKeyHandler((event) => this._handleArrowNavigation(event));
-  }
-
-  get activeTab(): CockpitTab {
-    return this._activeTab;
   }
 
   selectTab(tab: CockpitTab, focusTabButton = false): void {

@@ -10,13 +10,7 @@ import type { FieldView, UsageFacts } from "./fieldViews.js";
 import { deriveFieldViews, meterFromViews, projectUsageFacts, selectViews } from "./fieldViews.js";
 import type { GaugeSpec } from "./gaugeTypes.js";
 import type { ProviderHealth, Presentation } from "./providerHealth.js";
-import {
-  cardBadgeText,
-  CACHED_LABEL,
-  deriveProviderHealth,
-  overviewBadgeText,
-  statusBadgeText,
-} from "./providerHealth.js";
+import { CACHED_LABEL, deriveProviderHealth } from "./providerHealth.js";
 import {
   consumedResetNames,
   deriveResetPairings,
@@ -25,7 +19,7 @@ import {
 } from "./resetModel.js";
 
 /** The single diagnostic fact, selected by cards, compact rows and gauge callouts. */
-export type Diagnostic =
+type Diagnostic =
   | { readonly kind: null }
   | {
       readonly kind: "warning" | "error";
@@ -70,7 +64,6 @@ export interface ProviderDisplayFacts {
   readonly lastUpdatedText: string | null;
 }
 
-/** Everything deriveDisplayModel needs, with no surrounding provider context. */
 export interface DisplayModelOptions {
   readonly fieldDefs: readonly FieldDef[];
   readonly statusFields: readonly string[];
@@ -93,7 +86,6 @@ export interface ClassifiedPanelViews {
   readonly telemetry: ClassifiedPanelViewGroup;
 }
 
-/** The one panel classification shared by cards, gauges and matrix rows. */
 interface MutableClassifiedGroup {
   progress: FieldView[];
   keyValue: FieldView[];
@@ -174,10 +166,10 @@ function deriveDisplayFacts(
   const presentation = health.presentation;
   const badges: DisplayBadges = {
     card: presentation.cardBadge,
-    cardText: cardBadgeText(health, tr),
+    cardText: tr(presentation.label.card),
     overview: presentation.overviewBadge,
-    overviewText: overviewBadgeText(health, tr),
-    status: statusBadgeText(health, tr),
+    overviewText: tr(presentation.label.overview),
+    status: presentation.statusTag ? tr(presentation.statusTag) : "",
   };
 
   const usage: ProviderDisplayUsage = {
@@ -224,7 +216,6 @@ function deriveDisplayFacts(
   };
 }
 
-/** Assemble one monitor's display envelope from explicit options, no fake context. */
 export function deriveDisplayModel(
   monitorId: MonitorId,
   provider: ProviderName,
@@ -238,11 +229,10 @@ export function deriveDisplayModel(
   const searchOrder = [...new Set([...statusFields, ...panelFields])];
   const viewOptions = { zone: "status" as const, locale, t: tr };
   const allViews = hardError ? [] : deriveFieldViews(fieldDefs, result, searchOrder, viewOptions);
-  const panelSource = hardError
+  const panelViews = hardError
     ? []
-    : deriveFieldViews(fieldDefs, result, searchOrder, { ...viewOptions, zone: "panel" as const });
+    : deriveFieldViews(fieldDefs, result, panelFields, { ...viewOptions, zone: "panel" });
   const statusViews = selectViews(allViews, statusFields);
-  const panelViews = selectViews(panelSource, panelFields);
   const resets = deriveResetPairings(fieldDefs, result, allViews, searchOrder, panelFields);
 
   const modelBase = {

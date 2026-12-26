@@ -1,4 +1,4 @@
-import { createCredential, type CredentialCrypto } from "../../src/server/credentials.js";
+import { createCredential } from "../../src/server/credentials.js";
 import {
   DEVICE_LIMIT,
   DeviceStore,
@@ -100,13 +100,10 @@ describe("Mobile Device Store", () => {
   });
 
   it("ignores missing records and hashes the presented token once", () => {
-    const { crypto, records, register, persistence } = setup();
+    const { crypto, records, register, persistence, store } = setup();
     const { token, id } = register();
-    const digest = jasmine
-      .createSpy<CredentialCrypto["sha256"]>()
-      .and.callFake((value) => crypto.sha256(value));
+    const digest = spyOn(crypto, "sha256").and.callThrough();
     persistence.ids = () => ["missing", ...records.keys()];
-    const store = new DeviceStore(persistence, { ...crypto, sha256: digest }, () => "unused");
     expect(store.list().map((device) => device.id)).toEqual([id]);
     expect(store.authenticate(token, NOW)).toBe(id);
     expect(digest.calls.count()).toBe(1);

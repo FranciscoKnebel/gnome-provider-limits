@@ -27,21 +27,8 @@ function indicator(onChangeCapture) {
     viewContextFor: (monitors) => ({
       ids: [...monitors.values()].filter((m) => m.enabled).map((m) => m.id),
     }),
-    CodexReader: class {
-      constructor(monitor) {
-        this.monitor = monitor;
-      }
-      read() {
-        return Promise.resolve({ fields: [], status: "ok" });
-      }
-      destroy() {}
-    },
+    CodexReader: StubMonitorReader,
     ClaudeReader: StubMonitorReader,
-    OpenCodeReader: StubMonitorReader,
-    GrokReader: StubMonitorReader,
-    CursorReader: StubMonitorReader,
-    GoogleReader: StubMonitorReader,
-    _: (message) => message,
   });
   const settings = { get_strv: () => ["codex"], get_int: () => 10, get_string: () => "" };
   const i = new MonitorSession({ path: "/tmp/ext" }, settings);

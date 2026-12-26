@@ -9,7 +9,6 @@ import {
   pillsMessages,
   statusCompactMessages,
   statusGaugesMessages,
-  type PhaseMessages,
 } from "../../src/ui/viewMessages.js";
 
 const MESSAGES = {
@@ -33,12 +32,8 @@ const ALL_SURFACES: readonly Surface[] = [
 ];
 const NO_PRESENTATION = { kind: "title", title: "", subtitle: "" } as const;
 
-function messagesFor(surface: Surface): PhaseMessages {
-  return MESSAGES[surface];
-}
-
 function message(phase: ViewPhase, surface: Surface) {
-  return messagesFor(surface)(phase, (text) => text);
+  return MESSAGES[surface](phase, (text) => text);
 }
 
 function view(phase: ViewPhase): MonitorViewContext {
@@ -142,7 +137,7 @@ describe("viewMessages", () => {
   });
 
   it("translates mapped text through the supplied translator", () => {
-    const result = messagesFor("matrix")("empty", (text) => `T:${text}`);
+    const result = MESSAGES.matrix("empty", (text) => `T:${text}`);
     expect(result.kind).toBe("title");
     if (result.kind === "title") {
       expect(result.title).toBe("T:No monitors configured. Open Settings to add one.");
@@ -153,13 +148,13 @@ describe("viewMessages", () => {
 describe("phaseResult", () => {
   it("returns ready on every surface when the view is ready", () => {
     for (const surface of ALL_SURFACES) {
-      expect(phaseResult(view("ready"), messagesFor(surface))).toEqual({ kind: "ready" });
+      expect(phaseResult(view("ready"), MESSAGES[surface])).toEqual({ kind: "ready" });
     }
   });
 
   it("returns ready for status surfaces with an empty view and no words to show", () => {
     for (const surface of ["pills", "gauges", "compact"] as const) {
-      expect(phaseResult(view("empty"), messagesFor(surface))).toEqual({ kind: "ready" });
+      expect(phaseResult(view("empty"), MESSAGES[surface])).toEqual({ kind: "ready" });
     }
   });
 
@@ -169,22 +164,22 @@ describe("phaseResult", () => {
       phase: "loading",
       message: cardsRunningMessages("loading", (text) => text),
     });
-    for (const surface of ALL_SURFACES.filter((candidate) => candidate !== "cards")) {
-      const result = phaseResult(view("loading"), messagesFor(surface));
-      expect(result.kind).toBe("placeholder");
-      if (result.kind === "placeholder") {
-        expect(result.message).toEqual(message("loading", surface));
-      }
+    for (const surface of ALL_SURFACES) {
+      expect(phaseResult(view("loading"), MESSAGES[surface])).toEqual({
+        kind: "placeholder",
+        phase: "loading",
+        message: message("loading", surface),
+      });
     }
   });
 
   it("returns a typed placeholder for panel empty states", () => {
     for (const surface of PANEL_SURFACES) {
-      const result = phaseResult(view("empty"), messagesFor(surface));
-      expect(result.kind).toBe("placeholder");
-      if (result.kind === "placeholder") {
-        expect(result.message).toEqual(message("empty", surface));
-      }
+      expect(phaseResult(view("empty"), MESSAGES[surface])).toEqual({
+        kind: "placeholder",
+        phase: "empty",
+        message: message("empty", surface),
+      });
     }
   });
 });

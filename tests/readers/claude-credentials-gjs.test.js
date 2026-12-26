@@ -1,15 +1,11 @@
 import Gio from "gi://Gio";
-import GLib from "gi://GLib";
 
 import { assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
+import { jsonFixture } from "./gjs-fixtures.js";
+import { authFileTests } from "./gjs-reader-tests.js";
 
 const { ClaudeReader } = await import("../../dist/readers/claude.js");
-const fixture = (name) =>
-  GLib.filename_from_uri(
-    GLib.Uri.resolve_relative(import.meta.url, `../fixtures/${name}`, GLib.UriFlags.NONE),
-  )[0];
-const load = (name) => new TextDecoder().decode(GLib.file_get_contents(fixture(name))[1]);
 
 function mockCredentials(raw) {
   Gio.File.prototype.load_contents_async = async () => [
@@ -25,26 +21,15 @@ function readerWithHttp(getJson) {
 }
 
 export async function run() {
-  const results = [];
-  const originalLoad = Gio.File.prototype.load_contents_async;
-  const test = async (name, body) => {
-    try {
-      await body();
-      results.push({ name, passed: true });
-    } catch (error) {
-      results.push({ name, passed: false, error: String(error) });
-    } finally {
-      Gio.File.prototype.load_contents_async = originalLoad;
-    }
-  };
+  const { results, test } = authFileTests();
   await test("Claude nested credentials reach OAuth and raw usage reaches fields", async () => {
-    mockCredentials(JSON.parse(load("claude-credentials.json")));
+    mockCredentials(jsonFixture("claude-credentials.json"));
     let requests = 0;
     const reader = readerWithHttp(async (url, options) => {
       requests++;
       assertEqual(url, "https://api.anthropic.com/api/oauth/usage");
       assertEqual(options.headers.Authorization, "Bearer synthetic-not-a-real-token");
-      return JSON.parse(load("claude-oauth-usage.json"));
+      return jsonFixture("claude-oauth-usage.json");
     });
     try {
       const result = await reader.read();
@@ -57,6 +42,17 @@ export async function run() {
       assertEqual(value("used_percent_opus"), 5);
       assertEqual(value("reset_at_session"), Date.parse("2099-01-01T01:00:00Z"));
       assertEqual(value("has_extra_usage_enabled"), false);
+    } finally {
+      reader.destroy();
+    }
+  });
+  await test("Claude rejects malformed OAuth usage", async () => {
+    const reader = readerWithHttp(async () => ({
+      five_hour: { utilization: "bad", resets_at: "bad" },
+    }));
+    try {
+      const payload = await reader._fetchUsage("synthetic", new Gio.Cancellable());
+      assertEqual(reader._parsePayload(payload, ["oauth-api"]).status, "error");
     } finally {
       reader.destroy();
     }

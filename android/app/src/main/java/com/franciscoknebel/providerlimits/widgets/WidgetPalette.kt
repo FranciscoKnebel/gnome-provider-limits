@@ -5,14 +5,11 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.os.Build
 import android.widget.RemoteViews
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.toArgb
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
+import com.franciscoknebel.providerlimits.ui.appColorScheme
+import com.franciscoknebel.providerlimits.ui.healthColor
 
 internal class WidgetPalette(context: Context, theme: ThemeMode) {
     private val dark = when (theme) {
@@ -21,12 +18,7 @@ internal class WidgetPalette(context: Context, theme: ThemeMode) {
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
-    private val colors: ColorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark -> dynamicDarkColorScheme(context)
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
+    private val colors = appColorScheme(context, dark)
 
     val text get() = colors.onSurface.toArgb()
     val muted get() = colors.onSurfaceVariant.toArgb()
@@ -52,10 +44,5 @@ internal class WidgetPalette(context: Context, theme: ThemeMode) {
         }
     }
 
-    fun health(label: Int): Int = when (label) {
-        R.string.monitors_health_healthy -> accent
-        R.string.monitors_health_warning, R.string.monitors_health_partial -> colors.tertiary.toArgb()
-        R.string.monitors_health_critical, R.string.monitors_health_error -> colors.error.toArgb()
-        else -> muted
-    }
+    fun health(label: Int): Int = colors.healthColor(label).toArgb()
 }

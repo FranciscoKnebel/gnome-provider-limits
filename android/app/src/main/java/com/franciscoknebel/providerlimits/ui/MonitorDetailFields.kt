@@ -6,17 +6,12 @@ import com.franciscoknebel.providerlimits.data.remote.FieldType
 import com.franciscoknebel.providerlimits.data.remote.FieldValue
 import com.franciscoknebel.providerlimits.data.remote.FieldValueKind
 import com.franciscoknebel.providerlimits.data.remote.MonitorDetail
-import com.franciscoknebel.providerlimits.data.remote.PrimaryField
 import com.franciscoknebel.providerlimits.data.remote.SnapshotField
 
 internal data class MonitorDetailField(val field: SnapshotField, val usedPercent: Double?, val resetAt: Long?)
 
-internal fun PrimaryField?.usable(): PrimaryField? =
-    this?.takeIf { it.status == FieldStatus.Ok && it.usedPercent.isFinite() }
-
 internal fun MonitorDetail.detailFields(showNotApplicable: Boolean): List<MonitorDetailField> {
     val fieldsByName = fields.associateBy { it.name }
-    val primary = primary.usable()
     val shownResets = mutableSetOf<String>()
     if (primary?.resetAt != null) fieldsByName[primary.field]?.resetField?.let(shownResets::add)
 

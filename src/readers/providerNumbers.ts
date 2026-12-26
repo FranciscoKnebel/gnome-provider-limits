@@ -10,3 +10,11 @@ export function capProviderPercent(value: unknown): number | null {
     ? Math.min(100, value)
     : null;
 }
+
+export function centsToDollars(value: unknown): number | null {
+  if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value))) {
+    return null;
+  }
+  const cents = Number(value);
+  return Number.isSafeInteger(cents) && cents >= 0 ? cents / 100 : null;
+}

@@ -1,9 +1,9 @@
 import Adw from "gi://Adw";
 import type Gio from "gi://Gio";
 
+import { gettext as _ } from "../../helpers/gettext.js";
 import type { MonitorId } from "../../helpers/monitor-identity.js";
 import { MonitorStore } from "../../helpers/monitor-store.js";
-import { gettext as _ } from "./gettext.js";
 import { bindSetting, unbindSettings, type SettingsBinding } from "./shared.js";
 
 export class MobileMonitorsGroup {

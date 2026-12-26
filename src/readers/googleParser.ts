@@ -1,3 +1,5 @@
+import { isRecord } from "./isRecord.js";
+
 export const GOOGLE_WINDOW_IDS = [
   "session",
   "weekly",
@@ -20,10 +22,6 @@ type GoogleWindowReset =
 export type GoogleUsage = Readonly<Record<GoogleWindowId, GoogleWindow>> & {
   readonly limitReached: boolean | null;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const WINDOW_BY_BUCKET: ReadonlyMap<string, GoogleWindowId> = new Map([
   ["gemini-5h", "session"],

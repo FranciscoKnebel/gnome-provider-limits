@@ -46,14 +46,10 @@ async function loadLanguages(extensionPath: string): Promise<LanguageEntry[]> {
 export default class ProviderLimitsPreferences extends ExtensionPreferences {
   private _removeAllPages(window: Adw.PreferencesWindow, state: PreferencesWindowState): void {
     for (const page of state.pages) {
-      this._disposePage(window, page);
+      if (isDisposablePage(page)) page.cleanup();
+      window.remove(page);
     }
     state.pages = [];
-  }
-
-  private _disposePage(window: Adw.PreferencesWindow, page: Adw.PreferencesPage): void {
-    if (isDisposablePage(page)) page.cleanup();
-    window.remove(page);
   }
 
   private async _rebuildWindow(

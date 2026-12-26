@@ -16,9 +16,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.franciscoknebel.providerlimits.MainActivity
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
-import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
-import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
-import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.ui.message
 import com.franciscoknebel.providerlimits.ui.monitorTime
@@ -32,19 +29,7 @@ class MonitorListWidgetTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val rows = (6 downTo 1).map { index ->
-        WidgetMonitor(
-            id = "monitor-$index",
-            displayName = "Monitor $index",
-            provider = Provider.Codex,
-            status = MonitorStatus.Ok,
-            severity = MonitorSeverity.Ok,
-            fromCache = false,
-            lastUpdated = 1_764_960_000_000,
-            usedPercent = 42.5,
-            remainingPercent = 57.5,
-            resetAt = 1_764_960_030_000,
-            remainingMillis = 30_000,
-        )
+        widgetMonitor("monitor-$index", "Monitor $index")
     }
     private val snapshot = WidgetSnapshot.Monitors(rows, 1_764_960_000_000, 0, false, null)
     private val configuration = WidgetConfiguration("server", "device", rows.map { it.id })
@@ -522,8 +507,7 @@ class MonitorListWidgetTest {
     private fun inflate(
         model: WidgetSnapshot = snapshot,
         config: WidgetConfiguration = configuration,
-        updating: Boolean = false,
         offline: Boolean = false,
-    ): View = monitorListViews(context, 512, WidgetRenderState(model, config, updating, offline))
+    ): View = monitorListViews(context, 512, WidgetRenderState(model, config, offline = offline))
         .apply(context, AppWidgetHostView(context))
 }

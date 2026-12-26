@@ -30,7 +30,7 @@ function setup() {
   const pairing = new PairingCode(settings, crypto);
   const publish = (now = NOW) => {
     const handoff = createPairingHandoff(crypto, ADDRESS, now);
-    if (!settings.write(handoff)) throw new Error("Unable to publish test code");
+    settings.write(handoff);
     return handoff.code;
   };
   return { crypto, settings, pairing, publish };

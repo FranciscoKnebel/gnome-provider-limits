@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 
 import type { ProviderName } from "../../src/constants.js";
-import { formatField } from "../../src/formatters.js";
 import { asMonitorId, type MonitorConfig } from "../../src/helpers/monitor-identity.js";
 import {
   FieldStatus,
@@ -23,6 +22,7 @@ import {
   type SnapshotSource,
 } from "../../src/server/snapshot.js";
 import { deriveDisplayModel } from "../../src/ui/displayModel.js";
+import { fixture, providerFixture } from "../helpers/fixtures.js";
 
 const SERVER_TIME = 1_764_960_000_000;
 const REFRESHED_AT = SERVER_TIME - 10_000;
@@ -32,10 +32,6 @@ const translate = (text: string) => `[translated] ${text}`;
 
 function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8"));
-}
-
-function providerFixture(name: string): unknown {
-  return readJson(`tests/fixtures/${name}.json`);
 }
 
 function monitor(provider: ProviderName, overrides: Partial<MonitorConfig> = {}): MonitorConfig {
@@ -71,6 +67,21 @@ function result(
   };
 }
 
+function windowFixture(
+  provider: ProviderName,
+  suffix: string,
+  usedPercent: number | null | undefined,
+  resetAt: number | null | undefined,
+): readonly [MonitorConfig, ReaderResult] {
+  return [
+    monitor(provider),
+    result(provider, [
+      field(`used_percent_${suffix}`, usedPercent),
+      field(`reset_at_${suffix}`, resetAt),
+    ]),
+  ];
+}
+
 function source(
   entries: ReadonlyArray<readonly [MonitorConfig, ReaderResult?]>,
   overrides: Partial<SnapshotSource> = {},
@@ -89,6 +100,23 @@ function source(
 
 function detail(config: MonitorConfig, data: ReaderResult, options?: Partial<SnapshotSource>) {
   return snapshotMonitor(source([[config, data]], options), config.id)?.monitor;
+}
+
+function expectedHealth(
+  config: MonitorConfig,
+  data: ReaderResult,
+  locale: string,
+  translator: typeof t,
+) {
+  const health = deriveDisplayModel(config.id, config.provider, data, {
+    ...config,
+    fieldDefs: PROVIDER_FIELDS[config.provider],
+    locale,
+    t: translator,
+  })?.facts.health;
+  if (!health) throw new Error("Expected an enabled Monitor display model");
+  const { severity, state, displayStatus } = health;
+  return { severity, state, displayStatus };
 }
 
 describe("Remote API snapshot", () => {
@@ -182,13 +210,6 @@ describe("Remote API snapshot", () => {
       ],
       { status: ReaderStatus.PARTIAL },
     );
-    const expected = deriveDisplayModel(cfg.id, cfg.provider, data, {
-      ...cfg,
-      fieldDefs: PROVIDER_FIELDS.claude,
-      locale: "pt-BR",
-      t: translate,
-    })?.facts.health;
-    if (!expected) throw new Error("Expected an enabled Monitor display model");
     const snapshot = source([[cfg, data], [monitor("codex")]], { t: translate, locale: "pt-BR" });
     const projected = snapshotMonitor(snapshot, cfg.id)?.monitor;
     expect(snapshotMonitors(snapshot).monitors.map(({ id }) => id)).toEqual([
@@ -199,11 +220,7 @@ describe("Remote API snapshot", () => {
     expect(projected?.shortDisplayName).toBe("claude");
     expect(projected?.visibility).toBe("panel-only");
     expect(projected?.status).toBe("partial");
-    expect(projected?.health).toEqual({
-      severity: expected.severity,
-      displayStatus: expected.displayStatus,
-      state: expected.state,
-    });
+    expect(projected?.health).toEqual(expectedHealth(cfg, data, "pt-BR", translate));
     expect(projected?.primary?.usedPercent).toBe(0);
     expect(projected?.fields[0].label).toBe(translate(PROVIDER_FIELDS.claude[0].label));
     expect(projected?.fields[1]).toEqual(
@@ -243,13 +260,6 @@ describe("Remote API snapshot", () => {
     ]) {
       for (const fromCache of [true, false]) {
         const data = result("codex", fields, { status, fromCache });
-        const expected = deriveDisplayModel(cfg.id, cfg.provider, data, {
-          ...cfg,
-          fieldDefs: PROVIDER_FIELDS.codex,
-          locale: "en-US",
-          t,
-        })?.facts.health;
-        if (!expected) throw new Error("Expected an enabled Monitor display model");
         const translated: string[] = [];
         const snapshot = source([[cfg, data]], {
           t: (label) => {
@@ -258,11 +268,7 @@ describe("Remote API snapshot", () => {
           },
         });
         const summary = snapshotMonitors(snapshot).monitors[0];
-        expect(summary.health).toEqual({
-          severity: expected.severity,
-          state: expected.state,
-          displayStatus: expected.displayStatus,
-        });
+        expect(summary.health).toEqual(expectedHealth(cfg, data, "en-US", t));
         expect(summary.primary?.resetAt).toBe(RESET_AT);
         expect(translated).toEqual([PROVIDER_FIELDS.codex[0].label]);
       }
@@ -271,6 +277,7 @@ describe("Remote API snapshot", () => {
 
   it("selects the first usable Status Bar percent, then Panel, then the first limit in the result", () => {
     const data = result("codex", [
+      field("remaining_percent_secondary", 83),
       field("used_percent_secondary", 17),
       field("remaining_percent_primary", 71),
       field("used_percent_primary", Number.NaN),
@@ -291,30 +298,20 @@ describe("Remote API snapshot", () => {
     const panelPreferred = { ...statusPreferred, statusFields: ["used_percent_primary"] };
     expect(detail(panelPreferred, data)?.primary?.field).toBe("used_percent_secondary");
     const fallback = { ...panelPreferred, statusFields: [], panelFields: [] };
-    expect(detail(fallback, data)?.primary?.field).toBe("used_percent_secondary");
+    expect(detail(fallback, data)?.primary?.field).toBe("remaining_percent_secondary");
     expect(detail(fallback, result("codex", [field("plan_type", "plus")]))?.primary).toBeNull();
   });
 
-  it("formats canonical millisecond reset times with the panel formatter", () => {
-    const cfg = monitor("codex");
-    const data = result("codex", [
-      field("used_percent_primary", 42.5),
-      field("reset_at_primary", RESET_AT),
-    ]);
-    const projected = detail(cfg, data);
+  it("shows the Panel countdown and local clock alongside millisecond reset times", () => {
+    const resetAt = SERVER_TIME + 90_000;
+    const fields = [field("used_percent_primary", 42.5), field("reset_at_primary", resetAt)];
+    const projected = detail(monitor("codex"), result("codex", fields));
     const reset = projected?.fields.find((entry) => entry.type === "timestamp");
-    expect(reset?.value).toBe(RESET_AT);
-    expect(reset?.displayValue).toBe(
-      formatField({
-        type: "timestamp",
-        value: RESET_AT,
-        zone: "panel",
-        locale: "en-US",
-        now: SERVER_TIME,
-      }),
-    );
-    expect(projected?.primary?.resetAt).toBe(RESET_AT);
-    expect(projected?.fields[0].resetAt).toBe(RESET_AT);
+    const clock = new Date(resetAt).toLocaleString("en-US", { hour: "2-digit", minute: "2-digit" });
+    expect(reset?.value).toBe(resetAt);
+    expect(reset?.displayValue).toBe(`1m (${clock})`);
+    expect(projected?.primary?.resetAt).toBe(resetAt);
+    expect(projected?.fields[0].resetAt).toBe(resetAt);
   });
 
   it("handles empty sources, zero fields, and unavailable results", () => {
@@ -407,7 +404,7 @@ describe("Remote API snapshot", () => {
 
   it("allows only reviewed Provider text in usage, list and detail", () => {
     const cfg = monitor("codex", { statusFields: ["plan_type"] });
-    const example = readJson("tests/fixtures/server/unreviewed-text.json");
+    const example = providerFixture("server/unreviewed-text");
     if (
       !example ||
       typeof example !== "object" ||
@@ -442,56 +439,20 @@ describe("Remote API snapshot", () => {
     )?.rolling;
     const grok = normalizeGrokUsagePayload(providerFixture("grok-subscription-credits"));
     const cursor = normalizeCursorUsagePayload(providerFixture("cursor-period-usage"));
-    const google = parseGoogleUsage(
-      readFileSync("tests/fixtures/google-agy-usage.json", "utf8"),
-    )?.session;
+    const google = parseGoogleUsage(fixture("google-agy-usage.json"))?.session;
     const googleWindow = google?.state === "present" ? google : null;
     const fixtures = source([
-      [
-        monitor("codex"),
-        result("codex", [
-          field("used_percent_primary", codex?.used_percent),
-          field("reset_at_primary", (codex?.reset_at ?? 0) * 1000),
-        ]),
-      ],
-      [
-        monitor("claude"),
-        result("claude", [
-          field("used_percent_session", claude?.used_percent),
-          field("reset_at_session", claude?.reset_at),
-        ]),
-      ],
-      [
-        monitor("opencode"),
-        result("opencode", [
-          field("used_percent_rolling", opencode?.percent),
-          field("reset_at_rolling", opencode?.reset_at),
-        ]),
-      ],
-      [
-        monitor("grok"),
-        result("grok", [
-          field("used_percent_credits", grok?.usedPercent),
-          field("reset_at_credits", grok?.resetAt),
-        ]),
-      ],
-      [
-        monitor("cursor"),
-        result("cursor", [
-          field("used_percent_credits", cursor?.usedPercentCredits),
-          field("reset_at_credits", cursor?.resetAtCredits),
-        ]),
-      ],
-      [
-        monitor("google"),
-        result("google", [
-          field("used_percent_session", googleWindow?.usedPercent),
-          field(
-            "reset_at_session",
-            googleWindow?.reset.state === "present" ? googleWindow.reset.at : null,
-          ),
-        ]),
-      ],
+      windowFixture("codex", "primary", codex?.used_percent, (codex?.reset_at ?? 0) * 1000),
+      windowFixture("claude", "session", claude?.used_percent, claude?.reset_at),
+      windowFixture("opencode", "rolling", opencode?.percent, opencode?.reset_at),
+      windowFixture("grok", "credits", grok?.usedPercent, grok?.resetAt),
+      windowFixture("cursor", "credits", cursor?.usedPercentCredits, cursor?.resetAtCredits),
+      windowFixture(
+        "google",
+        "session",
+        googleWindow?.usedPercent,
+        googleWindow?.reset.state === "present" ? googleWindow.reset.at : null,
+      ),
     ]);
     expect(snapshotMonitors(fixtures).monitors.map(({ primary }) => primary?.usedPercent)).toEqual([
       4, 25, 27, 42.5, 42.5, 100,

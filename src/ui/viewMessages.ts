@@ -16,7 +16,6 @@ export interface SpinnerPresentation {
 
 export type EmptyPresentation = TitlePresentation | SpinnerPresentation;
 
-/** The only contract a plan builder needs from the copy layer. */
 export type PhaseMessages = (phase: ViewPhase, t: Translate) => EmptyPresentation;
 
 const NO_PRESENTATION: EmptyPresentation = { kind: "title", title: "", subtitle: "" };
@@ -29,7 +28,6 @@ function withPlaceholder(accessibleText: string, placeholder = "…"): SpinnerPr
   return { kind: "spinner", placeholder, accessibleText };
 }
 
-/** Canonical no-providers copy, shared by every surface that shows an empty state. */
 export function noProvidersPresentation(t: Translate): TitlePresentation {
   return withTitle(
     t("No monitors configured"),
@@ -79,7 +77,7 @@ export const pillsMessages: PhaseMessages = (phase, t) =>
 export const statusCompactMessages: PhaseMessages = (phase, t) =>
   phase === "loading" ? withPlaceholder(t("Reading provider limits…")) : NO_PRESENTATION;
 
-export type PhaseResult =
+type PhaseResult =
   | {
       readonly kind: "placeholder";
       readonly phase: ViewPhase;
@@ -91,7 +89,6 @@ function hasNothingToShow(message: EmptyPresentation): boolean {
   return message.kind === "title" && message.title === "" && message.subtitle === "";
 }
 
-/** The one phase-to-placeholder decision shared by every surface. */
 export function phaseResult(view: MonitorViewContext, messages: PhaseMessages): PhaseResult {
   const message = messages(view.phase, view.t);
   if (view.phase === "ready" || hasNothingToShow(message)) return { kind: "ready" };

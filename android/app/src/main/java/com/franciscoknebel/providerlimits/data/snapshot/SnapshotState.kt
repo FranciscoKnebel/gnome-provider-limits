@@ -75,9 +75,6 @@ data class UsageSnapshot(
 ) {
     fun ageAt(localTime: Long): Long = (localTime - fetchedAt).coerceAtLeast(0)
 
-    fun untilReset(resetAt: Long, localTime: Long): Long =
-        untilServerReset(resetAt, localTime, clockSkewMillis)
-
     internal fun withoutMonitorIfPresent(id: String): UsageSnapshot? {
         val remaining = response.monitors.filterNot { it.id == id }
         if (remaining.size == response.monitors.size) return null

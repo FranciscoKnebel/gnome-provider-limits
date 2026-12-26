@@ -23,7 +23,6 @@ export interface FieldView extends FieldHealth {
   readonly name: string;
   readonly type: FieldType;
   readonly category: FieldCategory;
-  readonly label: string;
   readonly labelText: string;
   readonly valueText: string;
   readonly accessibleText: string;
@@ -91,7 +90,6 @@ export function deriveFieldViews(
       name,
       type: def.type,
       category: def.category,
-      label: def.label,
       labelText,
       valueText,
       accessibleText: `${labelText}: ${valueText}`,

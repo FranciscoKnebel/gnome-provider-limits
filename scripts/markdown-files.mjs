@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,21 +23,12 @@ const ignoredEntries = new Set([
 function collect(base, recursive) {
   if (!existsSync(base)) return [];
   const files = [];
-  const add = (full, entry) => {
-    if (entry.endsWith(".md") && !lstatSync(full).isSymbolicLink()) files.push(full);
-  };
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir)) {
-      if (ignoredEntries.has(entry)) continue;
-      const full = path.join(dir, entry);
-      const stat = lstatSync(full);
-      if (stat.isSymbolicLink()) continue;
-      if (stat.isDirectory()) walk(full);
-      else add(full, entry);
-    }
-  };
-  if (recursive) walk(base);
-  else for (const entry of readdirSync(base)) add(path.join(base, entry), entry);
+  for (const entry of readdirSync(base, { withFileTypes: true })) {
+    if (ignoredEntries.has(entry.name)) continue;
+    const full = path.join(base, entry.name);
+    if (recursive && entry.isDirectory()) files.push(...collect(full, true));
+    if (entry.isFile() && entry.name.endsWith(".md")) files.push(full);
+  }
   return files;
 }
 

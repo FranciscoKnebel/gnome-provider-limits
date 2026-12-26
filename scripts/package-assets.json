@@ -1,6 +1,5 @@
 {
   "resetDirectories": ["dist/icons", "dist/po", "dist/schemas", "dist/src"],
-  "createDirectories": ["dist/schemas"],
   "copy": [
     {
       "source": "src/metadata.json",
@@ -18,6 +17,5 @@
       "source": "src/schemas/org.gnome.shell.extensions.gnome-provider-limits.gschema.xml",
       "destination": "dist/schemas/org.gnome.shell.extensions.gnome-provider-limits.gschema.xml"
     }
-  ],
-  "remove": ["dist/icons/.gitkeep"]
+  ]
 }

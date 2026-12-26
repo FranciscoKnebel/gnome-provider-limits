@@ -97,19 +97,10 @@ test("Panel swaps style sections on setting change and forwards render and runni
   });
 
   let style = "gauges";
-  let nextListenerId = 1;
-  const listeners = new Map();
   const settings = {
     get_string: () => style,
-    connect: (name, fn) => {
-      const id = nextListenerId++;
-      listeners.set(id, { name, fn });
-      return id;
-    },
-    disconnect: (id) => listeners.delete(id),
+    connect: () => assert.fail("Only the indicator should watch panel style changes"),
   };
-  // Style ownership is central: the indicator re-renders on key change, so the
-  // panel observes a new style through render(), not through its own signal handler.
   const fireStyleChange = () => panel.render(view, 100);
   const panel = new K(settings, openPreferences, onRefresh, closeMenu);
   assert.equal(created.length, 1);
@@ -121,7 +112,6 @@ test("Panel swaps style sections on setting change and forwards render and runni
 
   panel.render(view, 100);
   assert.equal(created[0].rendered.length, 1);
-  assert.equal(created[0].rendered[0].lastRefreshAt, 100);
   assert.equal(created[0].shell.lastRefreshAt, 100);
   assert.equal(created[0].shell.locale, "en", "the view locale reaches the shell timestamp");
   assert.equal(created[0].rendered[0].view, view, "the canonical view snapshot is forwarded");
@@ -136,7 +126,6 @@ test("Panel swaps style sections on setting change and forwards render and runni
   assert.equal(created[0].shell.destroyed, true);
   assert.equal(created[1].shell.options.style.id, "cards");
   assert.equal(created[1].rendered.length, 1);
-  assert.equal(created[1].rendered[0].lastRefreshAt, 100);
   assert.equal(created[1].shell.lastRefreshAt, 100);
   assert.equal(created[1].shell.running, true);
 
@@ -155,5 +144,4 @@ test("Panel swaps style sections on setting change and forwards render and runni
 
   panel.destroy();
   assert.equal(created[2].shell.destroyed, true);
-  assert.equal(listeners.size, 0);
 });

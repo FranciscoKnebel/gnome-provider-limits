@@ -1,7 +1,6 @@
-import GLib from "gi://GLib";
-
 import { assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
+import { jsonFixture } from "./gjs-fixtures.js";
 
 const { FieldStatus } = await import("../../dist/readers/base.js");
 const { CodexReader } = await import("../../dist/readers/codex.js");
@@ -16,18 +15,11 @@ export async function run() {
   });
   const reader = new CodexReader(monitor);
   // The window layout comes from a live Pro response. Usage and reset values are illustrative.
-  const path = GLib.filename_from_uri(
-    GLib.Uri.resolve_relative(
-      import.meta.url,
-      "../fixtures/codex-pro-weekly-usage.json",
-      GLib.UriFlags.NONE,
-    ),
-  )[0];
   reader._readAuth = async () => ({ token: "synthetic", accountId: null });
   reader._http = {
     async getJson(url) {
       if (!url.endsWith("/usage")) return null;
-      return JSON.parse(new TextDecoder().decode(GLib.file_get_contents(path)[1]));
+      return jsonFixture("codex-pro-weekly-usage.json");
     },
     destroy() {},
   };

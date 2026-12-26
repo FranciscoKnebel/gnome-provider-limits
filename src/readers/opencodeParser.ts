@@ -1,5 +1,6 @@
 import { maskSecrets } from "../helpers/log.js";
 import { coerceNumeric } from "./fieldValues.js";
+import { isRecord } from "./isRecord.js";
 import { epochMilliseconds } from "./providerNumbers.js";
 
 export interface OpenCodeDbRow {
@@ -22,10 +23,6 @@ export interface OpenCodeUsage {
   rolling: OpenCodeUsageWindow | null;
   weekly: OpenCodeUsageWindow | null;
   monthly: OpenCodeUsageWindow | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 /** The OpenCode Go API may encode numbers as strings; blank strings are not numbers. */

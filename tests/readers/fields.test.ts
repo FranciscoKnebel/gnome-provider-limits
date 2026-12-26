@@ -26,9 +26,6 @@ describe("readers/fields & helpers/reorder", () => {
         expect(["limit", "telemetry"]).toContain(def.category);
       }
     }
-
-    expect({ name: "custom_cost", type: "cost", category: "telemetry" }.category).toBe("telemetry");
-    expect({ name: "custom_pct", type: "percent", category: "limit" }.category).toBe("limit");
   });
 
   it("pairs each percent Field with its window's timestamp when available", () => {
@@ -65,33 +62,6 @@ describe("readers/fields & helpers/reorder", () => {
         }
       }
     }
-  });
-
-  it("reads category and reset metadata only from the declaration, never from the name", () => {
-    expect(
-      {
-        name: "used_percent_synthetic",
-        type: "percent",
-        category: "telemetry",
-      }.category,
-    ).toBe("telemetry");
-    expect(
-      {
-        name: "used_percent_primary",
-        type: "percent",
-        resetField: "custom_reset",
-      }.resetField,
-    ).toBe("custom_reset");
-    const primary: { name: string; type: string; resetField?: string } = {
-      name: "used_percent_primary",
-      type: "percent",
-    };
-    const plain: { name: string; type: string; resetField?: string } = {
-      name: "used_percent",
-      type: "percent",
-    };
-    expect(primary.resetField ?? null).toBeNull();
-    expect(plain.resetField ?? null).toBeNull();
   });
 
   it("reorders adjacent items with keyboard Move Up / Move Down while preserving unknown values", () => {

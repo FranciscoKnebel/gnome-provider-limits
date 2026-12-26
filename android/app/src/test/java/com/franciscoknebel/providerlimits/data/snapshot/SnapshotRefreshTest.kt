@@ -2,7 +2,6 @@ package com.franciscoknebel.providerlimits.data.snapshot
 
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.ApiResult
-import com.franciscoknebel.providerlimits.data.remote.ContractFixtures
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
 import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
@@ -77,13 +76,7 @@ class SnapshotRefreshTest {
 
     @Test
     fun detailExpiresWhileRetryAfterDelaysRevalidation() = runTest {
-        val h = SnapshotHarness(this)
-        val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
-        h.api.detailOverride = { ApiResult.Success(detail, null) }
-        runCurrent()
-        h.repository.selectMonitor(detail.monitor.id)
-        h.repository.onMainStarted()
-        runCurrent()
+        val (h) = startWithSelectedMonitor()
         h.repository.onMainStopped()
         runCurrent()
 
@@ -109,13 +102,7 @@ class SnapshotRefreshTest {
 
     @Test
     fun pendingSummaryClearsThePreviousDetailWhileRevalidationWaits() = runTest {
-        val h = SnapshotHarness(this)
-        val detail = ContractFixtures.decode("monitor", MonitorResponse.serializer())
-        h.api.detailOverride = { ApiResult.Success(detail, null) }
-        runCurrent()
-        h.repository.selectMonitor(detail.monitor.id)
-        h.repository.onMainStarted()
-        runCurrent()
+        val (h, detail) = startWithSelectedMonitor()
         assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
         val pending = usage.monitors.first().copy(
             status = MonitorStatus.Pending, health = null, lastUpdated = null, primary = null,

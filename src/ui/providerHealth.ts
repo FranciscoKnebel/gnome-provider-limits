@@ -257,16 +257,3 @@ export function deriveProviderHealth(
     stateAccessibleText: pillAccessibleText === null ? null : tr(pillAccessibleText),
   };
 }
-
-export function cardBadgeText(health: ProviderHealth, t: (s: string) => string): string {
-  return t(health.presentation.label.card);
-}
-
-export function overviewBadgeText(health: ProviderHealth, t: (s: string) => string): string {
-  return t(health.presentation.label.overview);
-}
-
-export function statusBadgeText(health: ProviderHealth, t: (s: string) => string): string {
-  const tag = health.presentation.statusTag;
-  return tag ? t(tag) : "";
-}

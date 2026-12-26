@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { projectFixture } from "./project-fixture.mjs";
 
 const config = fileURLToPath(new URL("../../.dependency-cruiser.mjs", import.meta.url));
 const cli = fileURLToPath(
@@ -12,13 +11,7 @@ const cli = fileURLToPath(
 );
 
 test("dependency-cruiser rejects Reader and helper imports of UI", (t) => {
-  const project = mkdtempSync(path.join(tmpdir(), "provider-boundaries-"));
-  t.after(() => rmSync(project, { recursive: true, force: true }));
-  const write = (file, content) => {
-    const target = path.join(project, file);
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, content);
-  };
+  const { cwd: project, write } = projectFixture(t, "provider-boundaries-");
   const cruise = () =>
     spawnSync(process.execPath, [cli, "src", "--config", config, "--output-type", "err"], {
       cwd: project,

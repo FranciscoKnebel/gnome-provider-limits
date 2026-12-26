@@ -5,7 +5,9 @@ import { PROVIDER_FIELDS } from "../../dist/readers/fields.js";
 import { createCredential, isCredential } from "../../dist/server/credentials.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
+import { wait } from "../helpers/wait.js";
 import { remoteFixture } from "../server/remote-fixture.js";
+import { findWidget as find, initGtk } from "./gtk.js";
 
 const ROOT = GLib.path_get_dirname(
   GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
@@ -13,15 +15,6 @@ const ROOT = GLib.path_get_dirname(
 const LAN = "192.0.2.8";
 const VPN = "100.64.0.2";
 const DEVICE = { deviceName: "Example phone", platform: "android", appVersion: "1.0.0" };
-
-function find(widget, predicate) {
-  if (predicate(widget)) return widget;
-  for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
-    const match = find(child, predicate);
-    if (match) return match;
-  }
-  return null;
-}
 
 function widgetNamed(root, type, text) {
   const widget = find(
@@ -32,28 +25,9 @@ function widgetNamed(root, type, text) {
   return widget;
 }
 
-function wait(milliseconds) {
-  return new Promise((resolve) => {
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
-      resolve();
-      return GLib.SOURCE_REMOVE;
-    });
-  });
-}
-
 export async function run() {
-  let Gtk;
-  let Adw;
-  try {
-    Gtk = (await import("gi://Gtk?version=4.0")).default;
-    Adw = (await import("gi://Adw?version=1")).default;
-  } catch {
-    return [{ name: "Mobile preferences", skipped: true, reason: "Gtk4 or Adw unavailable" }];
-  }
-  if (!Gtk.init_check()) {
-    return [{ name: "Mobile preferences", skipped: true, reason: "no display" }];
-  }
-  Adw.init();
+  const { Gtk, Adw, reason } = await initGtk();
+  if (reason) return [{ name: "Mobile preferences", skipped: true, reason }];
   const { MobilePage } = await import("../../dist/ui/prefs/mobile-page.js");
   const extensionPath = `${ROOT}/src`;
   const results = [];

@@ -1,3 +1,4 @@
+import { isRecord } from "./isRecord.js";
 import { epochMilliseconds } from "./providerNumbers.js";
 
 export const CLI_PROBE_BACKOFF_MS = 5 * 60 * 1000;
@@ -44,19 +45,10 @@ export function normalizeExpiresAt(value: unknown): number | null {
   return null;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function credentialObject(creds: unknown): Record<string, unknown> | null {
   if (!isRecord(creds)) return null;
   if (creds.claudeAiOauth === undefined) return creds;
   return isRecord(creds.claudeAiOauth) ? creds.claudeAiOauth : null;
-}
-
-export function credentialExpiresAt(creds: unknown): number | null {
-  const source = credentialObject(creds);
-  return source ? normalizeExpiresAt(source.expiresAt ?? source.expires_at) : null;
 }
 
 export interface ClaudeAuth {

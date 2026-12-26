@@ -115,24 +115,17 @@ module.exports = ${requireMock}("internal", actual);`
 export function timers() {
   let next = 1;
   const sources = new Map();
+  const schedule = (_priority, _delay, fn) => {
+    const id = next++;
+    sources.set(id, fn);
+    return id;
+  };
   return {
     sources,
     get_monotonic_time: () => Date.now() * 1000,
-    timeout_add: (_p, _ms, fn) => {
-      const id = next++;
-      sources.set(id, fn);
-      return id;
-    },
-    timeout_add_seconds: (_p, _s, fn) => {
-      const id = next++;
-      sources.set(id, fn);
-      return id;
-    },
-    idle_add: (_p, fn) => {
-      const id = next++;
-      sources.set(id, fn);
-      return id;
-    },
+    timeout_add: schedule,
+    timeout_add_seconds: schedule,
+    idle_add: (priority, fn) => schedule(priority, 0, fn),
     Source: {
       remove(id) {
         assert.ok(sources.delete(id), `removing expired timer ${id}`);

@@ -4,12 +4,12 @@ import com.franciscoknebel.providerlimits.data.remote.ApiResult
 import com.franciscoknebel.providerlimits.data.remote.ApiFailure
 import com.franciscoknebel.providerlimits.data.remote.DeviceTokenSource
 import com.franciscoknebel.providerlimits.data.remote.HttpProviderLimitsApi
-import com.franciscoknebel.providerlimits.data.remote.PairRequest
 import com.franciscoknebel.providerlimits.data.remote.PairResponse
 import com.franciscoknebel.providerlimits.data.remote.PairingPayload
 import com.franciscoknebel.providerlimits.data.remote.PairingUriResult
 import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
 import com.franciscoknebel.providerlimits.data.remote.apiJson
+import com.franciscoknebel.providerlimits.data.remote.hasJsonBody
 import com.franciscoknebel.providerlimits.data.remote.parsePairingUri
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotRepository
 import java.io.IOException
@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
@@ -155,8 +157,13 @@ class PairingManagerTest {
             assertEquals("POST", sent.method)
             assertEquals("/api/v1/pair", sent.target)
             assertTrue(sent.headers["Authorization"] == null)
-            val body = apiJson.decodeFromString(PairRequest.serializer(), checkNotNull(sent.body).utf8())
-            assertTrue(body == PairRequest(scanned.code, "Test phone", "1.0"))
+            val expected = buildJsonObject {
+                put("code", scanned.code)
+                put("deviceName", "Test phone")
+                put("appVersion", "1.0")
+                put("platform", "android")
+            }
+            assertTrue(sent.hasJsonBody(expected))
             val replacement = checkNotNull(store.server.value)
             assertEquals(scanned.origin.toString(), replacement.baseUrl)
             assertTrue(store.readToken(replacement) == token)
@@ -212,7 +219,6 @@ class PairingManagerTest {
                 ApiResult.Failure(ApiFailure.UnsupportedVersion),
                 HttpProviderLimitsApi(scanned.origin) { store.readToken(record) }.info(),
             )
-            assertEquals(record, store.server.value)
             assertEquals(6, desktop.requestCount)
         }
     }

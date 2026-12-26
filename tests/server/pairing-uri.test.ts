@@ -26,17 +26,15 @@ describe("Mobile pairing URI", () => {
 
   it("rejects a malformed origin, code or missing server ID before the QR is rendered", () => {
     const address = "http://192.0.2.10:47821";
-    expect(() =>
-      pairingUri("https://192.0.2.10:47821/path", CODE, SERVER, "Example desktop"),
-    ).toThrowError("Invalid pairing QR parameters");
-    expect(() => pairingUri(address, "invalid", SERVER, "Example desktop")).toThrowError(
-      "Invalid pairing QR parameters",
-    );
-    expect(() =>
-      pairingUri("http://192.0.2.10:99999", CODE, SERVER, "Example desktop"),
-    ).toThrowError("Invalid pairing QR parameters");
-    expect(() => pairingUri(address, CODE, "", "Example desktop")).toThrowError(
-      "Invalid pairing QR parameters",
-    );
+    for (const [origin, code, server] of [
+      ["https://192.0.2.10:47821/path", CODE, SERVER],
+      [address, "invalid", SERVER],
+      ["http://192.0.2.10:99999", CODE, SERVER],
+      [address, CODE, ""],
+    ]) {
+      expect(() => pairingUri(origin, code, server, "Example desktop")).toThrowError(
+        "Invalid pairing QR parameters",
+      );
+    }
   });
 });

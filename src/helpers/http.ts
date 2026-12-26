@@ -60,18 +60,13 @@ export class ProtocolError extends Error {
   }
 }
 
-export interface HttpRequestOptions {
+interface HttpRequestOptions {
   headers?: Record<string, string>;
   cancellable?: Gio.Cancellable | undefined;
   noRedirect?: boolean;
-}
-
-export interface HttpGetOptions extends HttpRequestOptions {
   retries?: number;
   deadlineMs?: number;
 }
-
-export type HttpPostOptions = HttpGetOptions;
 
 interface EncodedBody {
   contentType: string;
@@ -96,13 +91,13 @@ export class HttpClient {
       });
   }
 
-  async getJson(url: string, options?: HttpGetOptions): Promise<unknown> {
+  async getJson(url: string, options?: HttpRequestOptions): Promise<unknown> {
     return this._withCancellable(options, (request) =>
       this._requestJson("GET", url, null, options, request),
     );
   }
 
-  async postJson(url: string, body: unknown, options?: HttpPostOptions): Promise<unknown> {
+  async postJson(url: string, body: unknown, options?: HttpRequestOptions): Promise<unknown> {
     const encoded = new TextEncoder().encode(JSON.stringify(body ?? {}));
     return this._withCancellable(options, (request) =>
       this._requestJson(
@@ -118,7 +113,7 @@ export class HttpClient {
   async postForm(
     url: string,
     params: Record<string, string>,
-    options?: HttpPostOptions,
+    options?: HttpRequestOptions,
   ): Promise<unknown> {
     const form = Object.entries(params)
       .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
@@ -157,7 +152,7 @@ export class HttpClient {
     method: string,
     url: string,
     body: EncodedBody | null,
-    options: HttpGetOptions | undefined,
+    options: HttpRequestOptions | undefined,
     cancellable: Gio.Cancellable,
   ): Promise<unknown> {
     const maxAttempts = 1 + (options?.retries ?? RETRY_MAX_ATTEMPTS - 1);
@@ -206,11 +201,11 @@ export class HttpClient {
 
   private async _runWithDeadline<T>(
     remainingMs: number,
-    outer: Gio.Cancellable | null,
+    outer: Gio.Cancellable,
     run: (cancellable: Gio.Cancellable) => Promise<T>,
   ): Promise<T> {
     const attemptCancellable = new Gio.Cancellable();
-    const connectId = outer?.connect(() => attemptCancellable.cancel()) ?? null;
+    const connectId = outer.connect(() => attemptCancellable.cancel());
     let sourceActive = true;
     const sourceId = GLib.timeout_add(
       GLib.PRIORITY_DEFAULT,
@@ -226,7 +221,7 @@ export class HttpClient {
       return await run(attemptCancellable);
     } finally {
       if (sourceActive) GLib.Source.remove(sourceId);
-      if (connectId !== null) outer?.disconnect(connectId);
+      outer.disconnect(connectId);
     }
   }
 
@@ -297,28 +292,26 @@ export class HttpClient {
     return Math.max(0, (dateMs - Date.now()) / 1000);
   }
 
-  private _delay(delayMs: number, cancellable: Gio.Cancellable | null): Promise<void> {
-    if (cancellable?.is_cancelled()) {
+  private _delay(delayMs: number, cancellable: Gio.Cancellable): Promise<void> {
+    if (cancellable.is_cancelled()) {
       return Promise.reject(new NetworkError("Request cancelled"));
     }
 
     return new Promise((resolve, reject) => {
-      let cancelId: number | null = null;
       const sourceId = GLib.timeout_add(
         GLib.PRIORITY_DEFAULT,
         Math.max(0, Math.round(delayMs)),
         () => {
-          if (cancelId !== null) cancellable?.disconnect(cancelId);
+          cancellable.disconnect(cancelId);
           resolve();
           return GLib.SOURCE_REMOVE;
         },
       );
 
-      cancelId =
-        cancellable?.connect(() => {
-          GLib.Source.remove(sourceId);
-          reject(new NetworkError("Request cancelled"));
-        }) ?? null;
+      const cancelId = cancellable.connect(() => {
+        GLib.Source.remove(sourceId);
+        reject(new NetworkError("Request cancelled"));
+      });
     });
   }
 

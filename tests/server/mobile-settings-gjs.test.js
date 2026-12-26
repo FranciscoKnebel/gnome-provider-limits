@@ -1,7 +1,6 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { SCHEMA_ID } from "../../dist/constants.js";
 import { MonitorStore } from "../../dist/helpers/monitor-store.js";
 import { isCredential } from "../../dist/server/credentials.js";
 import { DeviceStore } from "../../dist/server/device-store.js";
@@ -10,10 +9,8 @@ import { DEVICE_SCHEMA_ID, GSettingsDevices } from "../../dist/server/gsettings-
 import { ensureServerId, GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
 import { PAIRING_TTL_MS, PairingCode, createPairingHandoff } from "../../dist/server/pairing.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
+import { memorySettings, ROOT } from "./memory-settings.js";
 
-const ROOT = GLib.path_get_dirname(
-  GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
-);
 const NOW = 1700000000000;
 
 export function run() {
@@ -27,14 +24,11 @@ export function run() {
     }
   };
 
-  GLib.setenv("GSETTINGS_BACKEND", "memory", true);
-  const source = Gio.SettingsSchemaSource.new_from_directory(
-    `${ROOT}/src/schemas`,
-    Gio.SettingsSchemaSource.get_default(),
-    false,
-  );
-  const settingsSchema = source.lookup(SCHEMA_ID, false);
-  const createSettings = () => new Gio.Settings({ settings_schema: settingsSchema });
+  const {
+    source,
+    schema: settingsSchema,
+    createSettings,
+  } = memorySettings(Gio.SettingsSchemaSource.get_default());
   const settings = createSettings();
 
   test("Mobile schema compiles with the listener off and the port and bind defaults", () => {
@@ -70,6 +64,29 @@ export function run() {
     assertEqual(prefs.read().code.length, 0);
     assertEqual(prefs.read().expiresAt, 0);
     assertEqual(prefs.read().address, "");
+  });
+
+  test("a rejected pairing expiry reverts the pending code before publication", () => {
+    settings.set_boolean("mobile-server-enabled", true);
+    const prefs = new GSettingsPairingHandoff(createSettings());
+    const shell = new GSettingsPairingHandoff(settings);
+    const handoff = createPairingHandoff(credentialCrypto, "http://192.0.2.10:47821", NOW);
+    const previous = shell.read();
+    const original = Gio.Settings.prototype.set_int64;
+    let pending;
+    try {
+      Gio.Settings.prototype.set_int64 = function (key) {
+        assertEqual(key, "mobile-pairing-expires-at");
+        assert(this.get_has_unapplied());
+        pending = this;
+        return false;
+      };
+      assert(!prefs.write(handoff));
+      assert(pending && !pending.get_has_unapplied());
+      assert(shell.read().code === previous.code);
+    } finally {
+      Gio.Settings.prototype.set_int64 = original;
+    }
   });
 
   test("device metadata persists without a plaintext token and revocation takes effect", () => {
@@ -160,7 +177,7 @@ export function run() {
     const first = register();
     assert(typeof first === "object");
     const stale = GLib.uuid_string_random();
-    settings.set_strv("mobile-device-order", [first.id, stale, first.id]);
+    settings.set_strv("mobile-device-order", [first.id, "invalid-id", stale, first.id]);
     const stop = owner.maintainOrder();
     try {
       assertDeepEqual(second.get_strv("mobile-device-order"), [first.id]);
