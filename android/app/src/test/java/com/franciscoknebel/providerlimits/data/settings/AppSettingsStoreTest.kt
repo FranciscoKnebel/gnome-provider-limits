@@ -1,16 +1,11 @@
 package com.franciscoknebel.providerlimits.data.settings
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.franciscoknebel.providerlimits.data.withPreferencesStore
 import java.io.File
 import java.io.IOException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
@@ -58,13 +53,6 @@ class AppSettingsStoreTest {
         }
     }
 
-    private suspend fun useStore(block: suspend (AppSettingsStore) -> Unit) {
-        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val file = File(directory.root, "app_settings.preferences_pb")
-        try {
-            block(AppSettingsStore(PreferenceDataStoreFactory.create(scope = scope) { file }))
-        } finally {
-            checkNotNull(scope.coroutineContext[Job]).cancelAndJoin()
-        }
-    }
+    private suspend fun useStore(block: suspend (AppSettingsStore) -> Unit) =
+        withPreferencesStore(File(directory.root, "app_settings.preferences_pb"), ::AppSettingsStore, block)
 }

@@ -1,6 +1,5 @@
 package com.franciscoknebel.providerlimits.data.snapshot
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.pairing.PairingState
 import com.franciscoknebel.providerlimits.data.pairing.testCredential
@@ -10,6 +9,7 @@ import com.franciscoknebel.providerlimits.data.remote.RemoteOrigin
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
 import com.franciscoknebel.providerlimits.data.remote.apiJson
+import com.franciscoknebel.providerlimits.data.withPreferencesStore
 import com.franciscoknebel.providerlimits.widgets.WidgetConfiguration
 import com.franciscoknebel.providerlimits.widgets.WidgetSnapshot
 import com.franciscoknebel.providerlimits.widgets.widgetSnapshot
@@ -289,13 +289,6 @@ class SnapshotCacheTest {
 
     private val cacheFile get() = File(directory.root, "usage_snapshot.preferences_pb")
 
-    private suspend fun useCache(block: suspend (PreferencesSnapshotCache) -> Unit) {
-        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val cache = PreferencesSnapshotCache(PreferenceDataStoreFactory.create(scope = scope) { cacheFile })
-        try {
-            block(cache)
-        } finally {
-            checkNotNull(scope.coroutineContext[Job]).cancelAndJoin()
-        }
-    }
+    private suspend fun useCache(block: suspend (PreferencesSnapshotCache) -> Unit) =
+        withPreferencesStore(cacheFile, ::PreferencesSnapshotCache, block)
 }

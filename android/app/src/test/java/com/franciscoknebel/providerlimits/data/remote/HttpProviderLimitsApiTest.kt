@@ -2,6 +2,7 @@ package com.franciscoknebel.providerlimits.data.remote
 
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
@@ -77,10 +78,7 @@ class HttpProviderLimitsApiTest {
         assertEquals("/api/v1/pair", sent.target)
         assertNull(sent.headers["Authorization"])
         assertTrue(sent.headers["Content-Type"]?.startsWith("application/json") == true)
-        val sentBody = runCatching {
-            apiJson.decodeFromString(PairRequest.serializer(), checkNotNull(sent.body).utf8())
-        }.getOrNull()
-        assertTrue(sentBody == request)
+        assertTrue(sent.hasJsonBody(ContractFixtures.decode("pair-request", JsonObject.serializer())))
         assertEquals(0, tokenReads)
         assertFalse(request.toString().contains(request.code))
         assertFalse(result.toString().contains(result.deviceToken))
@@ -256,12 +254,7 @@ class HttpProviderLimitsApiTest {
                 for (name in listOf("usage", "monitors", "monitor")) {
                     val body = ContractFixtures.read(name).replaceFirst(field, invalid)
                     server.enqueue(MockResponse.Builder().body(body).build())
-                    val result = when (name) {
-                        "usage" -> api.usage()
-                        "monitors" -> api.monitors()
-                        else -> api.monitor("legacy-codex")
-                    }
-                    assertEquals(ApiFailure.InvalidResponse, failure(result))
+                    assertEquals(ApiFailure.InvalidResponse, failure(readFixtureRoute(name)))
                 }
             }
         }
@@ -286,13 +279,7 @@ class HttpProviderLimitsApiTest {
             for (payload in invalid) {
                 assertTrue(payload != body)
                 server.enqueue(MockResponse.Builder().body(payload).build())
-                val result = when (name) {
-                    "info" -> api.info()
-                    "usage" -> api.usage()
-                    "monitors" -> api.monitors()
-                    else -> api.monitor("legacy-codex")
-                }
-                assertEquals(ApiFailure.InvalidResponse, failure(result))
+                assertEquals(ApiFailure.InvalidResponse, failure(readFixtureRoute(name)))
             }
         }
     }
@@ -310,13 +297,7 @@ class HttpProviderLimitsApiTest {
                 val payload = body.replaceFirst(token, """$1"$2"""")
                 assertTrue(payload != body)
                 server.enqueue(MockResponse.Builder().body(payload).build())
-                val result = when (name) {
-                    "info" -> api.info()
-                    "usage" -> api.usage()
-                    "monitors" -> api.monitors()
-                    else -> api.monitor("legacy-codex")
-                }
-                assertEquals("$name.$field", ApiResult.Failure(ApiFailure.InvalidResponse), result)
+                assertEquals("$name.$field", ApiResult.Failure(ApiFailure.InvalidResponse), readFixtureRoute(name))
             }
         }
     }
@@ -465,6 +446,14 @@ class HttpProviderLimitsApiTest {
             assertNull((api.usage(invalid) as ApiResult.Success).etag)
             assertNull(assertRead("/api/v1/usage").headers["If-None-Match"])
         }
+    }
+
+    private suspend fun readFixtureRoute(name: String): ApiResult<*> = when (name) {
+        "info" -> api.info()
+        "usage" -> api.usage()
+        "monitors" -> api.monitors()
+        "monitor" -> api.monitor("legacy-codex")
+        else -> error("Unknown snapshot fixture: $name")
     }
 
     private fun enqueue(fixture: String, status: Int = 200, header: Pair<String, String>? = null) {

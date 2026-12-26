@@ -22,14 +22,12 @@ internal class WidgetReading(
     private val updatedAt = monitor.lastUpdated?.minus(snapshot.clockSkewMillis)
 
     val title = monitor.displayName
-    val progress = monitor.usedPercent ?: monitor.remainingPercent?.let { 100.0 - it }
+    val progress = monitor.usedPercent
     val healthId = monitorHealthLabel(monitor.status, monitor.severity)
-    private val used = monitor.usedPercent?.let { context.getString(R.string.monitors_used_percent, monitorPercent(it, locale)) }
-    private val remaining = monitor.remainingPercent?.let {
+    val percentage = progress?.let { context.getString(R.string.monitors_used_percent, monitorPercent(it, locale)) }
+    val secondaryPercentage = monitor.remainingPercent?.let {
         context.getString(R.string.widget_remaining_percent, monitorPercent(it, locale))
     }
-    val percentage = used ?: remaining
-    val secondaryPercentage = remaining.takeIf { used != null }
     private val resetDue = context.getString(R.string.monitors_reset_due).takeIf { showReset && monitor.remainingMillis == 0L }
     private val resetTimestamp = monitor.resetAt?.takeIf { showReset && resetDue == null }?.minus(snapshot.clockSkewMillis)
     val reset = resetDue ?: resetTimestamp?.let {
@@ -47,7 +45,7 @@ internal class WidgetReading(
     val description = listOfNotNull(
         title,
         context.getString(R.string.monitors_health, context.getString(healthId)),
-        used, remaining, resetDue, resetAt, updated,
+        percentage, secondaryPercentage, resetDue, resetAt, updated,
         if (offline) context.getString(R.string.widget_offline) else null,
     ).joinToString(", ")
 }

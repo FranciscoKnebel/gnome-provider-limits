@@ -35,7 +35,7 @@ class WidgetSettingsTest {
     private var retries = 0
 
     @Test
-    fun coldStartWithoutACacheWaitsForNetworkAndResumesTheQueuedRead() {
+    fun offlineSetupShowsLoadingThenEmptyAfterReconnectingWithoutRetry() {
         offline.value = true
         show(WidgetKind.List)
         val spinner = compose.onNodeWithContentDescription(context.getString(R.string.monitors_loading))

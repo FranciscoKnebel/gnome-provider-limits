@@ -31,7 +31,6 @@ internal class WidgetPipeline(
     private val pairing: PairingStore,
     private val cache: SnapshotCache,
     private val appVersion: String,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
     private val widgetIds: (ComponentName) -> IntArray = AppWidgetManager.getInstance(context)::getAppWidgetIds,
     val configurations: WidgetConfigurationStore = WidgetConfigurationStore(context),
 ) {
@@ -125,7 +124,7 @@ internal class WidgetPipeline(
             } catch (_: IOException) {
                 null
             }
-            val now = nowMillis()
+            val now = System.currentTimeMillis()
             for (id in ids) {
                 val model = try {
                     val configuration = configurations.read(id)

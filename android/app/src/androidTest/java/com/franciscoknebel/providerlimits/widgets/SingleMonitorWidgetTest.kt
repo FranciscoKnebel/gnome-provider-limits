@@ -7,10 +7,9 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.franciscoknebel.providerlimits.R
-import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
-import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
+import com.franciscoknebel.providerlimits.ui.monitorPercent
 import com.franciscoknebel.providerlimits.ui.monitorTime
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,13 +39,12 @@ class SingleMonitorWidgetTest {
     }
 
     @Test
-    fun aRemainingOnlyReadingKeepsItsLabelAndUsesTheComplementForProgress() {
-        val remaining = monitor.copy(usedPercent = null, remainingPercent = 25.0)
-        val view = inflate(cached.copy(rows = listOf(remaining)), configuration)
-        val percentage = view.findViewById<TextView>(R.id.widget_percent)
-        assertEquals(View.VISIBLE, percentage.visibility)
-        assertTrue(percentage.text.contains(context.getString(R.string.widget_remaining_percent, "").trim()))
-        assertEquals(750, view.findViewById<ProgressBar>(R.id.widget_progress).progress)
+    fun missingPrimaryHidesPercentagesAndProgress() {
+        val row = monitor.copy(usedPercent = null, remainingPercent = null, resetAt = null, remainingMillis = null)
+        val view = inflate(cached.copy(rows = listOf(row)), configuration)
+        for (id in listOf(R.id.widget_percent, R.id.widget_remaining, R.id.widget_progress)) {
+            assertEquals(View.GONE, view.findViewById<View>(id).visibility)
+        }
     }
 
     @Test
@@ -119,6 +117,14 @@ class SingleMonitorWidgetTest {
         assertEquals(425, view.findViewById<ProgressBar>(R.id.widget_progress).progress)
         val timestamp = requireNotNull(monitor.lastUpdated)
         val locale = context.resources.configuration.locales[0]
+        val used = context.getString(R.string.monitors_used_percent, monitorPercent(42.5, locale))
+        val remaining = context.getString(R.string.widget_remaining_percent, monitorPercent(57.5, locale))
+        val percentage = view.findViewById<TextView>(R.id.widget_percent)
+        assertEquals(View.VISIBLE, percentage.visibility)
+        assertEquals(used, percentage.text.toString())
+        assertTrue(view.contentDescription.contains(used))
+        assertTrue(view.contentDescription.contains(remaining))
+        assertEquals(remaining, WidgetReading(context, monitor, cached, showReset = true, offline = false).secondaryPercentage)
         instrumentation.runOnMainSync {
             layoutAtMinimumSize(view, 110)
             assertCachedClockFits(view)
@@ -206,18 +212,7 @@ class SingleMonitorWidgetTest {
 
     private companion object {
         val configuration = WidgetConfiguration("server", "device", listOf("codex"))
-        val monitor = WidgetMonitor(
-            id = "codex",
-            displayName = "Codex",
-            status = MonitorStatus.Ok,
-            severity = MonitorSeverity.Ok,
-            fromCache = false,
-            lastUpdated = 1_764_960_000_000L,
-            usedPercent = 42.5,
-            remainingPercent = 57.5,
-            resetAt = 1_764_960_030_000L,
-            remainingMillis = 30_000L,
-        )
+        val monitor = widgetMonitor("codex", "Codex")
         val cached = WidgetSnapshot.Monitors(listOf(monitor), 1_764_960_000_000L, 0L, stale = true, problem = null)
     }
 }

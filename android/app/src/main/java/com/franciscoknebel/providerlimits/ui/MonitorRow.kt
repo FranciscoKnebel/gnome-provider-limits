@@ -56,21 +56,25 @@ internal fun MonitorRow(
             Text(monitor.displayName, style = MaterialTheme.typography.titleMedium)
             val cached = stale || monitor.fromCache
             MonitorMetadata(monitor.displayName, monitor.provider, monitor.healthLabel(), cached)
-            monitor.primary.usable()?.let { PrimaryUsage(it, snapshot.clockSkewMillis, nowMillis) }
+            monitor.primary?.let { PrimaryUsage(it, snapshot.clockSkewMillis, nowMillis) }
             if (monitor.status == MonitorStatus.Error || monitor.status == MonitorStatus.Unavailable) {
                 val diagnostic = monitor.lastError?.takeIf { it.isNotBlank() && it != "<redacted>" }
                     ?: stringResource(R.string.snapshot_monitor_unavailable)
                 Text(diagnostic, style = MaterialTheme.typography.bodyMedium)
             }
-            val stamp = monitor.lastUpdated?.let { stringResource(R.string.monitors_updated, monitorTime(it - snapshot.clockSkewMillis)) }
-                ?: if (cached) {
-                    stringResource(R.string.monitors_snapshot_time, monitorTime(snapshot.fetchedAt))
-                } else {
-                    null
-                }
-            stamp?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            MonitorTimestamp(monitor.lastUpdated, snapshot.clockSkewMillis, cached, snapshot.fetchedAt)
         }
     }
+}
+
+@Composable
+internal fun MonitorTimestamp(lastUpdated: Long?, clockSkewMillis: Long, cached: Boolean, fetchedAt: Long?) {
+    val text = when {
+        lastUpdated != null -> stringResource(R.string.monitors_updated, monitorTime(lastUpdated - clockSkewMillis))
+        cached && fetchedAt != null -> stringResource(R.string.monitors_snapshot_time, monitorTime(fetchedAt))
+        else -> return
+    }
+    Text(text, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -105,13 +109,7 @@ internal fun MonitorMetadata(
 
 @Composable
 private fun HealthLabel(@StringRes label: Int) {
-    val colors = MaterialTheme.colorScheme
-    val color = when (label) {
-        R.string.monitors_health_healthy -> colors.primary
-        R.string.monitors_health_warning, R.string.monitors_health_partial -> colors.tertiary
-        R.string.monitors_health_critical, R.string.monitors_health_error -> colors.error
-        else -> colors.onSurfaceVariant
-    }
+    val color = MaterialTheme.colorScheme.healthColor(label)
     val text = stringResource(label)
     val description = stringResource(R.string.monitors_health, text)
     Row(

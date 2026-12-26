@@ -1,7 +1,6 @@
 package com.franciscoknebel.providerlimits.widgets
 
 import com.franciscoknebel.providerlimits.data.pairing.PairingState
-import com.franciscoknebel.providerlimits.data.remote.FieldStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
@@ -53,7 +52,7 @@ internal fun widgetSnapshot(
     return WidgetSnapshot.Monitors(
         rows = configuration.monitorIds.distinct().mapNotNull { id ->
             val monitor = byId[id] ?: return@mapNotNull null
-            val primary = monitor.primary?.takeIf { it.status == FieldStatus.Ok }
+            val primary = monitor.primary
             WidgetMonitor(
                 id,
                 monitor.displayName,
@@ -61,8 +60,8 @@ internal fun widgetSnapshot(
                 monitor.health?.severity,
                 monitor.fromCache,
                 monitor.lastUpdated,
-                primary?.usedPercent?.takeIf(Double::isFinite)?.coerceIn(0.0, 100.0),
-                primary?.remainingPercent?.takeIf(Double::isFinite)?.coerceIn(0.0, 100.0),
+                primary?.usedPercent,
+                primary?.remainingPercent,
                 primary?.resetAt,
                 primary?.resetAt?.let { untilServerReset(it, now, snapshot.clockSkewMillis) },
             )
