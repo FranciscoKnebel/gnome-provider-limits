@@ -1,3 +1,17 @@
+export function collectResults() {
+  const results = [];
+  const test = async (name, body) => {
+    try {
+      await body();
+      results.push({ name, passed: true });
+    } catch (error) {
+      const stack = error?.stack ? `\n${error.stack}` : "";
+      results.push({ name, passed: false, error: String(error) + stack });
+    }
+  };
+  return { results, test };
+}
+
 export class AssertionError extends Error {
   constructor(message) {
     super(message);

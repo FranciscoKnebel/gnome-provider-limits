@@ -2,18 +2,14 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { assert, assertEqual } from "./assert.js";
+import { wait } from "./wait.js";
 
 const { runSubprocess, SubprocessTimeoutError } = await import("../../dist/helpers/subprocess.js");
 
 async function assertReaped(process) {
   for (let attempt = 0; attempt < 25; attempt++) {
     if (process.get_identifier() === null) return;
-    await new Promise((resolve) =>
-      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10, () => {
-        resolve();
-        return GLib.SOURCE_REMOVE;
-      }),
-    );
+    await wait(10);
   }
   assertEqual(
     process.get_identifier(),
