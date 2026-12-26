@@ -144,6 +144,88 @@ export async function run() {
     }
   });
 
+  await test("migration retries rejected Monitor values, order, and version writes", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    resetMonitors();
+    settings.set_boolean("codex-enabled", true);
+    settings.set_string("codex-display-name", "Work");
+    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const legacy = store.settingsFor("legacy-codex");
+    const expectFailure = () => {
+      let message;
+      try {
+        store.migrate();
+      } catch (error) {
+        message = error.message;
+      }
+      assertEqual(message, "Failed to migrate Monitor settings");
+      assertEqual(settings.get_int("settings-version"), 0);
+    };
+    const original = Gio.Settings.prototype.set_strv;
+    try {
+      Gio.Settings.prototype.set_strv = function (key, values) {
+        return key !== "panel-fields" && original.call(this, key, values);
+      };
+      expectFailure();
+      assertEqual(legacy.get_string("display-name"), "", "no partial record");
+      assertDeepEqual(settings.get_strv("monitor-order"), []);
+      Gio.Settings.prototype.set_strv = original;
+
+      settings.set_strv = () => false;
+      expectFailure();
+      assertDeepEqual(settings.get_strv("monitor-order"), []);
+      delete settings.set_strv;
+
+      settings.set_int = () => false;
+      expectFailure();
+      const order = settings.get_strv("monitor-order");
+      assertEqual(order.includes("legacy-codex"), true);
+      delete settings.set_int;
+
+      settings.set_strv = () => false;
+      store.migrate();
+      assertEqual(settings.get_int("settings-version"), 1);
+      assertDeepEqual(settings.get_strv("monitor-order"), order);
+      assertEqual(legacy.get_string("display-name"), "Work");
+    } finally {
+      Gio.Settings.prototype.set_strv = original;
+      store.destroy();
+    }
+  });
+
+  await test("rejected order changes preserve stored values and watches, and roll back new records", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
+    try {
+      const id = store.add("google");
+      const monitor = store.settingsFor(id);
+      monitor.set_string("display-name", "Work");
+      const changes = [];
+      store.onChange((changedId, key) => changes.push([changedId, key]));
+      store.watch(id);
+      let attempted;
+      settings.set_strv = (_key, values) => {
+        attempted = values;
+        return false;
+      };
+
+      store.remove(id);
+      assertDeepEqual(attempted, []);
+      assertEqual(store.get(id).displayName, "Work");
+      assertEqual(store.get(id).provider, "google");
+      monitor.set_string("display-name", "Personal");
+      assertDeepEqual(changes, [[id, "display-name"]]);
+      assertEqual(store.add("claude"), null);
+      assertDeepEqual(settings.get_strv("monitor-order"), [id]);
+      assertEqual(store.settingsFor(attempted[1]).get_user_value("provider"), null);
+    } finally {
+      store.destroy();
+    }
+  });
+
   await test("adding and removing a monitor updates monitor-order", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);

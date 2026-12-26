@@ -126,6 +126,37 @@ export async function run() {
     assertEqual(prefs.get_string("mobile-server-status"), "stopped");
   });
 
+  await test("failed status publication stops the listener and allows a clean restart", (controller, server) => {
+    prefs.set_boolean("mobile-server-enabled", true);
+    prefs.set_string("mobile-server-status", "listening");
+    assertEqual(
+      handoff.write({
+        code: createCredential(credentialCrypto),
+        expiresAt: Date.now() + 120000,
+        address: "http://192.0.2.7:47821",
+      }),
+      true,
+    );
+    const setString = settings.set_string.bind(settings);
+    settings.set_string = (key, value) => key !== "mobile-server-status" && setString(key, value);
+    try {
+      controller.start();
+      assertEqual(server.starts.length, 1);
+      assertEqual(server.port, null);
+      assertEqual(prefs.get_string("mobile-server-status"), "stopped");
+      assertEqual(handoff.read().code.length, 0);
+      const stale = GLib.uuid_string_random();
+      prefs.set_strv("mobile-device-order", [stale]);
+      assertDeepEqual(prefs.get_strv("mobile-device-order"), [stale], "order watcher should stop");
+    } finally {
+      delete settings.set_string;
+    }
+    prefs.set_int("mobile-port", 47823);
+    assertEqual(server.port, 47823);
+    assertEqual(prefs.get_string("mobile-server-status"), "listening");
+    assertDeepEqual(prefs.get_strv("mobile-device-order"), []);
+  });
+
   await test("pairing updates and expiry clear the handoff without restarting the listener", async (controller, server) => {
     prefs.set_boolean("mobile-server-enabled", true);
     const expired = createCredential(credentialCrypto);

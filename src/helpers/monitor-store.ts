@@ -2,6 +2,7 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { providerRecord, type ProviderName } from "../constants.js";
+import { logWarn } from "./log.js";
 import {
   MONITOR_KEYS,
   asMonitorId,
@@ -41,20 +42,6 @@ function readValues(settings: Gio.Settings): MonitorValues | null {
   };
 }
 
-function writeValues(settings: Gio.Settings, values: MonitorValues): void {
-  settings.set_string("provider", values.provider);
-  settings.set_boolean("enabled", values.enabled);
-  settings.set_string("visibility", values.visibility);
-  settings.set_boolean("mobile-visible", values.mobileVisible);
-  settings.set_string("display-name", values.displayName);
-  settings.set_string("display-name-short", values.shortDisplayName);
-  settings.set_string("auth-path", values.authPath);
-  settings.set_string("cli-path", values.cliPath);
-  settings.set_string("state-dir", values.stateDir);
-  settings.set_strv("status-fields", [...values.statusFields]);
-  settings.set_strv("panel-fields", [...values.panelFields]);
-}
-
 /** Owns the relocatable GSettings instances and the single ordered monitor list. */
 export class MonitorStore {
   private readonly _settings: Gio.Settings;
@@ -84,11 +71,13 @@ export class MonitorStore {
     const legacy = providerRecord((provider) => this._readLegacy(provider));
     const seeds = migrationSeeds(legacy, this._settings.get_strv("providers-order"));
 
-    for (const [id, values] of seeds) {
-      writeValues(this._open(id), values);
+    if (
+      !seeds.every(([id, values]) => this._writeValues(id, values)) ||
+      !this._updateOrder(() => seeds.map(([id]) => id)) ||
+      !this._settings.set_int("settings-version", SETTINGS_VERSION)
+    ) {
+      throw new Error("Failed to migrate Monitor settings");
     }
-    this._updateOrder(() => seeds.map(([id]) => id));
-    this._settings.set_int("settings-version", SETTINGS_VERSION);
   }
 
   normalizeOrder(): void {
@@ -104,8 +93,10 @@ export class MonitorStore {
     const { stored, ids } = this._readOrder();
     const next = change(ids);
     if (!next) return false;
-    if (next.length === stored.length && next.every((id, i) => id === stored[i])) return false;
-    return this._settings.set_strv("monitor-order", next);
+    if (next.length === stored.length && next.every((id, i) => id === stored[i])) return true;
+    if (this._settings.set_strv("monitor-order", next)) return true;
+    logWarn("Failed to save Monitor order.");
+    return false;
   }
 
   /** Pure read: never repairs persisted state as a side effect. */
@@ -131,12 +122,16 @@ export class MonitorStore {
     return this._open(id);
   }
 
-  add(provider: ProviderName): MonitorId {
+  add(provider: ProviderName): MonitorId | null {
     const id = asMonitorId(GLib.uuid_string_random());
     const values = legacyToMonitorValues(provider, this._readLegacy(provider));
-    writeValues(this._open(id), { ...values, enabled: true, visibility: "both" });
-    this._updateOrder((ids) => [...ids, id]);
-    return id;
+    if (!this._writeValues(id, { ...values, enabled: true, visibility: "both" })) {
+      logWarn("Failed to save new Monitor settings.");
+      return null;
+    }
+    if (this._updateOrder((ids) => [...ids, id])) return id;
+    this._reset(id);
+    return null;
   }
 
   move(source: string, target: MonitorId): boolean {
@@ -144,9 +139,16 @@ export class MonitorStore {
   }
 
   remove(id: MonitorId): void {
-    this._updateOrder((ids) => ids.filter((value) => value !== id));
-    this.unwatch(id);
     if (!isValidMonitorId(id)) return;
+    if (
+      this._updateOrder((ids) => (ids.includes(id) ? ids.filter((value) => value !== id) : null))
+    ) {
+      this._reset(id);
+    }
+  }
+
+  private _reset(id: MonitorId): void {
+    this.unwatch(id);
     const instance = this._open(id);
     for (const key of MONITOR_KEYS) instance.reset(key);
     this._instances.delete(id);
@@ -184,10 +186,39 @@ export class MonitorStore {
     this._instances.clear();
   }
 
+  private _createSettings(id: MonitorId): Gio.Settings {
+    return new Gio.Settings({ settings_schema: this._monitorSchema, path: monitorPath(id) });
+  }
+
+  private _writeValues(id: MonitorId, values: MonitorValues): boolean {
+    // delay() is permanent on a Settings instance and accepts writes to locked keys.
+    const settings = this._createSettings(id);
+    if (!MONITOR_KEYS.every((key) => settings.is_writable(key))) return false;
+    settings.delay();
+    if (
+      !settings.set_string("provider", values.provider) ||
+      !settings.set_boolean("enabled", values.enabled) ||
+      !settings.set_string("visibility", values.visibility) ||
+      !settings.set_boolean("mobile-visible", values.mobileVisible) ||
+      !settings.set_string("display-name", values.displayName) ||
+      !settings.set_string("display-name-short", values.shortDisplayName) ||
+      !settings.set_string("auth-path", values.authPath) ||
+      !settings.set_string("cli-path", values.cliPath) ||
+      !settings.set_string("state-dir", values.stateDir) ||
+      !settings.set_strv("status-fields", [...values.statusFields]) ||
+      !settings.set_strv("panel-fields", [...values.panelFields])
+    ) {
+      settings.revert();
+      return false;
+    }
+    settings.apply();
+    return true;
+  }
+
   private _open(id: MonitorId): Gio.Settings {
     let settings = this._instances.get(id);
     if (!settings) {
-      settings = new Gio.Settings({ settings_schema: this._monitorSchema, path: monitorPath(id) });
+      settings = this._createSettings(id);
       this._instances.set(id, settings);
     }
     return settings;

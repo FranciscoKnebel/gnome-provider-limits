@@ -67,11 +67,18 @@ describe("per-monitor environment", () => {
     );
   });
 
-  it("expands an explicit auth file path", () => {
-    expect(monitorSource(config({ authPath: "~/creds.json" }), "/home/user").authPath).toBe(
-      "/home/user/creds.json",
-    );
-    expect(monitorSource(config(), "/home/user").authPath).toBeNull();
+  it("trims source paths before expanding the home directory", () => {
+    for (const [input, expected] of [
+      ["  ~  ", "/home/user"],
+      ["  ~/work space  ", "/home/user/work space"],
+      ["  ", null],
+    ] as const) {
+      const monitor = config({ authPath: input, stateDir: input });
+      expect(monitorSource(monitor, "/home/user")).toEqual({
+        stateDir: expected,
+        authPath: expected,
+      });
+    }
   });
 
   it("reports no explicit source when both paths are empty", () => {

@@ -65,7 +65,7 @@ export class RemoteApiController {
     this._stopListener();
     this._cancelExpiry();
     this._pairing.clear();
-    this._setStatus("stopped");
+    this._settings.reset("mobile-server-status");
   }
 
   private _handleRequest(request: ApiRequest): ApiResponse {
@@ -118,7 +118,7 @@ export class RemoteApiController {
     const port = this._settings.get_int("mobile-port");
     if (!enabled) {
       this._pairing.clear();
-      this._setStatus("stopped");
+      this._settings.reset("mobile-server-status");
       return;
     }
 
@@ -140,7 +140,13 @@ export class RemoteApiController {
       status = "bind-failed";
       this._stopListener();
     }
-    this._setStatus(status);
+    if (!this._settings.set_string("mobile-server-status", status)) {
+      this._stopListener();
+      this._pairing.clear();
+      this._settings.reset("mobile-server-status");
+      logWarn("Mobile server stopped because its status could not be saved.");
+      return;
+    }
     if (status !== "listening") {
       this._pairing.clear();
       const reason =
@@ -149,11 +155,6 @@ export class RemoteApiController {
       return;
     }
     this._updatePairing();
-  }
-
-  private _setStatus(status: ListenerStatus): void {
-    if (status === "stopped") this._settings.reset("mobile-server-status");
-    else this._settings.set_string("mobile-server-status", status);
   }
 
   private _updatePairing(): void {
