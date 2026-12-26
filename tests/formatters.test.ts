@@ -235,18 +235,25 @@ describe("formatters", () => {
       expect(formatAbsoluteTimestamp(Number.POSITIVE_INFINITY, "en")).toBe("—");
     });
 
-    it("returns only time when same day as now", () => {
-      const ms = Date.now() - 60_000;
-      const result = formatAbsoluteTimestamp(ms, "en");
-      expect(result).toMatch(/^\d{1,2}:\d{2}/);
-      expect(result).not.toContain(",");
+    it("includes the date only for timestamps outside the current local day", () => {
+      jasmine.clock().withMock(() => {
+        jasmine.clock().mockDate(new Date(2025, 3, 11, 0, 1));
+        expect(formatAbsoluteTimestamp(new Date(2025, 3, 11, 0, 0).getTime(), "en")).toMatch(
+          /^12:00/,
+        );
+        expect(formatAbsoluteTimestamp(new Date(2025, 3, 10, 23, 59).getTime(), "en")).toContain(
+          "Apr 10",
+        );
+      });
     });
 
-    it("includes date when input is on a previous day", () => {
-      const ms = Date.now() - 7 * 86_400_000;
-      const result = formatAbsoluteTimestamp(ms, "en");
-      expect(result.length).toBeGreaterThan(5);
-      expect(result).toMatch(/\d{1,2}:\d{2}/);
+    it("uses local calendar dates as well as local hours for invalid locales", () => {
+      for (const hour of [0, 23]) {
+        const date = new Date(2020, 3, 10, hour, 59);
+        expect(formatAbsoluteTimestamp(date.getTime(), "en--BR")).toBe(
+          `2020-04-10 ${hour === 0 ? "00" : "23"}:59`,
+        );
+      }
     });
   });
 });
