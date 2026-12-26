@@ -17,7 +17,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: src/readers/grok.ts
+#: src/readers/fields.ts
 msgid "Used % (credits)"
 msgstr "% usado (créditos)"
 
@@ -42,7 +42,7 @@ msgstr "Grok: login rejeitado. Execute `grok login` para entrar novamente."
 msgid "Grok: subscription credits unavailable. Try again later."
 msgstr "Grok: créditos da assinatura indisponíveis. Tente novamente mais tarde."
 
-#: src/readers/cursor.ts
+#: src/readers/fields.ts
 msgid "Used % (Auto + Composer)"
 msgstr "% usado (Auto + Composer)"
 
@@ -70,47 +70,47 @@ msgstr "Cursor: login rejeitado. Execute `cursor-agent login` para entrar novame
 msgid "Cursor: subscription credits unavailable. Try again later."
 msgstr "Cursor: créditos da assinatura indisponíveis. Tente novamente mais tarde."
 
-#: src/ui/prefs/provider-page.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "Authentication file"
 msgstr "Arquivo de autenticação"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
+#: src/ui/indicator.ts src/ui/panelFooter.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
 msgstr "Limites de Provedores"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "General"
 msgstr "Geral"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Refresh"
 msgstr "Atualização"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Control how often the extension refreshes provider data."
 msgstr "Controla a frequência de atualização dos dados dos provedores."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Short interval"
 msgstr "Intervalo curto"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Seconds between refreshes when data is changing."
 msgstr "Segundos entre atualizações quando os dados estão mudando."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Long interval"
 msgstr "Intervalo longo"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Seconds between refreshes when data is stable."
 msgstr "Segundos entre atualizações quando os dados estão estáveis."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Stable reads threshold"
 msgstr "Limite de leituras estáveis"
 
-#: src/ui/prefs/main-page.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "Status bar"
 msgstr "Barra de status"
 
@@ -130,71 +130,71 @@ msgstr "Posição da barra de status"
 msgid "Choose whether the status bar appears on the left or right side of the top bar."
 msgstr "Escolha se a barra de status será exibida no lado esquerdo ou direito da barra superior."
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Language"
 msgstr "Idioma"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:11
+#: android/app/src/main/res/values/strings.xml:11
 msgid "System"
 msgstr "Sistema"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/main-page.ts
 msgid "Display language"
 msgstr "Idioma de exibição"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "Remove"
 msgstr "Remover"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "Status bar fields"
 msgstr "Campos da barra de status"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "Panel fields"
 msgstr "Campos do painel"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:7
+#: src/ui/panelFooter.ts android/app/src/main/res/values/strings.xml:7
 msgid "Settings"
 msgstr "Configurações"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "CLI path"
 msgstr "Caminho da CLI"
 
-#: src/ui/prefs/provider-page.ts
+#: src/ui/prefs/mobile-devices-group.ts src/ui/prefs/mobile-pairing-group.ts
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/displayModel.ts src/ui/fieldViews.ts src/ui/providerHealth.ts
 msgid "Error"
 msgstr "Erro"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
+#: src/ui/panelFooter.ts
 msgid "Force refresh"
 msgstr "Forçar atualização"
 
-#: src/ui/panel.ts
+#: src/ui/panelFooter.ts src/ui/viewMessages.ts
 msgid "Refreshing…"
 msgstr "Atualizando…"
 
-#: src/ui/panel.ts
+#: src/ui/panelShell.ts
 msgid "Last refresh: %s"
 msgstr "Última atualização: %s"
 
-#: src/ui/panel.ts
+#: src/ui/displayModel.ts
 msgid "Last updated: %s"
 msgstr "Atualizado em: %s"
 
-#: src/ui/panel.ts
+#: src/ui/providerHealth.ts
 msgid "(partial)"
 msgstr "(parcial)"
 
-#: src/ui/panel.ts
+#: src/ui/providerHealth.ts
 msgid "(error)"
 msgstr "(erro)"
 
-#: src/ui/panel.ts
+#: src/ui/providerHealth.ts
 msgid "(unavailable)"
 msgstr "(indisponível)"
 
@@ -202,131 +202,131 @@ msgstr "(indisponível)"
 msgid "LANGUAGE_NAME"
 msgstr "Português (Brasil)"
 
-#: src/ui/prefs/provider-page.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "Display name"
 msgstr "Nome de exibição"
 
-#: src/ui/prefs/provider-page.ts
+#: src/ui/prefs/monitor-page.ts
 msgid "Short display name"
 msgstr "Nome de exibição curto"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Used % (5h window)"
 msgstr "% usado (janela 5h)"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Remaining % (5h window)"
 msgstr "% restante (janela 5h)"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Reset at (5h window)"
 msgstr "Reset em (janela 5h)"
 
-#: src/readers/codex.ts src/readers/claude.ts src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Used % (weekly)"
 msgstr "% usado (semanal)"
 
-#: src/readers/codex.ts src/readers/claude.ts src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Remaining % (weekly)"
 msgstr "% restante (semanal)"
 
-#: src/readers/codex.ts src/readers/claude.ts src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Reset at (weekly)"
 msgstr "Reset em (semanal)"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Window (5h)"
 msgstr "Janela (5h)"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Window (weekly)"
 msgstr "Janela (semanal)"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Limit reached"
 msgstr "Limite atingido"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Plan type"
 msgstr "Tipo de plano"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Resets available"
 msgstr "Resets disponíveis"
 
-#: src/readers/codex.ts
+#: src/readers/fields.ts
 msgid "Resets expire at"
 msgstr "Resets expiram em"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Used % (session 5h)"
 msgstr "% usado (sessão 5h)"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Remaining % (session 5h)"
 msgstr "% restante (sessão 5h)"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Reset at (session)"
 msgstr "Reset em (sessão)"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Used % (Sonnet weekly)"
 msgstr "% usado Sonnet (semanal)"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Remaining % (Sonnet weekly)"
 msgstr "% restante Sonnet (semanal)"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Used % (Opus weekly)"
 msgstr "% usado Opus (semanal)"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Remaining % (Opus weekly)"
 msgstr "% restante Opus (semanal)"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Extra usage enabled"
 msgstr "Uso extra ativado"
 
-#: src/readers/claude.ts
+#: src/readers/fields.ts
 msgid "Extra usage disabled reason"
 msgstr "Motivo do uso extra desativado"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Used % (rolling 5h)"
 msgstr "% usado (contínuo 5h)"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Remaining % (rolling 5h)"
 msgstr "% restante (contínuo 5h)"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Reset at (rolling)"
 msgstr "Reset em (contínuo)"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Used % (monthly)"
 msgstr "% usado (mensal)"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Remaining % (monthly)"
 msgstr "% restante (mensal)"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Reset at (monthly)"
 msgstr "Reset em (mensal)"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Total cost"
 msgstr "Custo total"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Sessions count"
 msgstr "Nº de sessões"
 
-#: src/readers/opencode.ts
+#: src/readers/fields.ts
 msgid "Usage source"
 msgstr "Fonte de uso"
 
@@ -358,27 +358,27 @@ msgstr "d"
 msgid "w"
 msgstr "sem"
 
-#: src/readers/google.ts
+#: src/readers/fields.ts
 msgid "Used % (Claude & GPT 5h)"
 msgstr "Usado % (Claude e GPT 5h)"
 
-#: src/readers/google.ts
+#: src/readers/fields.ts
 msgid "Remaining % (Claude & GPT 5h)"
 msgstr "Restante % (Claude e GPT 5h)"
 
-#: src/readers/google.ts
+#: src/readers/fields.ts
 msgid "Reset at (Claude & GPT 5h)"
 msgstr "Renova em (Claude e GPT 5h)"
 
-#: src/readers/google.ts
+#: src/readers/fields.ts
 msgid "Used % (Claude & GPT weekly)"
 msgstr "Usado % (Claude e GPT semanal)"
 
-#: src/readers/google.ts
+#: src/readers/fields.ts
 msgid "Remaining % (Claude & GPT weekly)"
 msgstr "Restante % (Claude e GPT semanal)"
 
-#: src/readers/google.ts
+#: src/readers/fields.ts
 msgid "Reset at (Claude & GPT weekly)"
 msgstr "Renova em (Claude e GPT semanal)"
 
@@ -604,7 +604,7 @@ msgstr "Dispositivos revogados precisam escanear um novo QR de pareamento para r
 msgid "Device limit"
 msgstr "Limite de dispositivos"
 
-#: src/ui/prefs/mobile-devices-group.ts:39 src/ui/prefs/mobile-devices-group.ts:114
+#: src/ui/prefs/mobile-devices-group.ts:39 src/ui/prefs/mobile-devices-group.ts:115
 msgid "Revoke all"
 msgstr "Revogar todos"
 
@@ -632,15 +632,15 @@ msgstr "Nunca se conectou"
 msgid "Last seen %s"
 msgstr "Último acesso em %s"
 
-#: src/ui/prefs/mobile-devices-group.ts:100
+#: src/ui/prefs/mobile-devices-group.ts:101
 msgid "Could not revoke the selected devices."
 msgstr "Não foi possível revogar os dispositivos selecionados."
 
-#: src/ui/prefs/mobile-devices-group.ts:110
+#: src/ui/prefs/mobile-devices-group.ts:111
 msgid "Revoke all paired devices?"
 msgstr "Revogar todos os dispositivos pareados?"
 
-#: src/ui/prefs/mobile-devices-group.ts:111
+#: src/ui/prefs/mobile-devices-group.ts:112
 msgid "Each phone must scan a new pairing QR to reconnect."
 msgstr "Cada celular precisa escanear um novo QR de pareamento para reconectar."
 
@@ -736,43 +736,43 @@ msgstr "Apenas este computador"
 msgid "Local network"
 msgstr "Rede local"
 
-#: src/ui/prefs/mobile-server-group.ts:66
+#: src/ui/prefs/mobile-server-group.ts:65
 msgid "Port"
 msgstr "Porta"
 
-#: src/ui/prefs/mobile-server-group.ts:69
+#: src/ui/prefs/mobile-server-group.ts:68
 msgid "Server status"
 msgstr "Status do servidor"
 
-#: src/ui/prefs/mobile-server-group.ts:70
+#: src/ui/prefs/mobile-server-group.ts:69
 msgid "Loopback address"
 msgstr "Endereço de loopback"
 
-#: src/ui/prefs/mobile-server-group.ts:72
+#: src/ui/prefs/mobile-server-group.ts:71
 msgid "Pairing address"
 msgstr "Endereço de pareamento"
 
-#: src/ui/prefs/mobile-server-group.ts:152
+#: src/ui/prefs/mobile-server-group.ts:154
 msgid "No LAN or VPN address detected."
 msgstr "Nenhum endereço de rede local ou VPN detectado."
 
-#: src/ui/prefs/mobile-server-group.ts:163
+#: src/ui/prefs/mobile-server-group.ts:161
 msgid "Listening at %s"
 msgstr "Escutando em %s"
 
-#: src/ui/prefs/mobile-server-group.ts:164
+#: src/ui/prefs/mobile-server-group.ts:162
 msgid "Listening on port %d"
 msgstr "Escutando na porta %d"
 
-#: src/ui/prefs/mobile-server-group.ts:168
+#: src/ui/prefs/mobile-server-group.ts:166
 msgid "This port is already in use. Choose a different port."
 msgstr "Esta porta já está em uso. Escolha outra porta."
 
-#: src/ui/prefs/mobile-server-group.ts:171
+#: src/ui/prefs/mobile-server-group.ts:169
 msgid "Could not start the server. Check the network scope and port."
 msgstr "Não foi possível iniciar o servidor. Verifique o escopo de rede e a porta."
 
-#: src/ui/prefs/mobile-server-group.ts:174
+#: src/ui/prefs/mobile-server-group.ts:172
 msgid "Stopped"
 msgstr "Parado"
 
