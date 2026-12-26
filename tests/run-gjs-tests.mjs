@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import System from "system";
@@ -12,19 +11,19 @@ let passed = 0;
 let failed = 0;
 let skipped = 0;
 
-async function discoverTests() {
+function discoverTests() {
   const files = [];
   const testDirs = ["helpers", "ui", "readers", "server", "qr"];
 
   for (const dir of testDirs) {
     const dirPath = `${TEST_DIR}/${dir}`;
     const dirFile = Gio.File.new_for_path(dirPath);
+    const enumerator = dirFile.enumerate_children(
+      "standard::name",
+      Gio.FileQueryInfoFlags.NONE,
+      null,
+    );
     try {
-      const enumerator = dirFile.enumerate_children(
-        "standard::name",
-        Gio.FileQueryInfoFlags.NONE,
-        null,
-      );
       let info;
       while ((info = enumerator.next_file(null)) !== null) {
         const name = info.get_name();
@@ -32,9 +31,8 @@ async function discoverTests() {
           files.push(`${dir}/${name}`);
         }
       }
+    } finally {
       enumerator.close(null);
-    } catch (_e) {
-      // directory doesn't exist, skip
     }
   }
   return files;
@@ -45,9 +43,7 @@ async function runTestFile(filePath) {
   try {
     const mod = await import(fullPath);
     if (typeof mod.run !== "function") {
-      log(`SKIP: ${filePath} (no run() export)`);
-      skipped++;
-      return;
+      throw new Error("Missing run() export");
     }
     const results = await mod.run();
     for (const r of results) {
@@ -74,7 +70,13 @@ function log(msg) {
 }
 
 async function main() {
-  const files = await discoverTests();
+  let files;
+  try {
+    files = discoverTests();
+  } catch (error) {
+    log(`FAIL: GJS test discovery\n  ${String(error)}`);
+    System.exit(FAILED);
+  }
 
   if (files.length === 0) {
     log("No test files found");
