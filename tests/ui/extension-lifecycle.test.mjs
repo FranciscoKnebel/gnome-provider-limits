@@ -289,3 +289,55 @@ test("refresh interval settings changes reschedule the active timer", () => {
   }
   i.destroy();
 });
+
+for (const trigger of ["Force Refresh", "Reader replacement"]) {
+  test(`${trigger} shortens a long timer without postponing earlier reads`, async (t) => {
+    const { i, glib } = indicator();
+    const schedule = t.mock.method(glib, "timeout_add_seconds");
+    const settings = {
+      "refresh-short-interval-seconds": 10,
+      "refresh-long-interval-seconds": 120,
+      "refresh-stable-reads-threshold": 1,
+    };
+    i._settings.get_int = (key) => settings[key];
+    let value = 1;
+    const reader = () => ({
+      read: async () => ({ status: "ok", fields: [{ value }] }),
+      destroy() {},
+    });
+    i._readers.set("codex", reader());
+    await i.refresh();
+    await i.refresh();
+    i._restartRefreshTimer();
+    const long = i._refreshSourceId;
+    assert.equal(schedule.mock.calls.at(-1).arguments[1], 120);
+    if (trigger === "Force Refresh") value++;
+    else i._readers.set("codex", reader());
+    await i.refresh({ force: trigger === "Force Refresh" });
+    assert.equal(glib.sources.has(long), false);
+    assert.equal(schedule.mock.calls.at(-1).arguments[1], 10);
+    const short = i._refreshSourceId;
+    await i.refresh({ force: true });
+    assert.equal(i._refreshSourceId, short);
+    i.destroy();
+    assert.equal(glib.sources.size, 0);
+  });
+}
+
+test("a failed Panel render leaves scheduled Refresh running", async (t) => {
+  const { i, glib } = indicator();
+  const errors = t.mock.method(console, "error", () => {});
+  const render = t.mock.method(i._indicator.panel, "render");
+  render.mock.mockImplementationOnce(() => {
+    throw new Error("render failed");
+  });
+  i._restartRefreshTimer();
+  glib.fire(i._refreshSourceId);
+  await new Promise((resolve) => setImmediate(resolve));
+  glib.fire(i._refreshSourceId);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(render.mock.callCount(), 2);
+  assert.equal(errors.mock.callCount(), 1);
+  i.destroy();
+  assert.equal(glib.sources.size, 0);
+});

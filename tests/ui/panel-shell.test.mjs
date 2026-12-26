@@ -109,9 +109,10 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
     Clutter,
     St: { Button: Actor },
   });
+  let prefix = "";
   const footerGlobals = {
     Clutter,
-    _: (message) => message,
+    gettext: (message) => prefix + message,
     bindActivation,
     St: {
       BoxLayout: Actor,
@@ -141,7 +142,7 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
   const { PanelShell } = load("src/ui/panelShell.ts", {
     Clutter,
     GObject: { type_is_a: () => true },
-    _: footerGlobals._,
+    gettext: footerGlobals.gettext,
     St: footerGlobals.St,
     boxLayoutOrientation: (vertical) => ({ vertical }),
     Main: {
@@ -157,6 +158,7 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
   });
 
   for (const style of ["gauges", "cards", "compact"]) {
+    prefix = "";
     focusCalls.length = 0;
     let refreshes = 0;
     let closes = 0;
@@ -292,7 +294,24 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
     assert.equal(focusCalls[1][1], secondRow);
 
     shell.setRunning(true);
-    shell.setLastRefreshAt(123, "en");
+    assert.equal(footer.refreshControl.accessible_name, "Refreshing…");
+    assert.equal(footer.settingsControl.accessible_name, "Settings");
+    prefix = "translated ";
+    shell.renderFooter(123, "en");
+    assert.equal(footer.refreshControl.accessible_name, "translated Refreshing…");
+    assert.equal(footer.settingsControl.accessible_name, "translated Settings");
+    if (style === "compact") {
+      const title = footer.row.children[0].children[0];
+      assert.equal(title.text, "translated Provider Limits");
+      assert.equal(title.accessible_name, title.text);
+    } else {
+      const refresh = (footer.refreshControl.child ?? footer.refreshControl).children.at(-1);
+      const settings = footer.settingsControl.child ?? footer.settingsControl.children.at(-1);
+      assert.equal(refresh.text, "translated Refreshing…");
+      assert.equal(settings.text, "translated Settings");
+      assert.equal(refresh.accessible_name, refresh.text);
+      assert.equal(settings.accessible_name, settings.text);
+    }
     assert.equal(shell.footer.row, persistent.row, `${style}: footer row persists`);
     assert.equal(shell.footer.refreshControl, persistent.refresh, `${style}: refresh persists`);
     assert.equal(shell.footer.spinner, persistent.spinner, `${style}: spinner persists`);
@@ -323,6 +342,7 @@ test("PanelShell footer actors persist and focus scrolling is wired for every pa
     footer.refreshControl.fire(pointerSignal);
     assert.equal(refreshes, 1, `${style}: refresh stays disabled while running`);
     shell.setRunning(false);
+    assert.equal(footer.refreshControl.accessible_name, "translated Force refresh");
     assert.equal(footer.spinner.playing, false, `${style}: spinner stops when running clears`);
     assert.equal(footer.spinner.visible, false, `${style}: spinner hidden when running clears`);
     footer.refreshControl.fire(pointerSignal);

@@ -15,7 +15,11 @@ export interface PanelFooterActors {
   readonly lastRefreshLabel: St.Label;
   readonly spinner: Spinner;
 }
-export type FooterBuild = { actors: PanelFooterActors; applyRunning: (running: boolean) => void };
+export interface FooterBuild {
+  readonly actors: PanelFooterActors;
+  applyRunning(running: boolean): void;
+  updateLabels(running: boolean): void;
+}
 export interface FooterOptions {
   readonly extraControls: readonly St.Widget[];
   readonly onRefresh: () => void;
@@ -37,14 +41,16 @@ function createSpinner(): Spinner {
   return spinner;
 }
 
-function label(text: string, styleClass?: string): St.Label {
-  const result = new St.Label({
-    text,
+function label(styleClass?: string): St.Label {
+  return new St.Label({
     ...(styleClass ? { style_class: styleClass } : {}),
     y_align: Clutter.ActorAlign.CENTER,
   });
-  result.accessible_name = text;
-  return result;
+}
+
+function setLabel(actor: St.Label, text: string): void {
+  actor.text = text;
+  actor.accessible_name = text;
 }
 
 function icon(spec: IconSpec | undefined): St.Icon | null {
@@ -88,23 +94,27 @@ function actionControl(
   return new St.Button({ child: content, style_class: styleClass, ...ACTION_PROPS });
 }
 
-function applyRunning(
-  control: St.Widget,
-  spinner: Spinner,
-  refreshLabel: St.Label | null,
-  refreshIcon: St.Icon | null,
-  disabledClass: string | undefined,
-): (running: boolean) => void {
-  const setRunning = (running: boolean): void => {
+function finishFooter(
+  actors: PanelFooterActors,
+  labels: { refresh?: St.Label; settings?: St.Label; title?: St.Label },
+  refreshIcon?: St.Icon | null,
+  disabledClass?: string,
+): FooterBuild {
+  const { refreshControl: control, settingsControl, spinner } = actors;
+  const updateLabels = (running: boolean): void => {
+    const refresh = running ? _("Refreshing…") : _("Force refresh");
+    const settings = _("Settings");
+    control.accessible_name = refresh;
+    settingsControl.accessible_name = settings;
+    if (labels.refresh) setLabel(labels.refresh, refresh);
+    if (labels.settings) setLabel(labels.settings, settings);
+    if (labels.title) setLabel(labels.title, _("Provider Limits"));
+  };
+  const applyRunning = (running: boolean): void => {
+    updateLabels(running);
     spinner.visible = running;
     if (running) spinner.play();
     else spinner.stop();
-    const text = running ? _("Refreshing…") : _("Force refresh");
-    if (refreshLabel) {
-      refreshLabel.text = text;
-      refreshLabel.accessible_name = text;
-    }
-    control.accessible_name = text;
     if (refreshIcon && disabledClass) refreshIcon.visible = !running;
     control.reactive = !running;
     if (disabledClass) {
@@ -112,8 +122,8 @@ function applyRunning(
       else control.remove_style_class_name(disabledClass);
     }
   };
-  setRunning(false);
-  return setRunning;
+  applyRunning(false);
+  return { actors, applyRunning, updateLabels };
 }
 
 function bindRefresh(
@@ -166,7 +176,7 @@ function hudTimestamp(): St.Label {
 export function buildGaugesFooter(options: FooterOptions): FooterBuild {
   const row = footerRow("pl-footer-row");
   const spinner = createSpinner();
-  const refreshLabel = label(_("Force refresh"));
+  const refreshLabel = label();
   const refresh = actionControl(
     [spinner, refreshLabel],
     "pl-footer-button pl-refresh-button",
@@ -174,15 +184,13 @@ export function buildGaugesFooter(options: FooterOptions): FooterBuild {
     true,
   );
   bindRefresh(refresh, "clicked", options);
-  const setRunning = applyRunning(refresh, spinner, refreshLabel, null, undefined);
 
-  const settingsLabel = label(_("Settings"));
+  const settingsLabel = label();
   const settings = new St.Button({
     child: settingsLabel,
     style_class: "pl-footer-button pl-settings-button",
     ...ACTION_PROPS,
   });
-  settings.accessible_name = _("Settings");
   bindSettings(settings, "clicked", options);
 
   const lastRefreshLabel = toolbarTimestamp();
@@ -196,10 +204,10 @@ export function buildGaugesFooter(options: FooterOptions): FooterBuild {
   toolbar.add_child(settings);
   row.add_child(toolbar);
 
-  return {
-    actors: { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
-    applyRunning: setRunning,
-  };
+  return finishFooter(
+    { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
+    { refresh: refreshLabel, settings: settingsLabel },
+  );
 }
 
 /** Cards footer: an inline box with icons beside the labels, activated on release. */
@@ -207,7 +215,7 @@ export function buildCardsFooter(options: FooterOptions): FooterBuild {
   const row = footerRow("pl-panel-footer-row");
   const spinner = createSpinner();
   const refreshIcon = icon(["view-refresh-symbolic", "pl-footer-icon"]);
-  const refreshLabel = label(_("Force refresh"), "pl-footer-action-label");
+  const refreshLabel = label("pl-footer-action-label");
   const refresh = actionControl(
     [spinner, ...(refreshIcon ? [refreshIcon] : []), refreshLabel],
     "pl-footer-action pl-refresh-action",
@@ -215,23 +223,15 @@ export function buildCardsFooter(options: FooterOptions): FooterBuild {
     false,
   );
   bindRefresh(refresh, "button-release-event", options);
-  const setRunning = applyRunning(
-    refresh,
-    spinner,
-    refreshLabel,
-    refreshIcon,
-    "pl-footer-action-disabled",
-  );
 
   const settingsIcon = icon(["preferences-system-symbolic", "pl-footer-icon"]);
-  const settingsLabel = label(_("Settings"), "pl-footer-action-label");
+  const settingsLabel = label("pl-footer-action-label");
   const settings = actionControl(
     [...(settingsIcon ? [settingsIcon] : []), settingsLabel],
     "pl-footer-action pl-settings-action",
     undefined,
     false,
   );
-  settings.accessible_name = _("Settings");
   bindSettings(settings, "button-release-event", options);
 
   const lastRefreshLabel = toolbarTimestamp();
@@ -245,10 +245,12 @@ export function buildCardsFooter(options: FooterOptions): FooterBuild {
   toolbar.add_child(settings);
   row.add_child(toolbar);
 
-  return {
-    actors: { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
-    applyRunning: setRunning,
-  };
+  return finishFooter(
+    { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
+    { refresh: refreshLabel, settings: settingsLabel },
+    refreshIcon,
+    "pl-footer-action-disabled",
+  );
 }
 
 /** HUD footer: leading title and timestamp, trailing extra controls and icon buttons. */
@@ -263,7 +265,6 @@ export function buildHudFooter(options: FooterOptions): FooterBuild {
     true,
   );
   bindRefresh(refresh, "clicked", options);
-  const setRunning = applyRunning(refresh, spinner, null, refreshIcon, undefined);
 
   const settingsIcon = icon(["emblem-system-symbolic"]);
   const settings = new St.Button({
@@ -271,17 +272,16 @@ export function buildHudFooter(options: FooterOptions): FooterBuild {
     style_class: "provider-limits-icon-button",
     ...ACTION_PROPS,
   });
-  settings.accessible_name = _("Settings");
   bindSettings(settings, "clicked", options);
 
   const lastRefreshLabel = hudTimestamp();
-  const title = _("Provider Limits");
+  const title = label("provider-limits-hud-title");
   const leading = new St.BoxLayout({
     style_class: "provider-limits-hud-toolbar-left",
     x_expand: true,
     y_align: Clutter.ActorAlign.CENTER,
   });
-  leading.add_child(label(title, "provider-limits-hud-title"));
+  leading.add_child(title);
   leading.add_child(lastRefreshLabel);
   const trailing = new St.BoxLayout({
     style_class: "provider-limits-hud-actions",
@@ -293,8 +293,8 @@ export function buildHudFooter(options: FooterOptions): FooterBuild {
   row.add_child(leading);
   row.add_child(trailing);
 
-  return {
-    actors: { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
-    applyRunning: setRunning,
-  };
+  return finishFooter(
+    { row, refreshControl: refresh, settingsControl: settings, lastRefreshLabel, spinner },
+    { title },
+  );
 }

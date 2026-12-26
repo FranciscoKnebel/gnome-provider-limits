@@ -231,7 +231,6 @@ export const CLAUDE_FIELDS = [
     type: "percent",
     valueKind: "used",
     category: "limit",
-    resetField: "reset_at_sonnet",
   },
   {
     name: "remaining_percent_sonnet",
@@ -239,7 +238,6 @@ export const CLAUDE_FIELDS = [
     type: "percent",
     valueKind: "remaining",
     category: "limit",
-    resetField: "reset_at_sonnet",
   },
   {
     name: "used_percent_opus",
@@ -247,7 +245,6 @@ export const CLAUDE_FIELDS = [
     type: "percent",
     valueKind: "used",
     category: "limit",
-    resetField: "reset_at_opus",
   },
   {
     name: "remaining_percent_opus",
@@ -255,7 +252,6 @@ export const CLAUDE_FIELDS = [
     type: "percent",
     valueKind: "remaining",
     category: "limit",
-    resetField: "reset_at_opus",
   },
   {
     name: "has_extra_usage_enabled",
@@ -442,7 +438,6 @@ export const CURSOR_FIELDS = [
     type: "percent",
     valueKind: "used",
     category: "limit",
-    resetField: "reset_at_auto",
   },
   {
     name: "remaining_percent_auto",
@@ -450,7 +445,6 @@ export const CURSOR_FIELDS = [
     type: "percent",
     valueKind: "remaining",
     category: "limit",
-    resetField: "reset_at_auto",
   },
   {
     name: "used_percent_api",
@@ -458,7 +452,6 @@ export const CURSOR_FIELDS = [
     type: "percent",
     valueKind: "used",
     category: "limit",
-    resetField: "reset_at_api",
   },
   {
     name: "remaining_percent_api",
@@ -466,7 +459,6 @@ export const CURSOR_FIELDS = [
     type: "percent",
     valueKind: "remaining",
     category: "limit",
-    resetField: "reset_at_api",
   },
   {
     name: "remaining_credits",

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { PROVIDER_NAMES, SCHEMA_ID } from "../src/constants.js";
-import { MONITOR_KEYS } from "../src/helpers/monitor-identity.js";
+import { MONITOR_KEYS, MONITOR_SCHEMA_ID } from "../src/helpers/monitor-identity.js";
 import { defaultValuesFor } from "../src/readers/fields.js";
 
 const SRC_DIR = join(__dirname, "../../src");
@@ -42,11 +42,10 @@ const GLOBAL_KEYS = [
   "refresh-stable-reads-threshold",
 ] as const;
 
-// The suffix scan also matches non-key template literals, such as the SQLite
-// sidecar paths in helpers/sqlite.ts. Those spell file names, not schema keys,
-// so they are accepted here; any other suffix must be a provider key suffix.
+const DEVICE_SCHEMA_ID = `${SCHEMA_ID}.mobile-device`;
 const DEVICE_KEYS = ["name", "platform", "app-version", "token-hash", "created-at", "last-seen-at"];
 
+// The suffix scan also matches SQLite sidecar paths in helpers/sqlite.ts.
 const NON_KEY_TEMPLATE_SUFFIXES = ["wal", "shm", "journal"] as const;
 
 function walkTsFiles(dir: string): string[] {
@@ -62,23 +61,20 @@ function walkTsFiles(dir: string): string[] {
   return files;
 }
 
-function readSchema(): { xml: string; keys: Set<string> } {
-  const xml = readFileSync(SCHEMA_PATH, "utf-8");
-  const keys = new Set<string>();
-  for (const match of xml.matchAll(/<key\s+name="([^"]+)"/g)) keys.add(match[1]);
-  return { xml, keys };
+function readSchemas(xml: string) {
+  const elements = xml.replace(/<!--.*?-->/gs, "").matchAll(/<schema\b([^>]*)>(.*?)<\/schema>/gs);
+  return [...elements].map(([, attributes, body]) => ({
+    id: attributes.match(/\bid="([^"]+)"/)?.[1] ?? "",
+    hasPath: /\bpath\s*=/.test(attributes),
+    keys: [...body.matchAll(/<key\b[^>]*\bname="([^"]+)"/g)].map(([, key]) => key),
+    body,
+  }));
 }
 
-function literalKeysUsedInSource(): Set<string> {
-  const keys = new Set<string>();
-  const accessor = /\b(?:get|set)_(?:string|boolean|int|strv)\(\s*"([^"]+)"\s*\)/g;
+function literalKeys(code: string): string[] {
+  const accessor = /\b(?:get|set)_(?:string|boolean|int|int64|strv)\(\s*["']([^"']+)["']\s*[,)]/g;
   const changed = /changed::([a-z0-9-]+)["'`]/g;
-  for (const file of walkTsFiles(SRC_DIR)) {
-    const code = readFileSync(file, "utf-8");
-    for (const match of code.matchAll(accessor)) keys.add(match[1]);
-    for (const match of code.matchAll(changed)) keys.add(match[1]);
-  }
-  return keys;
+  return [...code.matchAll(accessor), ...code.matchAll(changed)].map(([, key]) => key);
 }
 
 function templateKeySuffixesUsedInSource(): { suffix: string; file: string }[] {
@@ -109,38 +105,52 @@ describe("GSettings schema keys", () => {
   const providerKeys = PROVIDER_NAMES.flatMap((name) =>
     PROVIDER_KEY_SUFFIXES.map((suffix) => `${name}-${suffix}`),
   );
-  const allowedKeys = new Set<string>([
-    ...providerKeys,
-    ...MONITOR_KEYS,
-    ...GLOBAL_KEYS,
-    ...DEVICE_KEYS,
-  ]);
-  const { xml, keys: declaredKeys } = readSchema();
+  const expected = [
+    [SCHEMA_ID, [...GLOBAL_KEYS, ...providerKeys]],
+    [MONITOR_SCHEMA_ID, MONITOR_KEYS],
+    [DEVICE_SCHEMA_ID, DEVICE_KEYS],
+  ] as const;
+  const schemas = readSchemas(readFileSync(SCHEMA_PATH, "utf-8"));
+  function schema(id: string) {
+    const match = schemas.find((entry) => entry.id === id);
+    if (!match) throw new Error(`Missing schema ${id}`);
+    return match;
+  }
 
-  it("reads the schema for the extension id", () => {
-    expect(xml).toContain(`id="${SCHEMA_ID}"`);
+  it("declares only the extension, Monitor and mobile device schemas", () => {
+    expect(schemas.map(({ id }) => id).toSorted()).toEqual(expected.map(([id]) => id).toSorted());
   });
 
-  it("declares a pathless relocatable monitor schema", () => {
-    expect(xml).toContain(`<schema id="${SCHEMA_ID}.monitor">`);
-    const monitorSchema = xml.slice(xml.indexOf(`${SCHEMA_ID}.monitor`));
-    expect(monitorSchema).not.toContain("path=");
-  });
+  for (const [id, keys] of expected) {
+    it(`declares exactly the allowlisted keys in ${id}`, () => {
+      expect(schema(id).keys.toSorted()).toEqual([...keys].toSorted());
+    });
+  }
 
-  it("declares every per-provider key", () => {
-    const missing = providerKeys.filter((key) => !declaredKeys.has(key));
-    expect(missing)
-      .withContext(`missing provider keys: ${missing.join(", ")}`)
-      .toEqual([]);
-  });
+  for (const id of [MONITOR_SCHEMA_ID, DEVICE_SCHEMA_ID]) {
+    it(`keeps ${id} relocatable`, () => {
+      expect(schema(id).hasPath).toBeFalse();
+    });
+  }
 
   it("declares every literal key used in src/", () => {
-    const undeclared = [...literalKeysUsedInSource()]
-      .filter((key) => !declaredKeys.has(key))
-      .toSorted();
+    const declaredKeys = new Set(schemas.flatMap(({ keys }) => keys));
+    const used = new Set(
+      walkTsFiles(SRC_DIR).flatMap((file) => literalKeys(readFileSync(file, "utf-8"))),
+    );
+    const undeclared = [...used].filter((key) => !declaredKeys.has(key)).toSorted();
     expect(undeclared)
       .withContext(`keys used in src/ but missing from the schema: ${undeclared.join(", ")}`)
       .toEqual([]);
+  });
+
+  it("detects misspelled write-only keys and both int64 accessors", () => {
+    const keys = literalKeys(`
+      settings.set_boolean("enabeld", true);
+      settings.set_int64("mobile-pairing-expirs-at", now);
+      settings.get_int64("last-seen-at");
+    `);
+    expect(keys).toEqual(["enabeld", "mobile-pairing-expirs-at", "last-seen-at"]);
   });
 
   it("uses only known provider key suffixes in template literals", () => {
@@ -152,21 +162,8 @@ describe("GSettings schema keys", () => {
       .toEqual([]);
   });
 
-  it("declares no keys outside the settings allowlist", () => {
-    const unexpected = [...declaredKeys].filter((key) => !allowedKeys.has(key)).toSorted();
-    expect(unexpected)
-      .withContext(`schema keys outside the provider/global allowlist: ${unexpected.join(", ")}`)
-      .toEqual([]);
-  });
-
-  it("declares every allowlisted key", () => {
-    const missing = [...allowedKeys].filter((key) => !declaredKeys.has(key)).toSorted();
-    expect(missing)
-      .withContext(`allowlisted keys missing from the schema: ${missing.join(", ")}`)
-      .toEqual([]);
-  });
-
   it("keeps legacy field defaults in parity with PROVIDER_DEFAULTS", () => {
+    const xml = schema(SCHEMA_ID).body;
     for (const provider of PROVIDER_NAMES) {
       const values = defaultValuesFor(provider);
       expect(schemaDefaultArray(xml, `${provider}-status-fields`))

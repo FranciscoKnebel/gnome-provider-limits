@@ -12,7 +12,7 @@ const PROVIDER_DISPLAY_NAMES = {
   opencode: "OpenCode Go",
   grok: "SuperGrok",
   cursor: "Cursor Pro",
-  google: "Google AI Ultra",
+  google: "A & B",
 };
 
 function findAllWidgets(widget, predicate, acc = []) {
@@ -272,13 +272,24 @@ export async function run() {
         [`display-name`]: displayName,
         [`display-name-short`]: provider,
         [`cli-path`]: "",
-        [`status-fields`]: [],
-        [`panel-fields`]: [],
+        [`status-fields`]: provider === "google" ? ["used_percent_3p_session"] : [],
+        [`panel-fields`]: provider === "google" ? ["used_percent_3p_weekly"] : [],
         language: "en",
       });
       const row = new MonitorExpanderRow(settings, rowOptions(provider, displayName, provider));
       assertNotNull(row, "MonitorExpanderRow should be created");
       assertEqual(row.title, displayName, "row title should match the display name setting");
+      const labels = findAllWidgets(row, (widget) => widget instanceof Gtk.Label).map((label) =>
+        label.get_text(),
+      );
+      assertEqual(labels.includes(displayName), true, "Monitor name should render literally");
+      if (provider === "google") {
+        for (const window of ["5h", "weekly"]) {
+          const title = `Used % (Claude & GPT ${window})`;
+          assertEqual(labels.filter((text) => text === title).length, 2, "Matrix and order rows");
+        }
+      }
+      row.cleanup();
       results.push({ name, passed: true });
     } catch (e) {
       results.push({ name, passed: false, error: String(e) });

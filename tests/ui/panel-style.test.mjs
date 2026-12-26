@@ -41,7 +41,7 @@ test("Panel swaps style sections on setting change and forwards render and runni
     destroy() {
       this.destroyed = true;
     }
-    setLastRefreshAt(lastRefreshAt, locale) {
+    renderFooter(lastRefreshAt, locale) {
       this.lastRefreshAt = lastRefreshAt;
       this.locale = locale;
     }

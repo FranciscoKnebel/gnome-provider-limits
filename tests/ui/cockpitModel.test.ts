@@ -203,11 +203,57 @@ describe("cockpitModel gauge math", () => {
 });
 
 describe("meterFromViews", () => {
+  it("uses the limit flag as a critical fallback when no percent is available", () => {
+    const model = panelModel(
+      CODEX_FIELDS,
+      {
+        provider: "codex",
+        status: ReaderStatus.PARTIAL,
+        fromCache: false,
+        lastUpdated: 0,
+        fields: [{ name: "limit_reached", value: true, status: FieldStatus.OK }],
+      },
+      ["used_percent_primary", "limit_reached"],
+    );
+    const row = buildOverviewRowModel(model);
+    expect(row.meter.ratio).toBe(1);
+    expect(row.meter.tone).toBe("critical");
+    expect(row.primaryText).toBe("—");
+  });
+
+  it("selects the same usable window for the overview meter, labels and spoken text", () => {
+    const now = 1_700_000_000_000;
+    spyOn(Date, "now").and.returnValue(now);
+    const row = overviewRowFor({
+      provider: "google",
+      displayName: "Google",
+      fieldsDefs: PROVIDER_FIELDS.google,
+      result: {
+        provider: "google",
+        status: ReaderStatus.OK,
+        fromCache: false,
+        lastUpdated: now,
+        fields: [
+          { name: "used_percent_session", value: null, status: FieldStatus.NOT_APPLICABLE },
+          { name: "used_percent_weekly", value: 80, status: FieldStatus.OK },
+          { name: "reset_at_weekly", value: now + 3_600_000, status: FieldStatus.OK },
+        ],
+      },
+      statusFieldNames: ["used_percent_session", "reset_at_session"],
+      panelFieldNames: ["used_percent_weekly", "reset_at_weekly"],
+      locale: "en",
+    });
+    expect(row.meter.ratio).toBe(0.8);
+    expect(row.primaryText).toBe("80%");
+    expect(row.secondaryText).toBe("↻ 1h");
+    expect(row.accessibleText).toBe("Google · OK · 80% · ↻ 1h");
+  });
+
   const okResult: ReaderResult = {
     provider: "codex",
     status: ReaderStatus.OK,
     fromCache: false,
-    lastUpdated: 1_700_000_000,
+    lastUpdated: 1_700_000_000_000,
     fields: [
       { name: "used_percent_primary", value: 30, status: FieldStatus.OK },
       { name: "used_percent_secondary", value: 65, status: FieldStatus.OK },
@@ -244,7 +290,7 @@ describe("meterFromViews", () => {
       provider: "codex",
       status: ReaderStatus.OK,
       fromCache: false,
-      lastUpdated: 1_700_000_000,
+      lastUpdated: 1_700_000_000_000,
       fields: [{ name: "used_percent_primary", value: null, status: FieldStatus.UNAVAILABLE }],
     };
     const views = deriveFieldViews(
@@ -265,7 +311,7 @@ describe("meterFromViews", () => {
         provider: "codex",
         status,
         fromCache: false,
-        lastUpdated: 1_700_000_000,
+        lastUpdated: 1_700_000_000_000,
         fields: [],
         lastError: "Auth expired",
       };
@@ -304,12 +350,13 @@ describe("panel field partitioning & chunking", () => {
   });
 
   it("pairs reset_at_* timestamps with matching percent gauges and puts remaining fields into Bento pairs", () => {
-    const futureEpoch = Math.floor(Date.now() / 1000) + 7200;
+    spyOn(Date, "now").and.returnValue(1_700_000_000_000);
+    const futureEpoch = Date.now() + 7_200_000;
     const result: ReaderResult = {
       provider: "codex",
       status: ReaderStatus.OK,
       fromCache: false,
-      lastUpdated: 1_700_000_000,
+      lastUpdated: 1_700_000_000_000,
       fields: [
         { name: "used_percent_primary", value: 40, status: FieldStatus.OK },
         { name: "reset_at_primary", value: futureEpoch, status: FieldStatus.OK },
@@ -342,7 +389,7 @@ describe("panel field partitioning & chunking", () => {
       "used_percent_primary",
       "used_percent_secondary",
     ]);
-    expect(resetText("used_percent_primary")).toContain("↻");
+    expect(resetText("used_percent_primary")).toContain("↻ 2h (");
     expect(resetText("used_percent_secondary")).toBe("↻ —");
 
     // Paired reset_at_primary and reset_at_secondary were consumed by gauges,
@@ -359,12 +406,12 @@ describe("panel field partitioning & chunking", () => {
   });
 
   it("keeps unpaired reset_at_* in Bento when its companion percent gauge is not in panel fields", () => {
-    const futureEpoch = Math.floor(Date.now() / 1000) + 3600;
+    const futureEpoch = Date.now() + 3_600_000;
     const result: ReaderResult = {
       provider: "codex",
       status: ReaderStatus.OK,
       fromCache: false,
-      lastUpdated: 1_700_000_000,
+      lastUpdated: 1_700_000_000_000,
       fields: [{ name: "reset_at_primary", value: futureEpoch, status: FieldStatus.OK }],
     };
 
@@ -378,7 +425,7 @@ describe("panel field partitioning & chunking", () => {
       provider: "claude",
       status: ReaderStatus.PARTIAL,
       fromCache: false,
-      lastUpdated: 1_700_000_000,
+      lastUpdated: 1_700_000_000_000,
       fields: [
         {
           name: "used_percent_session",
@@ -420,7 +467,8 @@ describe("buildOverviewRowModel, tabs & structure keys", () => {
     expect(loading.meter.tone).toBe("neutral");
     expect(loading.meter.isError).toBeFalse();
 
-    const futureEpoch = Math.floor(Date.now() / 1000) + 1800;
+    spyOn(Date, "now").and.returnValue(1_700_000_000_000);
+    const futureEpoch = Date.now() + 1_800_000;
     const okRow = overviewRowFor({
       provider: "codex",
       displayName: "Codex",
@@ -429,7 +477,7 @@ describe("buildOverviewRowModel, tabs & structure keys", () => {
         provider: "codex",
         status: ReaderStatus.OK,
         fromCache: false,
-        lastUpdated: 1_700_000_000,
+        lastUpdated: 1_700_000_000_000,
         fields: [
           { name: "used_percent_primary", value: 55, status: FieldStatus.OK },
           { name: "reset_at_primary", value: futureEpoch, status: FieldStatus.OK },
@@ -442,7 +490,7 @@ describe("buildOverviewRowModel, tabs & structure keys", () => {
     expect(okRow.badgeKind).toBe("ok");
     expect(okRow.badgeText).toBe("OK");
     expect(okRow.primaryText).toBe("55%");
-    expect(okRow.secondaryText).toContain("↻");
+    expect(okRow.secondaryText).toContain("↻ 30m");
 
     const cachedRow = overviewRowFor({
       provider: "claude",
@@ -452,7 +500,7 @@ describe("buildOverviewRowModel, tabs & structure keys", () => {
         provider: "claude",
         status: ReaderStatus.PARTIAL,
         fromCache: true,
-        lastUpdated: 1_700_000_000,
+        lastUpdated: 1_700_000_000_000,
         pathsTried: ["oauth-api", "last-known-good"],
         lastError: "HTTP 503",
         fields: [{ name: "used_percent_session", value: 72, status: FieldStatus.OK }],
@@ -473,7 +521,7 @@ describe("buildOverviewRowModel, tabs & structure keys", () => {
         provider: "opencode",
         status: ReaderStatus.PARTIAL,
         fromCache: false,
-        lastUpdated: 1_700_000_000,
+        lastUpdated: 1_700_000_000_000,
         pathsTried: ["sqlite"],
         fields: [
           { name: "total_cost", value: 4.5, status: FieldStatus.OK },
@@ -496,7 +544,7 @@ describe("buildOverviewRowModel, tabs & structure keys", () => {
         provider: "grok",
         status: ReaderStatus.ERROR,
         fromCache: false,
-        lastUpdated: 1_700_000_000,
+        lastUpdated: 1_700_000_000_000,
         lastError: "Missing auth.json",
         fields: [],
       },

@@ -145,6 +145,20 @@ describe("mergeResetCredits", () => {
     expect(mergeResetCredits(payload, null)).toBe(payload);
   });
 
+  it("keeps known counts when details omit them, including a reported zero", () => {
+    const summary = { available_count: 0, applicable_available_count: 0 };
+    for (const raw of [{}, { credits: [] }]) {
+      const merged = mergeResetCredits({ reset_credits: summary }, normalizeCodexResetCredits(raw));
+      expect(merged.reset_credits?.available_count).toBe(0);
+      expect(merged.reset_credits?.applicable_available_count).toBe(0);
+    }
+  });
+
+  it("accepts an explicit zero from the details endpoint", () => {
+    const details = normalizeCodexResetCredits({ available_count: 0 });
+    expect(mergeResetCredits(payload, details).reset_credits?.available_count).toBe(0);
+  });
+
   it("merges details over the summary without touching other fields", () => {
     const details = normalizeCodexResetCredits({
       available_count: 2,

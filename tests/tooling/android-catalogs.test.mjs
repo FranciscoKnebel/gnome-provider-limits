@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { test } from "node:test";
+
+import { catalogFixture } from "./i18n-fixture.mjs";
 
 const label = (text) => `<resources><string name="next">${text}</string></resources>`;
 const catalog = (text) =>
@@ -12,22 +10,7 @@ const catalog = (text) =>
   `msgid "Next & last"\nmsgstr "${text}"\n`;
 
 test("Android labels must match the template and each active translation", (t) => {
-  const cwd = mkdtempSync(path.join(tmpdir(), "android-catalogs-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const write = (name, content) => {
-    const file = path.join(cwd, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
-  };
-  mkdirSync(path.join(cwd, "scripts"));
-  for (const file of ["check-i18n.mjs", "android-strings.py"]) {
-    copyFileSync(
-      new URL("../../scripts/" + file, import.meta.url),
-      path.join(cwd, "scripts", file),
-    );
-  }
-  const check = () =>
-    spawnSync(process.execPath, ["scripts/check-i18n.mjs"], { cwd, encoding: "utf8" });
+  const { write, check } = catalogFixture(t);
   write("src/po/LINGUAS", "en\npt_BR\n");
   write("src/po/en.po", catalog("Next & last"));
   write("src/po/pt_BR.po", catalog("Próximo e último"));
@@ -49,8 +32,10 @@ test("Android labels must match the template and each active translation", (t) =
   write("src/po/pt_BR.po", catalog("Próximo e último"));
   write(translated, label("Próximo"));
   write("src/po/gnome-provider-limits.pot", catalog("").replace("Next & last", "Old label"));
-  const drift = check();
+  const drift = check("--verbose");
   assert.equal(drift.status, 1);
+  assert.match(drift.stdout, /en\.po: complete/);
+  assert.doesNotMatch(drift.stdout, /pt_BR\.po: complete|\.pot: in sync/);
   assert.match(drift.stderr, /"next".*pt_BR\.po/);
   assert.match(drift.stderr, /"next".*template/);
 });

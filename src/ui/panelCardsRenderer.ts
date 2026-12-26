@@ -28,6 +28,7 @@ interface ProgressRowWidgets {
 
 const BADGE_CLASS_BY_KIND: Record<CardBadgeKind, string> = {
   live: "pl-card-badge pl-badge-live",
+  partial: "pl-card-badge pl-badge-partial",
   cached: "pl-card-badge pl-badge-cached",
   unavailable: "pl-card-badge pl-badge-unavailable",
   error: "pl-card-badge pl-badge-error",

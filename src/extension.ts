@@ -39,6 +39,7 @@ export const MonitorSession =
     private readonly _readers = new Map<MonitorId, BaseReader>();
     private readonly _refresh = this._createRefreshCoordinator();
     private _refreshSourceId: number | null = null;
+    private _refreshDueUs = 0;
     private _refreshStopSourceId: number | null = null;
     private _renderDebounceId: number | null = null;
     private readonly _settingsChangedIds: number[] = [];
@@ -212,7 +213,13 @@ export const MonitorSession =
     }
 
     async refresh(options?: { force?: boolean }): Promise<void> {
-      await this._refresh.refresh(options);
+      try {
+        await this._refresh.refresh(options);
+      } catch (error) {
+        logError("failed to refresh provider limits", error);
+      } finally {
+        this._restartRefreshTimer("shorten");
+      }
     }
 
     private _scheduleStopRefreshIndicator(refreshStartedAt: number): void {
@@ -284,28 +291,22 @@ export const MonitorSession =
       });
     }
 
-    private _restartRefreshTimer(): void {
+    private _restartRefreshTimer(mode: "replace" | "shorten" = "replace"): void {
       if (this._destroyed) return;
+      const interval = Math.max(this._getCurrentInterval(), DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS);
+      const dueUs = GLib.get_monotonic_time() + interval * 1_000_000;
       if (this._refreshSourceId !== null) {
+        // A Force Refresh can shorten the wait, but must not postpone a scheduled read.
+        if (mode === "shorten" && this._refreshDueUs <= dueUs) return;
         GLib.Source.remove(this._refreshSourceId);
-        this._refreshSourceId = null;
       }
 
-      const interval = this._getCurrentInterval();
-      this._refreshSourceId = GLib.timeout_add_seconds(
-        GLib.PRIORITY_DEFAULT,
-        Math.max(interval, DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS),
-        () => {
-          this._refreshSourceId = null;
-          void this._refreshAndRestartTimer();
-          return GLib.SOURCE_REMOVE;
-        },
-      );
-    }
-
-    private async _refreshAndRestartTimer(): Promise<void> {
-      await this.refresh();
-      if (!this._destroyed) this._restartRefreshTimer();
+      this._refreshDueUs = dueUs;
+      this._refreshSourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, interval, () => {
+        this._refreshSourceId = null;
+        void this.refresh();
+        return GLib.SOURCE_REMOVE;
+      });
     }
 
     destroy(): void {

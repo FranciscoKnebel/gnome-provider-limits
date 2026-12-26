@@ -369,7 +369,7 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
             status: ReaderStatus.PARTIAL,
             fromCache: false,
             lastUpdated: 1000,
-            lastError: "cached",
+            lastError: "Reset time unavailable",
             fields: [
               { name: "used_percent_session", value: 20, status: FieldStatus.OK },
               { name: "reset_at_session", value: null, status: FieldStatus.UNAVAILABLE },
@@ -405,7 +405,9 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
       expect(models.map((model) => model.facts.health.tone)).toEqual(["ok", "partial", "error"]);
       expect(models[0].facts.health.stateTag).toBeNull();
       expect(models[1].facts.health.stateTag).toBe("~");
-      expect(models[1].facts.health.stateAccessibleText).toBe("Cached");
+      expect(models[1].facts.health.stateAccessibleText).toBe("Partial");
+      expect(models[1].facts.badges.cardText).toBe("Partial");
+      expect(models[1].facts.badges.overviewText).toBe("Partial");
       expect(models[2].facts.health.stateTag).toBe("(error)");
       expect(models[2].facts.meter.isError).toBeTrue();
       expect(models.map((model) => model.shortDisplayName)).toEqual([

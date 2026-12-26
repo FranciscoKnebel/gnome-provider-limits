@@ -158,18 +158,13 @@ describe("Cursor usage normalization", () => {
   });
 
   it("accepts Unix second timestamps as numbers or strings", () => {
-    expect(
-      normalizeCursorUsagePayload({
-        billingCycleEnd: 1751328000000,
+    for (const billingCycleEnd of [1751328000, "1751328000"]) {
+      const usage = normalizeCursorUsagePayload({
+        billingCycleEnd,
         planUsage: { totalPercentUsed: 10 },
-      })?.resetAtCredits,
-    ).toBe(1751328000000);
-    expect(
-      normalizeCursorUsagePayload({
-        billingCycleEnd: "1751328000000",
-        planUsage: { totalPercentUsed: 10 },
-      })?.resetAtCredits,
-    ).toBe(1751328000000);
+      });
+      expect(usage?.resetAtCredits).toBe(1751328000000);
+    }
   });
 
   it("rejects empty, disabled, or malformed usage payloads", () => {

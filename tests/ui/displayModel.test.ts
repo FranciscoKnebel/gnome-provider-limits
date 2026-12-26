@@ -4,6 +4,7 @@ import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { ReaderResult } from "../../src/readers/base.js";
 import { CODEX_FIELDS, GOOGLE_FIELDS, PROVIDER_FIELDS } from "../../src/readers/fields.js";
 import type { FieldDef } from "../../src/readers/fieldTypes.js";
+import { computeGaugeGeometry } from "../../src/ui/cockpitModel.js";
 import { deriveDisplayModel } from "../../src/ui/displayModel.js";
 import { progressResetPresentation } from "../../src/ui/panelCards.js";
 import { consumedResetNames, resetDetailText, resetSlotText } from "../../src/ui/resetModel.js";
@@ -16,7 +17,7 @@ const result: ReaderResult = {
   lastUpdated: 1_700_000_000_000,
   fields: [
     { name: "used_percent_primary", value: 64, status: FieldStatus.OK },
-    { name: "reset_at_primary", value: 1_700_003_600, status: FieldStatus.OK },
+    { name: "reset_at_primary", value: 1_700_003_600_000, status: FieldStatus.OK },
     { name: "plan_type", value: "plus", status: FieldStatus.OK },
   ],
 };
@@ -237,7 +238,7 @@ describe("deriveDisplayModel applies configured-zone health", () => {
         { name: "reset_at_3p_session", value: null, status: FieldStatus.NOT_APPLICABLE },
         { name: "used_percent_3p_weekly", value: 100, status: FieldStatus.OK },
         { name: "remaining_percent_3p_weekly", value: 0, status: FieldStatus.OK },
-        { name: "reset_at_3p_weekly", value: 1_700_003_600, status: FieldStatus.OK },
+        { name: "reset_at_3p_weekly", value: 1_700_003_600_000, status: FieldStatus.OK },
         { name: "limit_reached", value: true, status: FieldStatus.OK },
         { name: "plan_type", value: null, status: FieldStatus.NOT_APPLICABLE },
         {
@@ -270,16 +271,26 @@ describe("deriveDisplayModel applies configured-zone health", () => {
     expect(model.facts.health.state).toBe("ok");
     expect(model.facts.health.tone).toBe("critical");
     expect(model.facts.diagnostic.kind).toBeNull();
+    const [weekly, disabled, exhausted] =
+      model.facts.views.limit.progress.map(computeGaugeGeometry);
+    expect(weekly).toEqual(jasmine.objectContaining({ centerText: "0%", ratio: 0, tone: "ok" }));
+    expect(disabled.hasValue).toBeFalse();
+    expect(exhausted).toEqual(
+      jasmine.objectContaining({ centerText: "100%", ratio: 1, tone: "critical" }),
+    );
+    expect(model.facts.meter.ratio).toBe(0);
+    expect(model.facts.meter.tone).toBe("ok");
   });
 });
 
 describe("deriveDisplayModel owns diagnostics and reset pairing", () => {
   it("carries one fully formed reset model instead of re-deriving it in renderers", () => {
+    spyOn(Date, "now").and.returnValue(1_700_000_000_000);
     const model = diagnosticModelFor(result, ["used_percent_primary", "reset_at_primary"]);
     const reset = model.resets.get("used_percent_primary");
     if (!reset) throw new Error("missing reset pairing");
 
-    expect(resetSlotText(reset, "panel", "en", (text) => text)).toContain("↻");
+    expect(resetSlotText(reset, "panel", "en", (text) => text)).toContain("↻ 1h (");
     expect(resetDetailText(reset, "panel", "en", (text) => text)).toContain(
       "Reset at (5h window):",
     );
@@ -338,7 +349,7 @@ describe("deriveDisplayModel owns diagnostics and reset pairing", () => {
       lastUpdated: 1_700_000_000,
       fields: [
         { name: "used_percent_custom", value: 40, status: FieldStatus.OK },
-        { name: "reset_at_custom", value: 1_700_003_600, status: FieldStatus.OK },
+        { name: "reset_at_custom", value: 1_700_003_600_000, status: FieldStatus.OK },
       ],
     };
 

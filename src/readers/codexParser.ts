@@ -19,9 +19,9 @@ export interface CodexResetCreditDetail {
 }
 
 export interface CodexResetCredits {
-  available_count?: number | undefined;
-  applicable_available_count?: number | undefined;
-  credits?: CodexResetCreditDetail[] | undefined;
+  available_count?: number;
+  applicable_available_count?: number;
+  credits?: CodexResetCreditDetail[];
 }
 
 export interface CodexResetCreditsSummary {
@@ -46,17 +46,15 @@ function asWindow(value: unknown): CodexRateLimitWindow | null {
 
 export function normalizeCodexResetCredits(value: unknown): CodexResetCredits | null {
   if (!isRecord(value)) return null;
-  const credits = Array.isArray(value.credits)
-    ? value.credits.filter(isRecord).map((credit) => credit as CodexResetCreditDetail)
-    : undefined;
-  return {
-    available_count: typeof value.available_count === "number" ? value.available_count : undefined,
-    applicable_available_count:
-      typeof value.applicable_available_count === "number"
-        ? value.applicable_available_count
-        : undefined,
-    credits,
-  };
+  const result: CodexResetCredits = {};
+  if (typeof value.available_count === "number") result.available_count = value.available_count;
+  if (typeof value.applicable_available_count === "number") {
+    result.applicable_available_count = value.applicable_available_count;
+  }
+  if (Array.isArray(value.credits)) {
+    result.credits = value.credits.filter(isRecord);
+  }
+  return result;
 }
 
 export function mergeResetCredits(

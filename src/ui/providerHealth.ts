@@ -44,7 +44,7 @@ export interface ProviderHealth {
 }
 
 export interface Presentation {
-  readonly cardBadge: "live" | "cached" | "error" | "unavailable";
+  readonly cardBadge: "live" | "partial" | "cached" | "error" | "unavailable";
   readonly overviewBadge: "ok" | "cached" | "partial" | "error" | "loading";
   readonly statusTag: string;
   readonly pillTag: string | null;
@@ -71,84 +71,41 @@ function profile(
   return { state, tone, attention, presentation };
 }
 
-/**
- * The single health table. State, tone, attention and presentation live in one
- * entry per severity, so no surface can recombine them into a different tuple.
- */
+const LIVE: Presentation = {
+  cardBadge: "live",
+  overviewBadge: "ok",
+  statusTag: "",
+  pillTag: null,
+  pillAccessibleText: null,
+  label: { card: "Live", overview: "OK" },
+};
+const PARTIAL: Presentation = {
+  cardBadge: "partial",
+  overviewBadge: "partial",
+  statusTag: PARTIAL_TAG,
+  pillTag: PILL_PARTIAL_MARKER,
+  pillAccessibleText: "Partial",
+  label: { card: "Partial", overview: "Partial" },
+};
+const CACHED: Presentation = {
+  cardBadge: "cached",
+  overviewBadge: "cached",
+  statusTag: PARTIAL_TAG,
+  pillTag: PILL_PARTIAL_MARKER,
+  pillAccessibleText: CACHED_LABEL,
+  label: { card: CACHED_LABEL, overview: CACHED_LABEL },
+};
+
 export const HEALTH_BY_SEVERITY: Readonly<Record<ProviderSeverity, HealthProfile>> = {
-  idle: profile("idle", "idle", "quiet", {
-    cardBadge: "live",
-    overviewBadge: "ok",
-    statusTag: "",
-    pillTag: null,
-    pillAccessibleText: null,
-    label: { card: "Live", overview: "…" },
-  }),
-  ok: profile("ok", "ok", "quiet", {
-    cardBadge: "live",
-    overviewBadge: "ok",
-    statusTag: "",
-    pillTag: null,
-    pillAccessibleText: null,
-    label: { card: "Live", overview: "OK" },
-  }),
-  warning: profile("ok", "warning", "warning", {
-    cardBadge: "live",
-    overviewBadge: "ok",
-    statusTag: "",
-    pillTag: null,
-    pillAccessibleText: null,
-    label: { card: "Live", overview: "OK" },
-  }),
-  partial: profile("partial", "partial", "partial", {
-    cardBadge: "cached",
-    overviewBadge: "partial",
-    statusTag: PARTIAL_TAG,
-    pillTag: PILL_PARTIAL_MARKER,
-    pillAccessibleText: CACHED_LABEL,
-    label: { card: CACHED_LABEL, overview: "Partial" },
-  }),
-  "partial-warning": profile("partial", "partial", "warning", {
-    cardBadge: "cached",
-    overviewBadge: "partial",
-    statusTag: PARTIAL_TAG,
-    pillTag: PILL_PARTIAL_MARKER,
-    pillAccessibleText: CACHED_LABEL,
-    label: { card: CACHED_LABEL, overview: "Partial" },
-  }),
-  cached: profile("cached", "partial", "partial", {
-    cardBadge: "cached",
-    overviewBadge: "cached",
-    statusTag: PARTIAL_TAG,
-    pillTag: PILL_PARTIAL_MARKER,
-    pillAccessibleText: CACHED_LABEL,
-    label: { card: CACHED_LABEL, overview: CACHED_LABEL },
-  }),
-  "cached-warning": profile("cached", "partial", "warning", {
-    cardBadge: "cached",
-    overviewBadge: "cached",
-    statusTag: PARTIAL_TAG,
-    pillTag: PILL_PARTIAL_MARKER,
-    pillAccessibleText: CACHED_LABEL,
-    label: { card: CACHED_LABEL, overview: CACHED_LABEL },
-  }),
-  critical: profile("ok", "critical", "critical", {
-    cardBadge: "live",
-    overviewBadge: "ok",
-    statusTag: "",
-    pillTag: null,
-    pillAccessibleText: null,
-    label: { card: "Live", overview: "OK" },
-  }),
-  // PARTIAL read with a critical field: cached/partial presentation, critical tone.
-  "critical-partial": profile("ok", "critical", "critical", {
-    cardBadge: "cached",
-    overviewBadge: "partial",
-    statusTag: PARTIAL_TAG,
-    pillTag: PILL_PARTIAL_MARKER,
-    pillAccessibleText: CACHED_LABEL,
-    label: { card: CACHED_LABEL, overview: "Partial" },
-  }),
+  idle: profile("idle", "idle", "quiet", { ...LIVE, label: { card: "Live", overview: "…" } }),
+  ok: profile("ok", "ok", "quiet", LIVE),
+  warning: profile("ok", "warning", "warning", LIVE),
+  partial: profile("partial", "partial", "partial", PARTIAL),
+  "partial-warning": profile("partial", "partial", "warning", PARTIAL),
+  cached: profile("cached", "partial", "partial", CACHED),
+  "cached-warning": profile("cached", "partial", "warning", CACHED),
+  critical: profile("ok", "critical", "critical", LIVE),
+  "critical-partial": profile("ok", "critical", "critical", PARTIAL),
   error: profile("error", "error", "error", {
     cardBadge: "error",
     overviewBadge: "error",
@@ -247,7 +204,7 @@ export function fieldHealth(
 ): FieldHealth {
   const status = field?.status ?? FieldStatus.UNAVAILABLE;
   const tone =
-    limitReached && (def.name === "limit_reached" || def.type === "percent")
+    limitReached && def.name === "limit_reached"
       ? "critical"
       : def.type === "percent"
         ? fieldTone(def.valueKind, field?.value ?? null)
@@ -286,7 +243,9 @@ export function deriveProviderHealth(
   input: HealthInput & { readonly t: (s: string) => string },
 ): ProviderHealth {
   const facts = deriveHealthFacts(input);
-  const { presentation, tone, attention } = HEALTH_BY_SEVERITY[facts.severity];
+  const { presentation: standard, tone, attention } = HEALTH_BY_SEVERITY[facts.severity];
+  // The Remote API shares one critical-partial severity for fresh and cached results.
+  const presentation = facts.severity === "critical-partial" && input.fromCache ? CACHED : standard;
   const { pillTag, pillAccessibleText } = presentation;
   const tr = input.t;
   return {

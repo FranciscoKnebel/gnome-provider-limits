@@ -110,8 +110,12 @@ export class CompactPanelSection extends PanelStyleSection {
     this.render({ lastRefreshAt: this._lastRefreshAt, view: this._lastView });
   }
 
+  private _renderedMonitorIds(): MonitorId[] {
+    return this._lastView.models.map((model) => model.monitorId);
+  }
+
   private _toggleAllProviders(): void {
-    const monitors = this._lastView.models.map((model) => model.monitorId);
+    const monitors = this._renderedMonitorIds();
     if (monitors.length === 0) return;
     this._expandedOverrides = toggleAllMonitorsExpanded(
       monitors,
@@ -122,13 +126,13 @@ export class CompactPanelSection extends PanelStyleSection {
   }
 
   private _syncToolbar(): void {
-    const monitors = this._lastView.activeMonitors;
+    const monitors = this._renderedMonitorIds();
     const allExpanded = areAllMonitorsExpanded(
       monitors,
       this._defaultExpanded,
       this._expandedOverrides,
     );
-    this._expandAll.button.visible = this._lastView.models.length > 0;
+    this._expandAll.button.visible = monitors.length > 0;
     this._expandAll.label.text = allExpanded ? "▴" : "▾";
     this._expandAll.button.accessible_name = allExpanded ? _("Collapse all") : _("Expand all");
   }

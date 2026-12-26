@@ -31,7 +31,7 @@ describe("readers/fields & helpers/reorder", () => {
     expect({ name: "custom_pct", type: "percent", category: "limit" }.category).toBe("limit");
   });
 
-  it("carries category and companion reset explicitly on every field definition", () => {
+  it("pairs each percent Field with its window's timestamp when available", () => {
     const telemetryNames = new Set([
       "plan_type",
       "has_extra_usage_enabled",
@@ -47,6 +47,9 @@ describe("readers/fields & helpers/reorder", () => {
 
     for (const provider of PROVIDER_NAMES) {
       const defs: readonly FieldDef[] = PROVIDER_FIELDS[provider];
+      const timestamps = new Set(
+        defs.filter((def) => def.type === "timestamp").map((def) => def.name),
+      );
       for (const def of defs) {
         const expectedCategory = telemetryNames.has(def.name) ? "telemetry" : "limit";
         expect(def.category).toBe(expectedCategory);
@@ -54,7 +57,9 @@ describe("readers/fields & helpers/reorder", () => {
         if (def.type === "percent") {
           const suffix = def.name.replace(/^(used|remaining)_percent_?/, "");
           const expectedReset = suffix ? `reset_at_${suffix}` : "reset_at";
-          expect(def.resetField).toBe(expectedReset);
+          expect(def.resetField)
+            .withContext(`${provider}.${def.name}`)
+            .toBe(timestamps.has(expectedReset) ? expectedReset : undefined);
         } else {
           expect(def.resetField).toBeUndefined();
         }

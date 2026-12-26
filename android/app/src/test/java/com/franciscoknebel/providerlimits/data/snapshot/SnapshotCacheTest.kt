@@ -86,7 +86,7 @@ class SnapshotCacheTest {
             useCache { cache ->
                 cache.save(key, saved)
                 withRepository(server, cache) { repository ->
-                    repository.setVisible(true)
+                    repository.onMainStarted()
                     val result = withTimeout(5_000) {
                         repository.state.first { it.usage == failed }
                         repository.selectMonitor(hidden.id)

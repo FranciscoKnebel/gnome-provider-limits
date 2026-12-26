@@ -69,8 +69,8 @@ export interface MonitorSource {
 }
 
 export function monitorSource(monitor: MonitorConfig, home: string): MonitorSource {
-  const stateDir = expandHomePath(monitor.stateDir, home).trim();
-  const authPath = expandHomePath(monitor.authPath, home).trim();
+  const stateDir = expandHomePath(monitor.stateDir.trim(), home);
+  const authPath = expandHomePath(monitor.authPath.trim(), home);
   return { stateDir: stateDir || null, authPath: authPath || null };
 }
 
