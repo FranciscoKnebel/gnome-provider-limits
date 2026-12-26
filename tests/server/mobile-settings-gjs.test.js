@@ -66,6 +66,29 @@ export function run() {
     assertEqual(prefs.read().address, "");
   });
 
+  test("a rejected pairing expiry reverts the pending code before publication", () => {
+    settings.set_boolean("mobile-server-enabled", true);
+    const prefs = new GSettingsPairingHandoff(createSettings());
+    const shell = new GSettingsPairingHandoff(settings);
+    const handoff = createPairingHandoff(credentialCrypto, "http://192.0.2.10:47821", NOW);
+    const previous = shell.read();
+    const original = Gio.Settings.prototype.set_int64;
+    let pending;
+    try {
+      Gio.Settings.prototype.set_int64 = function (key) {
+        assertEqual(key, "mobile-pairing-expires-at");
+        assert(this.get_has_unapplied());
+        pending = this;
+        return false;
+      };
+      assert(!prefs.write(handoff));
+      assert(pending && !pending.get_has_unapplied());
+      assert(shell.read().code === previous.code);
+    } finally {
+      Gio.Settings.prototype.set_int64 = original;
+    }
+  });
+
   test("device metadata persists without a plaintext token and revocation takes effect", () => {
     const persistence = new GSettingsDevices(settings, `${ROOT}/src`);
     const shell = new DeviceStore(persistence, credentialCrypto, () => GLib.uuid_string_random());
