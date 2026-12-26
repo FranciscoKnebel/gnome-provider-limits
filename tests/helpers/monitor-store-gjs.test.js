@@ -118,6 +118,32 @@ export async function run() {
     second.destroy();
   });
 
+  await test("migration writes only the final order and later repairs it once", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    resetMonitors();
+    settings.set_boolean("codex-enabled", true);
+    settings.set_strv("monitor-order", ["stale", "stale", "bad/id"]);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const changes = [];
+    const signal = settings.connect("changed::monitor-order", () =>
+      changes.push(settings.get_strv("monitor-order")),
+    );
+    try {
+      store.migrate();
+      const migrated = store.list().map(({ id }) => id);
+      assertDeepEqual(changes, [migrated], "no intermediate repair before seeding");
+      settings.set_strv("monitor-order", ["overview", ...migrated, "bad/id", ...migrated]);
+      changes.length = 0;
+      store.migrate();
+      store.migrate();
+      assertDeepEqual(changes, [migrated], "repair the existing order without reseeding");
+    } finally {
+      settings.disconnect(signal);
+      store.destroy();
+    }
+  });
+
   await test("adding and removing a monitor updates monitor-order", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);
@@ -132,6 +158,44 @@ export async function run() {
     store.remove(id);
     assertDeepEqual(settings.get_strv("monitor-order"), [], "monitor order should be empty");
     store.destroy();
+  });
+
+  await test("moves use the current normalized Monitor IDs and only write a real move", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    settings.set_int("settings-version", 1);
+    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const first = store.add("codex");
+    const second = store.add("codex");
+    const third = store.add("codex");
+    const raw = [first, first, "overview", second, "bad/id", third];
+    settings.set_strv("monitor-order", raw);
+    const changes = [];
+    const signal = settings.connect("changed::monitor-order", () =>
+      changes.push(settings.get_strv("monitor-order")),
+    );
+    try {
+      assertDeepEqual(
+        store.list().map(({ id }) => id),
+        [first, second, third],
+      );
+      assertEqual(store.get(second).id, second);
+      assertEqual(store.move(first, first), false);
+      assertEqual(store.move("bad/id", first), false);
+      assertEqual(store.move("overview", second), false);
+      assertEqual(store.move("missing", second), false);
+      assertEqual(store.move(second, "missing"), false);
+      assertDeepEqual(settings.get_strv("monitor-order"), raw, "reads and no-ops are pure");
+      assertEqual(store.move(first, third), true);
+      assertDeepEqual(changes, [[second, third, first]], "normalize before moving once");
+      store.remove(third);
+      assertEqual(store.move(first, third), false, "a removed target stays removed");
+      assertEqual(store.move(third, first), false, "a removed source stays removed");
+      assertDeepEqual(settings.get_strv("monitor-order"), [second, first]);
+    } finally {
+      settings.disconnect(signal);
+      store.destroy();
+    }
   });
 
   await test("removing a monitor resets dconf keys even when unopened on that store", () => {

@@ -1,6 +1,9 @@
+import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { assertEqual, assertNotNull } from "../helpers/assert.js";
+import { SCHEMA_ID } from "../../dist/constants.js";
+import { MonitorStore } from "../../dist/helpers/monitor-store.js";
+import { assertDeepEqual, assertEqual, assertNotNull } from "../helpers/assert.js";
 import { MockSettings } from "../mocks/mock-settings.js";
 
 const PROVIDER_DISPLAY_NAMES = {
@@ -34,10 +37,9 @@ function messageOf(e) {
   return e instanceof Error ? (e.message ?? String(e)) : String(e);
 }
 
-function rowOptions(settings, provider, displayName, shortDisplayName) {
+function rowOptions(provider, displayName, shortDisplayName) {
   return {
     monitor: { id: provider, provider, displayName, shortDisplayName },
-    orderSettings: settings,
   };
 }
 
@@ -54,8 +56,100 @@ function findWidget(widget, predicate) {
   return null;
 }
 
+function dropOn(row, Gtk, source) {
+  const controllers = row.observe_controllers();
+  for (let i = 0; i < controllers.get_n_items(); i++) {
+    const controller = controllers.get_item(i);
+    if (controller instanceof Gtk.DropTarget) return controller.emit("drop", source, 0, 0);
+  }
+  throw new Error("Missing drop target");
+}
+
+function testMonitorMoves(Gtk, MonitorsPage, MonitorExpanderRow) {
+  const path = GLib.filename_from_uri(
+    GLib.Uri.resolve_relative(import.meta.url, "../../src", GLib.UriFlags.NONE),
+  )[0];
+  const schemas = Gio.SettingsSchemaSource.new_from_directory(`${path}/schemas`, null, false);
+  const settings = new Gio.Settings({ settings_schema: schemas.lookup(SCHEMA_ID, false) });
+  settings.set_strv("monitor-order", []);
+  const store = new MonitorStore(settings, path);
+  const first = store.add("codex");
+  const second = store.add("codex");
+  const third = store.add("codex");
+  store.settingsFor(first).set_string("display-name", "First");
+  store.settingsFor(second).set_string("display-name", "Second");
+  store.settingsFor(third).set_string("display-name", "Third");
+  store.settingsFor(second).set_boolean("enabled", false);
+  store.settingsFor(third).set_string("visibility", "panel-only");
+  store.settingsFor(third).set_boolean("mobile-visible", false);
+  const raw = [first, first, "bad/id", second, "overview", third];
+  settings.set_strv("monitor-order", raw);
+  const changes = [];
+  const signal = settings.connect("changed::monitor-order", () =>
+    changes.push(settings.get_strv("monitor-order")),
+  );
+  const page = new MonitorsPage(settings, store, "en");
+  const rows = () => findAllWidgets(page, (widget) => widget instanceof MonitorExpanderRow);
+  try {
+    assertDeepEqual(
+      rows().map((row) => row.title),
+      ["First", "Second", "Third"],
+    );
+    assertDeepEqual(settings.get_strv("monitor-order"), raw, "rendering must not write settings");
+    const down = findWidget(rows()[0], (widget) => widget.tooltip_text === "Move monitor down");
+    down.emit("clicked");
+    assertDeepEqual(changes, [[second, first, third]], "one normalized arrow move");
+    assertDeepEqual(
+      rows().map((row) => row.title),
+      ["Second", "First", "Third"],
+    );
+
+    const external = [second, "overview", first, third, second];
+    settings.set_strv("monitor-order", external);
+    assertDeepEqual(settings.get_strv("monitor-order"), external, "a list rebuild is read-only");
+    changes.length = 0;
+    assertEqual(dropOn(rows()[0], Gtk, "missing"), false);
+    assertEqual(dropOn(rows()[0], Gtk, second), false);
+    assertEqual(dropOn(rows()[0], Gtk, third), true);
+    assertDeepEqual(changes, [[third, second, first]], "one normalized drop");
+    assertDeepEqual(
+      rows().map((row) => row.title),
+      ["Third", "Second", "First"],
+    );
+    assertEqual(store.get(second).enabled, false);
+    assertEqual(store.get(third).visibility, "panel-only");
+    assertEqual(store.get(third).mobileVisible, false);
+
+    const fields = store.settingsFor(first);
+    const selected = ["used_percent_primary", "unknown", "reset_at_primary"];
+    fields.set_strv("status-fields", selected);
+    fields.set_strv("panel-fields", selected);
+    const status = findWidget(rows()[2], (widget) => widget.title === "Status bar fields");
+    findWidget(status, (widget) => widget.tooltip_text === "Move field down").emit("clicked");
+    assertDeepEqual(fields.get_strv("status-fields"), [
+      "unknown",
+      "reset_at_primary",
+      "used_percent_primary",
+    ]);
+    const panel = findWidget(rows()[2], (widget) => widget.title === "Panel fields");
+    const target = findWidget(panel, (widget) => widget.title === "Used % (5h window)");
+    assertEqual(dropOn(target, Gtk, "reset_at_primary"), true);
+    assertDeepEqual(fields.get_strv("panel-fields"), [
+      "reset_at_primary",
+      "used_percent_primary",
+      "unknown",
+    ]);
+    assertDeepEqual(changes, [[third, second, first]], "Field moves leave Monitor order alone");
+  } finally {
+    settings.disconnect(signal);
+    page.cleanup();
+    settings.reset("monitor-order");
+  }
+}
+
 export async function run() {
   const results = [];
+  GLib.setenv("GSETTINGS_BACKEND", "memory", true);
 
   // Test 0: the scroll helper supports legacy ScrollViews without set_child.
   try {
@@ -116,7 +210,7 @@ export async function run() {
     GLib.UriFlags.NONE,
   );
   const { ProviderLimitsPreferencesPage } = await import(mainPageUrl);
-  const { MonitorExpanderRow } = await import(monitorPageUrl);
+  const { MonitorExpanderRow, MonitorsPage } = await import(monitorPageUrl);
   const gettextUrl = GLib.Uri.resolve_relative(
     import.meta.url,
     "../../dist/helpers/gettext.js",
@@ -124,6 +218,14 @@ export async function run() {
   );
   const { configureTranslations } = await import(gettextUrl);
   await configureTranslations("/nonexistent-locale-path", "en");
+
+  const moves = "Monitor arrows and drops persist one normalized move each";
+  try {
+    testMonitorMoves(Gtk, MonitorsPage, MonitorExpanderRow);
+    results.push({ name: moves, passed: true });
+  } catch (error) {
+    results.push({ name: moves, passed: false, error: String(error) });
+  }
 
   // Test 1: ProviderLimitsPreferencesPage can be constructed
   try {
@@ -174,10 +276,7 @@ export async function run() {
         [`panel-fields`]: [],
         language: "en",
       });
-      const row = new MonitorExpanderRow(
-        settings,
-        rowOptions(settings, provider, displayName, provider),
-      );
+      const row = new MonitorExpanderRow(settings, rowOptions(provider, displayName, provider));
       assertNotNull(row, "MonitorExpanderRow should be created");
       assertEqual(row.title, displayName, "row title should match the display name setting");
       results.push({ name, passed: true });
@@ -198,7 +297,7 @@ export async function run() {
       language: "",
     });
 
-    const row = new MonitorExpanderRow(settings, rowOptions(settings, "codex", "Codex", "CX"));
+    const row = new MonitorExpanderRow(settings, rowOptions("codex", "Codex", "CX"));
     assertNotNull(row, "row should exist");
 
     let titleChanged = false;
@@ -222,7 +321,7 @@ export async function run() {
   // Test 3b: Visibility combo reflects and writes the monitor setting
   try {
     const settings = new MockSettings({ visibility: "panel-only" });
-    const row = new MonitorExpanderRow(settings, rowOptions(settings, "codex", "Codex", "CX"));
+    const row = new MonitorExpanderRow(settings, rowOptions("codex", "Codex", "CX"));
     const combo = findWidget(row, (widget) => widget instanceof Adw.ComboRow);
     assertNotNull(combo, "visibility combo should exist");
     assertEqual(combo.selected, 1, "panel-only should be selected from settings");
@@ -270,7 +369,7 @@ export async function run() {
       "panel-fields": [],
       language: "en",
     });
-    const row = new MonitorExpanderRow(settings, rowOptions(settings, "codex", "Codex", "CX"));
+    const row = new MonitorExpanderRow(settings, rowOptions("codex", "Codex", "CX"));
     const titled = findAllWidgets(
       row,
       (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)",

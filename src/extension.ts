@@ -174,9 +174,15 @@ export const ProviderLimitsIndicator = GObject.registerClass(
 
       this._settingsChangedIds.push(
         this._settings.connect(`changed::monitor-order`, () => {
+          const previousIds = [...this._monitors.keys()];
           this._reconcileMonitors();
           this._render();
-          void this.refresh();
+          if (
+            previousIds.length !== this._monitors.size ||
+            previousIds.some((id) => !this._monitors.has(id))
+          ) {
+            void this.refresh();
+          }
         }),
       );
       for (const key of ["status-bar-style", "panel-style"]) {

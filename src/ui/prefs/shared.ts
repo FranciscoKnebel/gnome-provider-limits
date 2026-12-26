@@ -5,7 +5,6 @@ import GObject from "gi://GObject";
 import Gtk from "gi://Gtk?version=4.0";
 
 import { clearChildren } from "../../helpers/children.js";
-import { reorderValue } from "../../helpers/reorder.js";
 
 export interface DisposablePage {
   cleanup(): void;
@@ -16,9 +15,9 @@ export interface SettingsBinding {
   property: string;
 }
 
-export interface ReorderRowContext {
+export interface ReorderRowContext<T> {
   index: number;
-  visibleValues: readonly string[];
+  visibleValues: readonly T[];
 }
 
 export function isDisposablePage(
@@ -63,21 +62,14 @@ export function setupDragSource(row: Gtk.Widget, value: string): void {
   row.add_controller(dragSource);
 }
 
-export function stringArraysEqual(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
 export function createMoveButtons(options: {
-  settings: Gio.Settings;
-  key: string;
-  visibleValues: readonly string[];
   index: number;
+  total: number;
+  onMove: (offset: -1 | 1) => void;
   moveUpLabel: string;
   moveDownLabel: string;
 }): Gtk.Box {
-  const { settings, key, visibleValues, index, moveUpLabel, moveDownLabel } = options;
-  const value = visibleValues[index];
-  if (value === undefined) return new Gtk.Box({ spacing: 2, valign: Gtk.Align.CENTER });
+  const { index, total, onMove, moveUpLabel, moveDownLabel } = options;
   const box = new Gtk.Box({ spacing: 2, valign: Gtk.Align.CENTER });
 
   const up = new Gtk.Button({
@@ -87,42 +79,28 @@ export function createMoveButtons(options: {
     sensitive: index > 0,
   });
   up.add_css_class("flat");
-  up.connect("clicked", () => {
-    const target = visibleValues[index - 1];
-    if (!target) return;
-    const reordered = reorderValue(settings.get_strv(key), value, target);
-    if (reordered) settings.set_strv(key, reordered);
-  });
+  up.connect("clicked", () => onMove(-1));
 
   const down = new Gtk.Button({
     icon_name: "go-down-symbolic",
     tooltip_text: moveDownLabel,
     valign: Gtk.Align.CENTER,
-    sensitive: index < visibleValues.length - 1,
+    sensitive: index < total - 1,
   });
   down.add_css_class("flat");
-  down.connect("clicked", () => {
-    const target = visibleValues[index + 1];
-    if (!target) return;
-    const reordered = reorderValue(settings.get_strv(key), value, target);
-    if (reordered) settings.set_strv(key, reordered);
-  });
+  down.connect("clicked", () => onMove(1));
 
   box.append(up);
   box.append(down);
   return box;
 }
 
-export function buildReorderableList(
+export function buildReorderableList<T>(
   settings: Gio.Settings,
   key: string,
-  buildRow: (value: string, context: ReorderRowContext) => Gtk.Widget | null,
-  options?: {
-    normalizeValues?: (values: readonly string[]) => readonly string[];
-    beforeRender?: () => void;
-    isRenderable?: (value: string) => boolean;
-    emptyText?: string;
-  },
+  readValues: () => readonly T[],
+  buildRow: (value: T, context: ReorderRowContext<T>) => Gtk.Widget,
+  emptyText?: string,
 ): { listBox: Gtk.ListBox; render: () => void; destroy: () => void } {
   const listBox = new Gtk.ListBox({
     selection_mode: Gtk.SelectionMode.NONE,
@@ -139,21 +117,11 @@ export function buildReorderableList(
     if (destroyed || isRendering) return;
     isRendering = true;
     try {
-      options?.beforeRender?.();
       clearListBox(listBox);
-      const currentValues = settings.get_strv(key);
-      const values = options?.normalizeValues
-        ? [...options.normalizeValues(currentValues)]
-        : currentValues;
-      if (options?.normalizeValues && !stringArraysEqual(currentValues, values)) {
-        settings.set_strv(key, values);
-      }
-
-      const visibleValues = options?.isRenderable ? values.filter(options.isRenderable) : values;
-
-      if (visibleValues.length === 0 && options?.emptyText) {
+      const visibleValues = readValues();
+      if (visibleValues.length === 0 && emptyText) {
         const emptyRow = new Adw.ActionRow({
-          title: options.emptyText,
+          title: emptyText,
           activatable: false,
           sensitive: false,
         });
@@ -162,8 +130,7 @@ export function buildReorderableList(
       }
 
       visibleValues.forEach((value, index) => {
-        const row = buildRow(value, { index, visibleValues });
-        if (row) listBox.append(row);
+        listBox.append(buildRow(value, { index, visibleValues }));
       });
     } finally {
       isRendering = false;
@@ -184,19 +151,12 @@ export function buildReorderableList(
   };
 }
 
-export function setupDropTarget(
-  row: Gtk.Widget,
-  settings: Gio.Settings,
-  key: string,
-  targetValue: string,
-): void {
+export function setupDropTarget(row: Gtk.Widget, onDrop: (source: string) => boolean): void {
   const dropTarget = new Gtk.DropTarget({ actions: Gdk.DragAction.MOVE });
   dropTarget.set_gtypes([GObject.TYPE_STRING]);
-  dropTarget.connect("drop", (_target: Gtk.DropTarget, value: unknown) => {
-    const reordered = reorderValue(settings.get_strv(key), String(value), targetValue);
-    if (!reordered) return false;
-    settings.set_strv(key, reordered);
-    return true;
-  });
+  dropTarget.connect(
+    "drop",
+    (_target: Gtk.DropTarget, value: unknown) => typeof value === "string" && onDrop(value),
+  );
   row.add_controller(dropTarget);
 }

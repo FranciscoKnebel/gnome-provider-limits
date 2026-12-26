@@ -32,7 +32,6 @@ class ListBoxStub {
 }
 
 function createHarness(initialValues) {
-  let values = [...initialValues];
   let nextId = 0;
   const active = new Map();
   const settings = {
@@ -43,12 +42,6 @@ function createHarness(initialValues) {
     },
     disconnect(id) {
       assert.ok(active.delete(id), `handler ${id} is still connected`);
-    },
-    get_strv() {
-      return [...values];
-    },
-    set_strv(_key, next) {
-      values = [...next];
     },
   };
   const cleanups = [];
@@ -76,14 +69,15 @@ function createHarness(initialValues) {
     GObject: {},
     Gtk: { ListBox: ListBoxStub, SelectionMode: { NONE: 0 }, AccessibleRole: { LIST: 1 } },
     clearChildren,
-    reorderValue: () => null,
   });
-  return { settings, active, cleanups, buildRow, buildReorderableList };
+  const buildList = () =>
+    buildReorderableList(settings, "monitor-order", () => initialValues, buildRow);
+  return { active, cleanups, buildList };
 }
 
-test("rebuilding the providers list cleans up rows instead of leaking settings handlers", () => {
+test("rebuilding the Monitor list cleans up rows instead of leaking settings handlers", () => {
   const h = createHarness(["codex", "claude"]);
-  const list = h.buildReorderableList(h.settings, "providers-order", h.buildRow);
+  const list = h.buildList();
 
   assert.equal(h.active.size, 3, "one list handler plus one handler per row");
   assert.deepEqual(h.cleanups, []);
@@ -107,7 +101,7 @@ test("rebuilding the providers list cleans up rows instead of leaking settings h
 
 test("row cleanup is idempotent when a detached row is also destroyed", () => {
   const h = createHarness(["codex"]);
-  const list = h.buildReorderableList(h.settings, "providers-order", h.buildRow);
+  const list = h.buildList();
   const row = list.listBox.get_first_child();
 
   row.cleanup();

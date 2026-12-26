@@ -128,7 +128,8 @@ gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
 ```
 
 - Enable, disable and reorder Monitors. Choose whether each appears in both
-  the Status Bar and Panel or only in the Panel.
+  the Status Bar and Panel or only in the Panel. Reordering takes effect
+  immediately and reuses existing results without starting a Refresh.
 - Select and order Fields for each surface, then customize the full and short names.
 - Set the executable path for Claude or Google, or the authentication file for Grok or Cursor.
 - Set the interface language and the short and long Refresh intervals.
