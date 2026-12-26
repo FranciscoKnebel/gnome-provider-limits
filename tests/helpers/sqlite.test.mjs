@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { assert } from "./node-harness.mjs";
+import { assert, load, timers } from "./node-harness.mjs";
 
 test("SQLite syscall boundary reads complete WAL without touching files; incomplete/recovery fails safely", () => {
   const script = readFileSync("src/helpers/sqlite.ts", "utf8")
@@ -74,4 +74,26 @@ r=run(root/'missing'); assert r.returncode != 0
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("SQLite cache releases unused rows at expiry and cancels eviction on clear", async (t) => {
+  const glib = timers();
+  const schedule = t.mock.method(glib, "timeout_add");
+  const { querySqlite, clearSqliteCache } = load("src/helpers/sqlite.ts", {
+    GLib: { ...glib, file_test: () => true, FileTest: { EXISTS: 1 } },
+    runSubprocess: async () => ({ stdout: "[1]" }),
+  });
+  const read = () => querySqlite("/tmp/example", "SELECT 1");
+  const rows = await read();
+  assert.equal(await read(), rows);
+  const [expiry] = schedule.mock.calls;
+  assert.equal(expiry.arguments[1], 5000);
+  glib.fire(expiry.result);
+  assert.notEqual(
+    await read(),
+    rows,
+    "eviction cannot depend on a subsequent read or the wall clock",
+  );
+  clearSqliteCache();
+  assert.equal(glib.sources.size, 0);
 });

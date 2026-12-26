@@ -66,8 +66,8 @@ export class RefreshCoordinator {
     const generation = ++this.generation;
     const startedAt = this.deps.now();
     this.pending++;
-    this.deps.onStart();
     try {
+      this.deps.onStart();
       const previous = this.results;
       const entries = this.activeReaders();
       const force = options?.force ?? false;

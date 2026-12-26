@@ -8,6 +8,7 @@ import { runSubprocess } from "./subprocess.js";
 interface CacheEntry {
   promise: Promise<unknown>;
   expiresAt: number | null;
+  expirySource?: number;
   cancellable: Gio.Cancellable;
   waiters: number;
 }
@@ -149,6 +150,7 @@ export async function querySqlite(
   if (cached && cached.expiresAt === null && !cached.cancellable.is_cancelled()) {
     entry = cached;
   } else {
+    if (cached?.expirySource) GLib.Source.remove(cached.expirySource);
     entry = {
       promise: Promise.resolve([]),
       expiresAt: null,
@@ -164,6 +166,7 @@ export async function querySqlite(
 
 export function clearSqliteCache(): void {
   for (const entry of cache.values()) {
+    if (entry.expirySource) GLib.Source.remove(entry.expirySource);
     if (entry.expiresAt === null) entry.cancellable.cancel();
   }
   cache.clear();
@@ -217,7 +220,14 @@ async function trackEntry(
 ): Promise<unknown> {
   try {
     const result = await runQuery(dbPath, query, timeoutSeconds, entry.cancellable);
-    entry.expiresAt = Date.now() + SQLITE_CACHE_TTL_SECONDS * 1000;
+    if (cache.get(cacheKey) === entry) {
+      const lifetimeMs = SQLITE_CACHE_TTL_SECONDS * 1000;
+      entry.expiresAt = Date.now() + lifetimeMs;
+      entry.expirySource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, lifetimeMs, () => {
+        if (cache.get(cacheKey) === entry) cache.delete(cacheKey);
+        return GLib.SOURCE_REMOVE;
+      });
+    }
     return result;
   } catch (error) {
     if (cache.get(cacheKey) === entry) cache.delete(cacheKey);

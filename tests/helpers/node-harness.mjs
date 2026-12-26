@@ -117,6 +117,7 @@ export function timers() {
   const sources = new Map();
   return {
     sources,
+    get_monotonic_time: () => Date.now() * 1000,
     timeout_add: (_p, _ms, fn) => {
       const id = next++;
       sources.set(id, fn);
