@@ -2,8 +2,8 @@ import Adw from "gi://Adw";
 import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
 
+import { gettext as _ } from "../../helpers/gettext.js";
 import { localIpv4Addresses } from "../../helpers/mobile-addresses.js";
-import { gettext as _ } from "./gettext.js";
 import { bindSetting, unbindSettings, type SettingsBinding } from "./shared.js";
 
 const SERVER_KEYS = [

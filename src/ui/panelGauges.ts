@@ -34,7 +34,6 @@ export class GaugesPanelSection extends PanelStyleSection {
   constructor(shell: PanelShell) {
     super(shell);
     this._lastContext = {
-      lastRefreshAt: null,
       view: emptyViewContext("", _),
     };
 

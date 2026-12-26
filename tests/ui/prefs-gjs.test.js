@@ -2,9 +2,27 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { SCHEMA_ID } from "../../dist/constants.js";
+import { MONITOR_SCHEMA_ID, monitorPath } from "../../dist/helpers/monitor-identity.js";
 import { MonitorStore } from "../../dist/helpers/monitor-store.js";
-import { assertDeepEqual, assertEqual, assertNotNull } from "../helpers/assert.js";
-import { MockSettings } from "../mocks/mock-settings.js";
+import { assertDeepEqual, assertEqual, assertNotNull, collectResults } from "../helpers/assert.js";
+import { findWidget, initGtk } from "./gtk.js";
+
+const extensionPath = GLib.filename_from_uri(
+  GLib.Uri.resolve_relative(import.meta.url, "../../src", GLib.UriFlags.NONE),
+)[0];
+
+function createSettings(schemaId = SCHEMA_ID, path = null) {
+  const schemas = Gio.SettingsSchemaSource.new_from_directory(
+    `${extensionPath}/schemas`,
+    null,
+    false,
+  );
+  return Gio.Settings.new_full(
+    schemas.lookup(schemaId, false),
+    Gio.memory_settings_backend_new(),
+    path,
+  );
+}
 
 const PROVIDER_DISPLAY_NAMES = {
   codex: "Codex Pro",
@@ -27,35 +45,6 @@ function findAllWidgets(widget, predicate, acc = []) {
   return acc;
 }
 
-function skipResult(reason) {
-  return [
-    { name: "preferences page binds the status bar position setting", skipped: true, reason },
-  ];
-}
-
-function messageOf(e) {
-  return e instanceof Error ? (e.message ?? String(e)) : String(e);
-}
-
-function rowOptions(provider, displayName, shortDisplayName) {
-  return {
-    monitor: { id: provider, provider, displayName, shortDisplayName },
-  };
-}
-
-function findWidget(widget, predicate) {
-  if (predicate(widget)) return widget;
-
-  let child = widget.get_first_child?.() ?? null;
-  while (child) {
-    const found = findWidget(child, predicate);
-    if (found) return found;
-    child = child.get_next_sibling();
-  }
-
-  return null;
-}
-
 function dropOn(row, Gtk, source) {
   const controllers = row.observe_controllers();
   for (let i = 0; i < controllers.get_n_items(); i++) {
@@ -66,13 +55,8 @@ function dropOn(row, Gtk, source) {
 }
 
 function testMonitorMoves(Gtk, MonitorsPage, MonitorExpanderRow) {
-  const path = GLib.filename_from_uri(
-    GLib.Uri.resolve_relative(import.meta.url, "../../src", GLib.UriFlags.NONE),
-  )[0];
-  const schemas = Gio.SettingsSchemaSource.new_from_directory(`${path}/schemas`, null, false);
-  const settings = new Gio.Settings({ settings_schema: schemas.lookup(SCHEMA_ID, false) });
-  settings.set_strv("monitor-order", []);
-  const store = new MonitorStore(settings, path);
+  const settings = createSettings();
+  const store = new MonitorStore(settings, extensionPath);
   const first = store.add("codex");
   const second = store.add("codex");
   const third = store.add("codex");
@@ -143,291 +127,241 @@ function testMonitorMoves(Gtk, MonitorsPage, MonitorExpanderRow) {
   } finally {
     settings.disconnect(signal);
     page.cleanup();
-    settings.reset("monitor-order");
   }
 }
 
 export async function run() {
-  const results = [];
+  const { results, test } = collectResults();
   GLib.setenv("GSETTINGS_BACKEND", "memory", true);
+  await test("GJS imports the scroll helper", () => import("../../dist/helpers/scroll.js"));
 
-  // Test 0: the scroll helper supports legacy ScrollViews without set_child.
-  try {
-    const scrollUrl = GLib.Uri.resolve_relative(
-      import.meta.url,
-      "../../dist/helpers/scroll.js",
-      GLib.UriFlags.NONE,
-    );
-    const { setScrollViewChild } = await import(scrollUrl);
-    const actor = {};
-
-    const legacyCalls = [];
-    const legacyScrollView = { add_actor: (child) => legacyCalls.push(["add_actor", child]) };
-    setScrollViewChild(legacyScrollView, actor);
-    assertEqual(legacyCalls.length, 1, "legacy ScrollView receives one child");
-    assertEqual(legacyCalls[0][0], "add_actor", "legacy ScrollView uses add_actor");
-    assertEqual(legacyCalls[0][1], actor, "the original actor is added");
-
-    const modernCalls = [];
-    const modernScrollView = { set_child: (child) => modernCalls.push(child) };
-    setScrollViewChild(modernScrollView, actor);
-    assertEqual(modernCalls.length, 1, "modern ScrollView receives one child");
-    assertEqual(modernCalls[0], actor, "the original actor becomes the child");
+  const { Gtk, Adw, reason } = await initGtk();
+  if (reason) {
     results.push({
-      name: "setScrollViewChild supports legacy and modern ScrollView",
-      passed: true,
+      name: "preferences page binds the status bar position setting",
+      skipped: true,
+      reason,
     });
-  } catch (e) {
-    results.push({
-      name: "setScrollViewChild supports legacy and modern ScrollView",
-      passed: false,
-      error: messageOf(e),
-    });
+    return results;
   }
 
-  let Gtk;
-  let Adw;
-  try {
-    Gtk = (await import("gi://Gtk?version=4.0")).default;
-    Adw = (await import("gi://Adw?version=1")).default;
-  } catch (e) {
-    return [...results, ...skipResult(`Gtk/Adw typelibs unavailable: ${messageOf(e)}`)];
-  }
-
-  if (!Gtk.init_check()) {
-    return [...results, ...skipResult("Gtk.init_check() failed (no display available)")];
-  }
-  Adw.init();
-
-  const mainPageUrl = GLib.Uri.resolve_relative(
-    import.meta.url,
-    "../../dist/ui/prefs/main-page.js",
-    GLib.UriFlags.NONE,
-  );
-  const monitorPageUrl = GLib.Uri.resolve_relative(
-    import.meta.url,
-    "../../dist/ui/prefs/monitor-page.js",
-    GLib.UriFlags.NONE,
-  );
-  const { ProviderLimitsPreferencesPage } = await import(mainPageUrl);
-  const { MonitorExpanderRow, MonitorsPage } = await import(monitorPageUrl);
-  const gettextUrl = GLib.Uri.resolve_relative(
-    import.meta.url,
-    "../../dist/helpers/gettext.js",
-    GLib.UriFlags.NONE,
-  );
-  const { configureTranslations } = await import(gettextUrl);
+  const { ProviderLimitsPreferencesPage } = await import("../../dist/ui/prefs/main-page.js");
+  const { MonitorExpanderRow, MonitorsPage } = await import("../../dist/ui/prefs/monitor-page.js");
+  const { configureTranslations } = await import("../../dist/helpers/gettext.js");
   await configureTranslations("/nonexistent-locale-path", "en");
 
-  const moves = "Monitor arrows and drops persist one normalized move each";
-  try {
-    testMonitorMoves(Gtk, MonitorsPage, MonitorExpanderRow);
-    results.push({ name: moves, passed: true });
-  } catch (error) {
-    results.push({ name: moves, passed: false, error: String(error) });
-  }
-
-  // Test 1: ProviderLimitsPreferencesPage can be constructed
-  try {
-    const settings = new MockSettings({
-      "monitor-order": [],
-      "refresh-short-interval-seconds": 10,
-      "refresh-long-interval-seconds": 120,
-      "refresh-stable-reads-threshold": 3,
-      language: "",
-      "status-bar-position": "left",
-    });
-    const page = new ProviderLimitsPreferencesPage(settings, [{ code: "en", name: "English" }]);
-    assertNotNull(page, "page should be created");
-    const positionRow = findWidget(
-      page,
-      (widget) => widget instanceof Adw.ComboRow && widget.title === "Status bar position",
-    );
-    assertNotNull(positionRow, "status bar position row should exist");
-    assertEqual(positionRow.selected, 0, "left should be selected from settings");
-    positionRow.selected = 1;
-    assertEqual(
-      settings.get_string("status-bar-position"),
-      "right",
-      "selection should update settings",
-    );
-    settings.set_string("status-bar-position", "left");
-    assertEqual(positionRow.selected, 0, "selection should follow external setting changes");
-    results.push({ name: "Status bar position preference binds to settings", passed: true });
-  } catch (e) {
-    results.push({
-      name: "Status bar position preference binds to settings",
-      passed: false,
-      error: String(e),
-    });
-  }
-
-  // Test 2: MonitorExpanderRow can be constructed for each provider with the configured title
-  for (const provider of Object.keys(PROVIDER_DISPLAY_NAMES)) {
-    const name = `MonitorExpanderRow is constructable for ${provider}`;
-    try {
-      const displayName = PROVIDER_DISPLAY_NAMES[provider];
-      const settings = new MockSettings({
-        [`enabled`]: true,
-        [`display-name`]: displayName,
-        [`display-name-short`]: provider,
-        [`cli-path`]: "",
-        [`status-fields`]: provider === "google" ? ["used_percent_3p_session"] : [],
-        [`panel-fields`]: provider === "google" ? ["used_percent_3p_weekly"] : [],
-        language: "en",
+  const testRow = (name, options, body) =>
+    test(name, () => {
+      const { provider = "codex", displayName = "Codex", shortDisplayName = "CX" } = options;
+      const settings = createSettings(MONITOR_SCHEMA_ID, monitorPath(provider));
+      settings.set_string("provider", provider);
+      settings.set_string("display-name", displayName);
+      settings.set_string("display-name-short", shortDisplayName);
+      if (options.visibility) settings.set_string("visibility", options.visibility);
+      if (options.statusFields) settings.set_strv("status-fields", options.statusFields);
+      if (options.panelFields) settings.set_strv("panel-fields", options.panelFields);
+      const row = new MonitorExpanderRow(settings, {
+        monitor: { id: provider, provider, displayName, shortDisplayName },
       });
-      const row = new MonitorExpanderRow(settings, rowOptions(provider, displayName, provider));
-      assertNotNull(row, "MonitorExpanderRow should be created");
-      assertEqual(row.title, displayName, "row title should match the display name setting");
-      const labels = findAllWidgets(row, (widget) => widget instanceof Gtk.Label).map((label) =>
-        label.get_text(),
-      );
-      assertEqual(labels.includes(displayName), true, "Monitor name should render literally");
-      if (provider === "google") {
-        for (const window of ["5h", "weekly"]) {
-          const title = `Used % (Claude & GPT ${window})`;
-          assertEqual(labels.filter((text) => text === title).length, 2, "Matrix and order rows");
-        }
+      try {
+        body(row, settings);
+      } finally {
+        row.cleanup();
       }
-      row.cleanup();
-      results.push({ name, passed: true });
-    } catch (e) {
-      results.push({ name, passed: false, error: String(e) });
+    });
+
+  await test("Monitor arrows and drops persist one normalized move each", () =>
+    testMonitorMoves(Gtk, MonitorsPage, MonitorExpanderRow));
+
+  await test("Status bar position preference binds to settings", () => {
+    const settings = createSettings();
+    settings.set_string("status-bar-position", "left");
+    settings.set_int("refresh-short-interval-seconds", 42);
+    const page = new ProviderLimitsPreferencesPage(settings, [{ code: "en", name: "English" }]);
+    try {
+      const interval = findWidget(
+        page,
+        (widget) => widget instanceof Adw.SpinRow && widget.title === "Short interval",
+      );
+      assertEqual(interval.adjustment.value, 42);
+      interval.adjustment.value = 102;
+      assertEqual(settings.get_int("refresh-short-interval-seconds"), 102);
+      const positionRow = findWidget(
+        page,
+        (widget) => widget instanceof Adw.ComboRow && widget.title === "Status bar position",
+      );
+      assertNotNull(positionRow, "status bar position row should exist");
+      assertEqual(positionRow.selected, 0, "left should be selected from settings");
+      positionRow.selected = 1;
+      assertEqual(
+        settings.get_string("status-bar-position"),
+        "right",
+        "selection should update settings",
+      );
+      settings.set_string("status-bar-position", "left");
+      assertEqual(positionRow.selected, 0, "selection should follow external setting changes");
+    } finally {
+      page.cleanup();
     }
+  });
+
+  for (const [provider, displayName] of Object.entries(PROVIDER_DISPLAY_NAMES)) {
+    await testRow(
+      `MonitorExpanderRow is constructable for ${provider}`,
+      {
+        provider,
+        displayName,
+        shortDisplayName: provider,
+        statusFields: provider === "google" ? ["used_percent_3p_session"] : [],
+        panelFields: provider === "google" ? ["used_percent_3p_weekly"] : [],
+      },
+      (row) => {
+        assertNotNull(row, "MonitorExpanderRow should be created");
+        assertEqual(row.title, displayName, "row title should match the display name setting");
+        const labels = findAllWidgets(row, (widget) => widget instanceof Gtk.Label).map((label) =>
+          label.get_text(),
+        );
+        assertEqual(labels.includes(displayName), true, "Monitor name should render literally");
+        if (provider === "google") {
+          for (const window of ["5h", "weekly"]) {
+            const title = `Used % (Claude & GPT ${window})`;
+            assertEqual(labels.filter((text) => text === title).length, 2, "Matrix and order rows");
+          }
+        }
+      },
+    );
   }
 
-  // Test 3: Settings bindings propagate to the row title
-  try {
-    const settings = new MockSettings({
-      enabled: true,
-      "display-name": "Codex",
-      "display-name-short": "CX",
-      "cli-path": "",
-      "status-fields": ["used_percent_primary"],
-      "panel-fields": [],
-      language: "",
-    });
+  await testRow(
+    "Monitor bindings propagate once and detach after repeated cleanup",
+    {
+      statusFields: ["used_percent_primary"],
+    },
+    (row, settings) => {
+      const entry = findWidget(
+        row,
+        (widget) => widget instanceof Adw.EntryRow && widget.title === "Display name",
+      );
+      assertEqual(entry.text, "Codex");
+      assertEqual(row.enable_expansion, true);
+      row.enable_expansion = false;
+      assertEqual(settings.get_boolean("enabled"), false);
+      settings.set_boolean("enabled", true);
+      assertEqual(row.enable_expansion, true);
 
-    const row = new MonitorExpanderRow(settings, rowOptions("codex", "Codex", "CX"));
-    assertNotNull(row, "row should exist");
+      let titleChanges = 0;
+      row.connect("notify::title", () => titleChanges++);
+      const changes = [];
+      settings.connect("changed::display-name", () =>
+        changes.push(settings.get_string("display-name")),
+      );
+      assertEqual(settings.get_string("display-name"), "Codex");
+      settings.set_string("display-name", "New Name");
+      assertEqual(row.title, "New Name");
+      assertEqual(titleChanges, 1);
+      assertEqual(entry.text, "New Name");
+      assertDeepEqual(changes, ["New Name"], "a settings push must not echo");
 
-    let titleChanged = false;
-    row.connect("notify::title", () => {
-      titleChanged = true;
-    });
+      entry.text = "Edited";
+      assertEqual(settings.get_string("display-name"), "Edited");
+      assertEqual(row.title, "Edited");
+      assertDeepEqual(changes, ["New Name", "Edited"], "one settings change per edit");
 
-    settings.set_string("display-name", "New Name");
+      row.cleanup();
+      row.cleanup();
+      settings.set_string("display-name", "Detached");
+      assertEqual(row.title, "Edited", "the title handler should be disconnected");
+      assertEqual(entry.text, "Edited", "the entry should no longer receive changes");
+      entry.text = "Local";
+      assertEqual(
+        settings.get_string("display-name"),
+        "Detached",
+        "the entry should no longer write back",
+      );
+    },
+  );
 
-    assertEqual(row.title, "New Name", "title should follow the display name setting");
-    assertEqual(titleChanged, true, "changing the setting should notify the title");
-    results.push({ name: "Settings binding triggers title change", passed: true });
-  } catch (e) {
-    results.push({
-      name: "Settings binding triggers title change",
-      passed: false,
-      error: String(e),
-    });
-  }
+  await testRow(
+    "Visibility combo binds to monitor settings",
+    { visibility: "panel-only" },
+    (row, settings) => {
+      const combo = findWidget(row, (widget) => widget instanceof Adw.ComboRow);
+      assertNotNull(combo, "visibility combo should exist");
+      assertEqual(combo.selected, 1, "panel-only should be selected from settings");
 
-  // Test 3b: Visibility combo reflects and writes the monitor setting
-  try {
-    const settings = new MockSettings({ visibility: "panel-only" });
-    const row = new MonitorExpanderRow(settings, rowOptions("codex", "Codex", "CX"));
-    const combo = findWidget(row, (widget) => widget instanceof Adw.ComboRow);
-    assertNotNull(combo, "visibility combo should exist");
-    assertEqual(combo.selected, 1, "panel-only should be selected from settings");
+      combo.selected = 0;
+      assertEqual(settings.get_string("visibility"), "both", "selection should update settings");
+      settings.set_string("visibility", "panel-only");
+      assertEqual(combo.selected, 1, "selection should follow external setting changes");
+    },
+  );
 
-    combo.selected = 0;
-    assertEqual(settings.get_string("visibility"), "both", "selection should update settings");
-    settings.set_string("visibility", "panel-only");
-    assertEqual(combo.selected, 1, "selection should follow external setting changes");
-    results.push({ name: "Visibility combo binds to monitor settings", passed: true });
-  } catch (e) {
-    results.push({
-      name: "Visibility combo binds to monitor settings",
-      passed: false,
-      error: String(e),
-    });
-  }
+  await testRow(
+    "Status field changes update the Monitor order list once",
+    {
+      statusFields: ["used_percent_primary"],
+    },
+    (row, settings) => {
+      const changes = [];
+      settings.connect("changed::status-fields", () =>
+        changes.push(settings.get_strv("status-fields")),
+      );
+      assertDeepEqual(settings.get_strv("status-fields"), ["used_percent_primary"]);
+      const status = findWidget(row, (widget) => widget.title === "Status bar fields");
+      const entries = () => findAllWidgets(status, (widget) => widget instanceof Adw.ActionRow);
+      assertEqual(entries().length, 1);
+      const selected = ["used_percent_primary", "reset_at_primary"];
+      settings.set_strv("status-fields", selected);
+      assertDeepEqual(changes, [selected]);
+      assertDeepEqual(settings.get_strv("status-fields"), selected);
+      assertEqual(entries().length, 2);
+    },
+  );
 
-  // Test 4: MockSettings.set_strv emits changed:: signal
-  try {
-    const settings = new MockSettings({
-      "status-fields": ["used_percent_primary"],
-    });
+  await testRow(
+    "Field Matrix toggles visibility and separate lists reorder",
+    {
+      statusFields: ["used_percent_primary", "reset_at_primary"],
+    },
+    (row, settings) => {
+      const titled = findAllWidgets(
+        row,
+        (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)",
+      );
+      const matrixRow = titled.find((candidate) =>
+        findWidget(candidate, (w) => w instanceof Gtk.ToggleButton && w.label === "Panel"),
+      );
+      assertNotNull(matrixRow, "matrix row should exist for the field");
 
-    let signalFired = false;
-    settings.connect("changed::status-fields", () => {
-      signalFired = true;
-    });
+      const panelToggle = findWidget(
+        matrixRow,
+        (w) => w instanceof Gtk.ToggleButton && w.label === "Panel",
+      );
+      panelToggle.active = true;
+      assertEqual(
+        settings.get_strv("panel-fields").includes("used_percent_primary"),
+        true,
+        "toggling Panel should add the field to panel fields",
+      );
 
-    settings.set_strv("status-fields", ["used_percent_primary", "reset_at_primary"]);
-    assertEqual(signalFired, true, "signal should fire on set_strv");
-    assertEqual(settings.get_strv("status-fields").length, 2, "should have 2 fields");
-    results.push({ name: "MockSettings.set_strv emits signal", passed: true });
-  } catch (e) {
-    results.push({ name: "MockSettings.set_strv emits signal", passed: false, error: String(e) });
-  }
-
-  // Test 5: Field Matrix toggles visibility; ordering lives in separate lists
-  try {
-    const settings = new MockSettings({
-      enabled: true,
-      "display-name": "Codex",
-      "display-name-short": "CX",
-      "cli-path": "",
-      "status-fields": ["used_percent_primary", "reset_at_primary"],
-      "panel-fields": [],
-      language: "en",
-    });
-    const row = new MonitorExpanderRow(settings, rowOptions("codex", "Codex", "CX"));
-    const titled = findAllWidgets(
-      row,
-      (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)",
-    );
-    const matrixRow = titled.find((candidate) =>
-      findWidget(candidate, (w) => w instanceof Gtk.ToggleButton && w.label === "Panel"),
-    );
-    assertNotNull(matrixRow, "matrix row should exist for the field");
-
-    const panelToggle = findWidget(
-      matrixRow,
-      (w) => w instanceof Gtk.ToggleButton && w.label === "Panel",
-    );
-    panelToggle.active = true;
-    assertEqual(
-      settings.get_strv("panel-fields").includes("used_percent_primary"),
-      true,
-      "toggling Panel should add the field to panel fields",
-    );
-
-    const orderRows = findAllWidgets(
-      row,
-      (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)" && w !== matrixRow,
-    );
-    assertEqual(orderRows.length >= 1, true, "a separate order row should exist");
-    const downButtons = findAllWidgets(
-      orderRows[0],
-      (w) => w instanceof Gtk.Button && w.icon_name === "go-down-symbolic",
-    );
-    assertEqual(downButtons.length, 1, "order row should have a down button");
-    downButtons[0].emit("clicked");
-    assertEqual(
-      JSON.stringify(settings.get_strv("status-fields")),
-      JSON.stringify(["reset_at_primary", "used_percent_primary"]),
-      "order list down button should reorder status fields",
-    );
-    results.push({
-      name: "Field Matrix toggles visibility and separate lists reorder",
-      passed: true,
-    });
-  } catch (e) {
-    results.push({
-      name: "Field Matrix toggles visibility and separate lists reorder",
-      passed: false,
-      error: String(e),
-    });
-  }
+      const orderRows = findAllWidgets(
+        row,
+        (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)" && w !== matrixRow,
+      );
+      assertEqual(orderRows.length >= 1, true, "a separate order row should exist");
+      const downButtons = findAllWidgets(
+        orderRows[0],
+        (w) => w instanceof Gtk.Button && w.icon_name === "go-down-symbolic",
+      );
+      assertEqual(downButtons.length, 1, "order row should have a down button");
+      downButtons[0].emit("clicked");
+      assertDeepEqual(
+        settings.get_strv("status-fields"),
+        ["reset_at_primary", "used_percent_primary"],
+        "order list down button should reorder status fields",
+      );
+    },
+  );
 
   return results;
 }

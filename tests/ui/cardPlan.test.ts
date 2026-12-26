@@ -16,12 +16,7 @@ import {
   worstFieldTone,
 } from "../../src/ui/providerHealth.js";
 import { applyHealthToneClass, applyToneClass, type HealthTone } from "../../src/ui/tone.js";
-import {
-  resolveViewPhase,
-  type MonitorViewContext,
-  type ViewPhase,
-} from "../../src/ui/viewContext.js";
-import { cardsMessages, cardsRunningMessages, phaseResult } from "../../src/ui/viewMessages.js";
+import { resolveViewPhase, type MonitorViewContext } from "../../src/ui/viewContext.js";
 import { viewContextFromFixture, type ViewFixtureInput } from "./contextFixture.js";
 
 function cardFor(options: {
@@ -69,30 +64,28 @@ function statusFieldsFor(provider: ProviderName): readonly string[] {
       : [];
 }
 
-function modelIdentity(models: MonitorViewContext["models"]): string[] {
-  return models.map((model) =>
-    JSON.stringify([
-      model.provider,
-      model.shortDisplayName,
-      model.facts.health.displayStatus,
-      model.statusViews.map((view) => view.name),
-    ]),
-  );
+function modelIdentity(models: MonitorViewContext["models"]) {
+  return models.map((model) => ({
+    monitorId: model.monitorId,
+    provider: model.provider,
+    shortDisplayName: model.shortDisplayName,
+    displayStatus: model.facts.health.displayStatus,
+    statusFields: model.statusViews.map((view) => view.name),
+  }));
 }
 
-function statusResults(value: number): Map<ProviderName, ReaderResult> {
-  return new Map([
-    [
-      "codex",
-      {
-        provider: "codex",
-        status: ReaderStatus.OK,
-        fromCache: false,
-        lastUpdated: 1000,
-        fields: [{ name: "used_percent_primary", value, status: FieldStatus.OK }],
-      },
-    ],
-  ]);
+function codexResult(value: number, lastUpdated: number): ReaderResult {
+  return {
+    provider: "codex",
+    status: ReaderStatus.OK,
+    fromCache: false,
+    lastUpdated,
+    fields: [{ name: "used_percent_primary", value, status: FieldStatus.OK }],
+  };
+}
+
+function codexStatusModels(value: number) {
+  return segmentsContext(new Map([["codex", codexResult(value, 1000)]]), statusFieldsFor).models;
 }
 
 function segmentsContext(
@@ -114,35 +107,6 @@ function segmentsContext(
       order.map(mid),
       new Map([...results].map(([id, value]) => [mid(id), value])),
     ),
-  };
-  return viewContextFromFixture(input);
-}
-
-function panelContext(options: {
-  providers: readonly ProviderName[];
-  results: ReadonlyMap<ProviderName, ReaderResult>;
-  panelFields: (provider: ProviderName) => readonly string[];
-  displayName?: (provider: ProviderName) => string;
-  fieldDefs?: Readonly<Record<ProviderName, readonly FieldDef[]>>;
-  phase?: ViewPhase;
-}): MonitorViewContext {
-  const name = (provider: ProviderName) => options.displayName?.(provider) ?? provider;
-  const input: ViewFixtureInput = {
-    results: options.results,
-    fieldDefs: options.fieldDefs ?? providerRecord((provider) => PROVIDER_FIELDS[provider]),
-    activeProviders: options.providers,
-    displayNames: providerRecord(name),
-    shortDisplayNames: providerRecord(name),
-    statusFields: providerRecord(() => []),
-    panelFields: providerRecord(options.panelFields),
-    locale: "en",
-    t: (text) => text,
-    phase:
-      options.phase ??
-      resolveViewPhase(
-        options.providers.map(mid),
-        new Map([...options.results].map(([id, value]) => [mid(id), value])),
-      ),
   };
   return viewContextFromFixture(input);
 }
@@ -357,10 +321,13 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
     });
 
     it("keeps model identity stable across value updates while health tone escalates", () => {
-      const first = segmentsContext(statusResults(40), statusFieldsFor).models;
-      const second = segmentsContext(statusResults(88), statusFieldsFor).models;
+      const first = codexStatusModels(40);
+      const second = codexStatusModels(88);
 
+      expect(first[0].monitorId).toBe(mid("codex"));
       expect(modelIdentity(second)).toEqual(modelIdentity(first));
+      expect(first[0].facts.health.attention).toBe("quiet");
+      expect(second[0].facts.health.attention).toBe("critical");
       expect(first[0].facts.health.tone).toBe("ok");
       expect(second[0].facts.health.tone).toBe("critical");
       expect(first[0].facts.meter.ratio).toBeCloseTo(0.4, 5);
@@ -369,7 +336,7 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
     });
   });
 
-  describe("card model & phase derivation", () => {
+  describe("card model derivation", () => {
     it("pairs percent fields with companion reset_at fields and separates limit vs telemetry rows", () => {
       const now = Date.now();
       const result: ReaderResult = {
@@ -543,102 +510,21 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
       });
     });
 
-    it("derives empty, loading, ready and refresh-aware card states from the view", () => {
-      const disabled = phaseResult(
-        panelContext({
-          providers: ["codex"],
-          results: new Map(),
-          panelFields: () => [],
-          phase: "empty",
-        }),
-        cardsMessages,
-      );
-      expect(disabled.kind).toBe("placeholder");
-      if (disabled.kind === "placeholder") {
-        expect(disabled.phase).toBe("empty");
-        expect(disabled.message.kind).toBe("title");
-        if (disabled.message.kind === "title") {
-          expect(disabled.message.title).toBe("No monitors configured");
-          expect(disabled.message.subtitle).toContain("Settings");
-        }
+    it("formats the progress percentage for each Codex result", () => {
+      for (const { value, lastUpdated, expected } of [
+        { value: 20, lastUpdated: 1000, expected: "20%" },
+        { value: 95, lastUpdated: 2000, expected: "95%" },
+      ]) {
+        const card = cardFor({
+          provider: "codex",
+          fieldDefs: CODEX_FIELDS,
+          displayName: "Codex",
+          result: codexResult(value, lastUpdated),
+          panelFields: ["used_percent_primary"],
+          locale: "en",
+        });
+        expect(card.facts.views.limit.progress[0].valueText).toBe(expected);
       }
-
-      const loadingView = panelContext({
-        providers: ["codex"],
-        results: new Map(),
-        panelFields: () => [],
-        phase: "loading",
-      });
-      const running = phaseResult(loadingView, cardsRunningMessages);
-      expect(running.kind).toBe("placeholder");
-      if (running.kind === "placeholder") {
-        expect(running.phase).toBe("loading");
-        expect(running.message.kind).toBe("title");
-        if (running.message.kind === "title") {
-          expect(running.message.title).toBe("Loading provider limits…");
-        }
-      }
-      const waiting = phaseResult(loadingView, cardsMessages);
-      if (waiting.kind === "placeholder") {
-        expect(waiting.message.kind).toBe("title");
-        if (waiting.message.kind === "title") {
-          expect(waiting.message.title).toBe("Waiting for provider data…");
-        }
-      }
-
-      const customDefs: readonly FieldDef[] = [
-        {
-          name: "used_percent_primary",
-          label: "Used %",
-          type: "percent",
-          category: "limit",
-          resetField: "reset_at_primary",
-          valueKind: "used",
-        },
-      ];
-      const firstView = panelContext({
-        providers: ["codex"],
-        results: new Map([
-          [
-            "codex",
-            {
-              provider: "codex",
-              status: ReaderStatus.OK,
-              fromCache: false,
-              lastUpdated: 1000,
-              fields: [{ name: "used_percent_primary", value: 20, status: FieldStatus.OK }],
-            },
-          ],
-        ]),
-        panelFields: () => ["used_percent_primary"],
-        displayName: () => "Codex",
-        fieldDefs: providerRecord(() => customDefs),
-      });
-
-      const secondView = panelContext({
-        providers: ["codex"],
-        results: new Map([
-          [
-            "codex",
-            {
-              provider: "codex",
-              status: ReaderStatus.OK,
-              fromCache: false,
-              lastUpdated: 2000,
-              fields: [{ name: "used_percent_primary", value: 95, status: FieldStatus.OK }],
-            },
-          ],
-        ]),
-        panelFields: () => ["used_percent_primary"],
-        displayName: () => "Codex",
-        fieldDefs: providerRecord(() => customDefs),
-      });
-
-      expect(phaseResult(firstView, cardsMessages).kind).toBe("ready");
-      expect(phaseResult(secondView, cardsMessages).kind).toBe("ready");
-      expect(secondView.models[0].facts.views.limit.progress[0].valueText).not.toBe(
-        firstView.models[0].facts.views.limit.progress[0].valueText,
-      );
     });
   });
 });

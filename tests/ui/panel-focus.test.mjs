@@ -1,6 +1,7 @@
 import { test } from "node:test";
 
 import { assert, load } from "../helpers/node-harness.mjs";
+import { Clutter, PanelActor } from "./panel-actor.mjs";
 
 class FocusStage {
   constructor() {
@@ -15,51 +16,12 @@ class FocusStage {
   }
 }
 
-class Actor {
+class Actor extends PanelActor {
   constructor(stage, props = {}) {
-    Object.assign(this, props);
+    super(props);
     this.stage = stage;
-    this.children = [];
-    this.styleClasses = new Set();
-    this.handlers = new Map();
-    this.visible = props.visible ?? true;
-    this.text = props.text ?? "";
-    this.accessible_name = props.accessible_name ?? "";
     this.destroyed = false;
     this.clutter_text = { line_wrap: false };
-  }
-  add_child(child) {
-    this.children.push(child);
-    child.parent = this;
-  }
-  remove_child(child) {
-    this.children = this.children.filter((value) => value !== child);
-    child.parent = null;
-  }
-  add_style_class_name(name) {
-    this.styleClasses.add(name);
-  }
-  remove_style_class_name(name) {
-    this.styleClasses.delete(name);
-  }
-  connect(name, fn) {
-    const handlers = this.handlers.get(name) ?? [];
-    handlers.push(fn);
-    this.handlers.set(name, handlers);
-    return handlers.length;
-  }
-  fire(name, ...args) {
-    for (const fn of this.handlers.get(name) ?? []) fn(...args);
-  }
-  get_first_child() {
-    return this.children[0] ?? null;
-  }
-  get_next_sibling() {
-    const siblings = this.parent?.children ?? [];
-    return siblings[siblings.indexOf(this) + 1] ?? null;
-  }
-  get_stage() {
-    return {};
   }
   grab_key_focus() {
     this.stage.set(this);
@@ -80,16 +42,6 @@ class Actor {
   }
 }
 
-const Clutter = {
-  ActorAlign: { CENTER: 0, START: 1, END: 2 },
-  KEY_Return: 1,
-  KEY_KP_Enter: 2,
-  KEY_space: 3,
-  KEY_Left: 4,
-  KEY_Right: 5,
-  EVENT_STOP: 1,
-  EVENT_PROPAGATE: 0,
-};
 const { clearChildren } = load("src/helpers/children.ts");
 
 function overviewModel(provider) {
@@ -117,7 +69,6 @@ function compactModel(provider) {
       badges: { status: "" },
       usage: { header: { fillRatio: 0.5, tone: "ok", summaryText: "50%" } },
       diagnostic: { kind: null },
-      panelViews: [],
       lastUpdatedText: null,
     },
     panelViews: [],
@@ -137,7 +88,6 @@ function loadOverview() {
   const arrows = [];
   let activeTab = "overview";
   const host = {
-    settings: {},
     shell: {
       addHeaderItem: (item) => headerItems.push(item),
       addBodyItem: (item) => bodyItems.push(item),
@@ -168,18 +118,7 @@ function loadOverview() {
     Widget: StageActor,
     DrawingArea: StageActor,
   };
-  const bindActivation = (actor, onActivate, binding) => {
-    actor.connect("clicked", onActivate);
-    actor.connect("button-release-event", onActivate);
-    actor.connect("key-press-event", (_actor, event) => {
-      const symbol = event.get_key_symbol();
-      if ([Clutter.KEY_Return, Clutter.KEY_KP_Enter, Clutter.KEY_space].includes(symbol)) {
-        onActivate();
-        return Clutter.EVENT_STOP;
-      }
-      return binding?.onOtherKey?.(event) ?? Clutter.EVENT_PROPAGATE;
-    });
-  };
+  const { bindActivation } = load("src/helpers/keyboard.ts", { Clutter, St });
   const { OverviewRenderer } = load("src/ui/panelGaugesOverview.ts", {
     Clutter,
     St,
@@ -283,20 +222,7 @@ test("gauges tab bar does not steal focus from actors outside the tab bar", () =
 test("gauges overview captures focus before body clear without touching disposed actors", () => {
   const { stage, host, bodyItems, OverviewRenderer } = loadOverview();
   const renderer = new OverviewRenderer(host);
-  const models = [
-    {
-      monitorId: "codex",
-      provider: "codex",
-      displayName: "Codex",
-      facts: {
-        health: { state: "ok", tone: "ok" },
-        badges: [],
-        usage: { primaryPercent: 40, secondaryPercent: null },
-        callout: null,
-        views: { primary: [], secondary: [] },
-      },
-    },
-  ];
+  const models = [{ monitorId: "codex" }];
   const displayNames = new Map([["codex", "Codex"]]);
   renderer.render({ models, enabledMonitors: ["codex"], displayNames });
   const firstRow = bodyItems[0];
@@ -361,16 +287,43 @@ function headers(body) {
   return body.filter((item) => item.styleClasses.has("provider-limits-matrix-header"));
 }
 
-function compactContext() {
+function compactContext(activeMonitors = ["codex", "claude"]) {
   return {
-    lastRefreshAt: null,
     view: {
-      activeMonitors: ["codex", "claude"],
+      activeMonitors,
       models: [compactModel("codex"), compactModel("claude")],
       t: (text) => text,
     },
   };
 }
+
+test("compact panel uses all active Monitors for defaults and only rendered Monitors for the toolbar", () => {
+  const { shell, body, activations, CompactPanelSection, createExpandAllControl } = loadCompact();
+  const expandAll = createExpandAllControl();
+  const section = new CompactPanelSection(shell, expandAll);
+  section.render(compactContext(["codex", "claude", "opencode"]));
+
+  const chevrons = () =>
+    headers(body).map((row) => {
+      const stack = row.children[0];
+      const topLine = stack.children[0];
+      return topLine.children[0].children[0].text;
+    });
+  assert.deepEqual(chevrons(), ["▸", "▸"]);
+
+  activations.get(headers(body)[0]).callback();
+  assert.deepEqual(chevrons(), ["▾", "▸"]);
+
+  activations.get(expandAll.button).callback();
+  assert.deepEqual(chevrons(), ["▾", "▾"]);
+  assert.equal(expandAll.button.accessible_name, "Collapse all");
+  assert.equal(expandAll.label.text, "▴");
+
+  activations.get(expandAll.button).callback();
+  assert.deepEqual(chevrons(), ["▸", "▸"]);
+  assert.equal(expandAll.button.accessible_name, "Expand all");
+  assert.equal(expandAll.label.text, "▾");
+});
 
 test("compact headers restore focus after refresh and expansion rebuilds", () => {
   const { stage, shell, body, activations, CompactPanelSection, createExpandAllControl } =

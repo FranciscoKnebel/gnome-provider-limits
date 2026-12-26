@@ -46,16 +46,14 @@ function createHarness(initialValues) {
   };
   const cleanups = [];
   const buildRow = (value) => {
-    let handlerId = settings.connect(`changed::${value}`, () => {});
+    const handlerId = settings.connect(`changed::${value}`, () => {});
     return {
       get_next_sibling() {
         const siblings = this.parent?.children ?? [];
         return siblings[siblings.indexOf(this) + 1] ?? null;
       },
       cleanup() {
-        if (handlerId === null) return;
         settings.disconnect(handlerId);
-        handlerId = null;
         cleanups.push(value);
       },
     };
@@ -97,23 +95,4 @@ test("rebuilding the Monitor list cleans up rows instead of leaking settings han
   list.destroy();
   list.render();
   assert.equal(h.active.size, 0, "double destroy and post-destroy render are no-ops");
-});
-
-test("row cleanup is idempotent when a detached row is also destroyed", () => {
-  const h = createHarness(["codex"]);
-  const list = h.buildList();
-  const row = list.listBox.get_first_child();
-
-  row.cleanup();
-  row.cleanup();
-  assert.deepEqual(h.cleanups, ["codex"], "a second cleanup is a no-op");
-  assert.equal(h.active.size, 1, "only the list-level handler remains");
-
-  list.render();
-  assert.equal(h.active.size, 2, "the replacement row has its own handler");
-  assert.deepEqual(h.cleanups, ["codex"], "cleaning an already-cleaned row stays a no-op");
-
-  list.destroy();
-  assert.equal(h.active.size, 0, "destroy cleans up the replacement row handler");
-  assert.equal(list.listBox.children.length, 0);
 });

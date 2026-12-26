@@ -1,14 +1,12 @@
-import { providerRecord } from "../../src/constants.js";
 import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { ReaderResult } from "../../src/readers/base.js";
-import { CODEX_FIELDS, GOOGLE_FIELDS, PROVIDER_FIELDS } from "../../src/readers/fields.js";
+import { CODEX_FIELDS, GOOGLE_FIELDS } from "../../src/readers/fields.js";
 import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import { computeGaugeGeometry } from "../../src/ui/cockpitModel.js";
 import { deriveDisplayModel } from "../../src/ui/displayModel.js";
 import { progressResetPresentation } from "../../src/ui/panelCards.js";
 import { consumedResetNames, resetDetailText, resetSlotText } from "../../src/ui/resetModel.js";
-import { viewContextFromFixture, type ViewFixtureInput } from "./contextFixture.js";
 
 const result: ReaderResult = {
   provider: "codex",
@@ -104,38 +102,6 @@ describe("deriveDisplayModel", () => {
         t: (text) => text,
       }),
     ).toBeUndefined();
-  });
-
-  it("derives one model per active result and skips disabled results", () => {
-    const input: ViewFixtureInput = {
-      activeProviders: ["codex", "claude"],
-      results: new Map([
-        ["codex", result],
-        ["claude", { ...result, provider: "claude", status: ReaderStatus.DISABLED }],
-      ]),
-      fieldDefs: PROVIDER_FIELDS,
-      displayNames: providerRecord((provider) => provider),
-      shortDisplayNames: providerRecord((provider) => provider.toUpperCase()),
-      statusFields: providerRecord(() => []),
-      panelFields: providerRecord(() => []),
-      locale: "en",
-      t: (text) => text,
-      phase: "ready",
-    };
-
-    const models = viewContextFromFixture(input).models;
-    expect(models.map((model) => model.provider)).toEqual(["codex"]);
-    const direct = deriveDisplayModel(mid("codex"), "codex", result, {
-      fieldDefs: CODEX_FIELDS,
-      statusFields: [],
-      panelFields: [],
-      displayName: "codex",
-      shortDisplayName: "CODEX",
-      locale: "en",
-      t: (text) => text,
-    });
-    if (!direct) throw new Error("missing direct model");
-    expect(models[0]).toEqual(direct);
   });
 });
 

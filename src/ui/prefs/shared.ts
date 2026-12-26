@@ -20,14 +20,7 @@ export interface ReorderRowContext<T> {
   visibleValues: readonly T[];
 }
 
-export function isDisposablePage(
-  page: Adw.PreferencesPage,
-): page is Adw.PreferencesPage & DisposablePage {
-  return "cleanup" in page && typeof page.cleanup === "function";
-}
-
-/** Rows in a rebuilt list own subscriptions that must be released before unparenting. */
-function isDisposableWidget(widget: Gtk.Widget): widget is Gtk.Widget & DisposablePage {
+export function isDisposablePage(widget: Gtk.Widget): widget is Gtk.Widget & DisposablePage {
   return "cleanup" in widget && typeof widget.cleanup === "function";
 }
 
@@ -51,7 +44,7 @@ export function unbindSettings(bindings: SettingsBinding[]): void {
 
 export function clearListBox(listBox: Gtk.ListBox): void {
   clearChildren(listBox, (child) => {
-    if (isDisposableWidget(child)) child.cleanup();
+    if (isDisposablePage(child)) child.cleanup();
     listBox.remove(child);
   });
 }

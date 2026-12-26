@@ -3,7 +3,7 @@ import St from "gi://St";
 
 import { ReaderStatus } from "../readers/base.js";
 import { StatusBarRenderer } from "./statusBarRenderer.js";
-import { buildStatusSegment, statusValueLabels } from "./statusBarSegments.js";
+import { buildStatusSegment, spinnerLabel, statusValueLabels } from "./statusBarSegments.js";
 import { applyHealthToneClass } from "./tone.js";
 import type { MonitorViewContext } from "./viewContext.js";
 import { pillsMessages } from "./viewMessages.js";
@@ -23,13 +23,7 @@ export class PillsStatusBarRenderer extends StatusBarRenderer {
         applyHealthToneClass(dot, "idle");
         loadingPill.add_child(dot);
 
-        const loadingLabel = new St.Label({
-          text: message.placeholder,
-          style_class: "pl-status-value pl-status-loading-label",
-          y_align: Clutter.ActorAlign.CENTER,
-        });
-        loadingLabel.accessible_name = message.accessibleText;
-        loadingPill.add_child(loadingLabel);
+        loadingPill.add_child(spinnerLabel(message, "pl-status-value pl-status-loading-label"));
         return loadingPill;
       })
     ) {

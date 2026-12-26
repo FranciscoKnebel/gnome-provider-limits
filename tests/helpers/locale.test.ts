@@ -1,6 +1,13 @@
 import { resolveLocale } from "../../src/helpers/locale.js";
 
 describe("resolveLocale", () => {
+  it("normalizes utf8 and UTF-8 locales in settings, LC_MESSAGES and LANG priority order", () => {
+    expect(resolveLocale("pt_BR", "en_US.utf8", "en_US.utf8")).toBe("pt-BR");
+    expect(resolveLocale("", "pt_BR.utf8", "en_US.utf8")).toBe("pt-BR");
+    expect(resolveLocale("", null, "pt_BR.utf8")).toBe("pt-BR");
+    expect(resolveLocale("", "en_US.UTF-8", null)).toBe("en-US");
+  });
+
   it("normalizes POSIX C and POSIX locales to en", () => {
     expect(resolveLocale("", "C.UTF-8", "pt_BR.UTF-8")).toBe("en");
     expect(resolveLocale("", "C", "pt_BR.UTF-8")).toBe("en");

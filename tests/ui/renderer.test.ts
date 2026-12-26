@@ -1,29 +1,6 @@
-import { resolveLocale } from "../../src/helpers/locale.js";
 import { clampFillRatio, clampPercent, fieldTone, percentTone } from "../../src/ui/fieldRows.js";
 
 describe("renderer formatters", () => {
-  describe("resolveLocale", () => {
-    it("returns settings override with normalized hyphens", () => {
-      expect(resolveLocale("pt_BR", "en_US.utf8", "en_US.utf8")).toBe("pt-BR");
-    });
-
-    it("falls back to LC_MESSAGES with normalized hyphens", () => {
-      expect(resolveLocale("", "pt_BR.utf8", "en_US.utf8")).toBe("pt-BR");
-    });
-
-    it("falls back to LANG with normalized hyphens", () => {
-      expect(resolveLocale("", null, "pt_BR.utf8")).toBe("pt-BR");
-    });
-
-    it("falls back to en when nothing is set", () => {
-      expect(resolveLocale("", null, null)).toBe("en");
-    });
-
-    it("strips charset suffix from env values", () => {
-      expect(resolveLocale("", "en_US.UTF-8", null)).toBe("en-US");
-    });
-  });
-
   describe("clampPercent", () => {
     it("clamps numeric values into 0..100", () => {
       expect(clampPercent(-12)).toBe(0);

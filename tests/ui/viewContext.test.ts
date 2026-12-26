@@ -58,6 +58,25 @@ describe("view context", () => {
     expect(view.displayNames.size).toBe(0);
   });
 
+  it("excludes a disabled result from active Monitors and display models", () => {
+    const view = viewContextFor(
+      new Map([
+        [mid("m1"), monitor("m1")],
+        [mid("m2"), monitor("m2")],
+      ]),
+      new Map(),
+      new Map([
+        [mid("m1"), { ...result("m1"), status: ReaderStatus.DISABLED }],
+        [mid("m2"), result("m2")],
+      ]),
+      PROVIDER_FIELDS,
+      "en",
+      (text) => text,
+    );
+    expect(view.activeMonitors).toEqual([mid("m2")]);
+    expect(view.models.map((model) => model.monitorId)).toEqual([mid("m2")]);
+  });
+
   it("keeps two monitors of the same provider as distinct models", () => {
     const monitors = new Map([
       [mid("m2"), monitor(mid("m2"))],

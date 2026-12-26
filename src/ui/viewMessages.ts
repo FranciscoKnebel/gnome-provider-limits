@@ -77,7 +77,7 @@ export const pillsMessages: PhaseMessages = (phase, t) =>
 export const statusCompactMessages: PhaseMessages = (phase, t) =>
   phase === "loading" ? withPlaceholder(t("Reading provider limits…")) : NO_PRESENTATION;
 
-export type PhaseResult =
+type PhaseResult =
   | {
       readonly kind: "placeholder";
       readonly phase: ViewPhase;

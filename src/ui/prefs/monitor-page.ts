@@ -6,6 +6,7 @@ import Gtk from "gi://Gtk?version=4.0";
 
 import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
+import { gettext as _ } from "../../helpers/gettext.js";
 import { resolveLocale } from "../../helpers/locale.js";
 import type { MonitorConfig } from "../../helpers/monitor-identity.js";
 import { PROVIDER_META } from "../../helpers/monitor-source.js";
@@ -14,7 +15,6 @@ import { moveAdjacentValue, reorderValue } from "../../helpers/reorder.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../readers/fields.js";
 import type { FieldDef, FieldType } from "../../readers/fieldTypes.js";
 import type { FieldValue } from "../../readers/fieldValues.js";
-import { gettext as _ } from "./gettext.js";
 import {
   bindSetting,
   buildReorderableList,

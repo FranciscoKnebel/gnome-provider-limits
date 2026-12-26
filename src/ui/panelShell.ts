@@ -16,7 +16,6 @@ import { phaseResult, type PhaseMessages } from "./viewMessages.js";
 
 /** Single render argument shared by every panel style section. */
 export interface PanelRenderContext {
-  readonly lastRefreshAt: number | null;
   readonly view: MonitorViewContext;
 }
 
@@ -57,7 +56,6 @@ export interface PanelShellOptions {
   closeMenu: () => void;
   style: PanelStyleSpec;
   extraControls?: readonly St.Widget[];
-  onFooterKeyPress?: (event: Clutter.Event) => boolean;
 }
 
 /**
@@ -65,32 +63,25 @@ export interface PanelShellOptions {
  * Footer construction lives in panelFooter; style renderers own body content.
  */
 export class PanelShell extends PopupMenu.PopupMenuSection {
-  private readonly _openPreferences: () => void;
-  private readonly _onRefresh: () => void;
-  private readonly _closeMenu: () => void;
   private readonly _body: PopupMenu.PopupMenuSection;
   private readonly _scroll: St.ScrollView;
   private readonly _footer: FooterBuild;
-  private _footerKeyHandler: (event: Clutter.Event) => boolean;
+  private _footerKeyHandler: (event: Clutter.Event) => boolean = () => Clutter.EVENT_PROPAGATE;
   private _bodyKeyHandler: ((event: Clutter.Event) => boolean) | null = null;
   private _running = false;
 
   constructor(options: PanelShellOptions) {
     super();
-    this._openPreferences = options.openPreferences;
-    this._onRefresh = options.onRefresh;
-    this._closeMenu = options.closeMenu;
-    this._footerKeyHandler = options.onFooterKeyPress ?? (() => Clutter.EVENT_PROPAGATE);
-
+    const { openPreferences, onRefresh, closeMenu } = options;
     const onFooterKey = (event: Clutter.Event): boolean => this._footerKeyHandler(event);
     const placement = options.style.shellPlacement;
     this._footer = options.style.footerFactory({
       extraControls: options.extraControls ?? [],
       onRefresh: () => {
-        if (!this.isRunning()) this._onRefresh();
+        if (!this.isRunning()) onRefresh();
       },
-      openPreferences: this._openPreferences,
-      closeMenu: this._closeMenu,
+      openPreferences,
+      closeMenu,
       onFooterKey,
     });
     if (placement.shellClass !== null) this.box.add_style_class_name(placement.shellClass);
@@ -165,8 +156,7 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
     return row;
   }
 
-  /** Shared empty-state row. Returns the title label for in-place text updates. */
-  addEmptyStateRow(title: string, subtitle?: string): St.Label {
+  addEmptyStateRow(title: string, subtitle?: string): void {
     const row = this.addStaticRow();
     const box = new St.BoxLayout({
       ...boxLayoutOrientation(true),
@@ -198,7 +188,6 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
 
     row.add_child(box);
     this.addBodyItem(row);
-    return titleLabel;
   }
 
   setBodyKeyHandler(handler: ((event: Clutter.Event) => boolean) | null): void {

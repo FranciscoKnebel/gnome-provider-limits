@@ -6,7 +6,7 @@ import { gettext as _ } from "../helpers/gettext.js";
 import { boxLayoutOrientation } from "./boxLayout.js";
 import { connectRepaint, drawRadialGauge } from "./cairoDrawing.js";
 import { chunkGauges, chunkPairs, computeGaugeGeometry } from "./cockpitModel.js";
-import { type Diagnostic, type MonitorDisplayModel } from "./displayModel.js";
+import type { MonitorDisplayModel } from "./displayModel.js";
 import { createErrorLabel } from "./errorLabel.js";
 import type { FieldView } from "./fieldViews.js";
 import type { RadialGaugeGeometry } from "./gaugeTypes.js";
@@ -32,17 +32,6 @@ interface GaugeRenderItem {
   readonly resetText: string | null;
 }
 
-interface DetailRenderPlan {
-  readonly diagnostic: Diagnostic;
-  readonly calloutText: string | null;
-  readonly isError: boolean;
-  readonly gaugeRows: readonly (readonly GaugeRenderItem[])[];
-  readonly gaugeCount: number;
-  readonly bentoRows: readonly (readonly FieldView[])[];
-  readonly bentoCount: number;
-  readonly lastUpdatedText: string | null;
-}
-
 export class DetailRenderer {
   private readonly _host: DetailHost;
 
@@ -50,55 +39,10 @@ export class DetailRenderer {
     this._host = host;
   }
 
-  render(context: DetailRenderContext): void {
-    this._build(this._derivePlan(context));
-  }
-
-  private _derivePlan(context: DetailRenderContext): DetailRenderPlan {
-    const { model, locale } = context;
-    const facts = model.facts;
-    const isError = facts.diagnostic.kind === "error";
-
-    const gauges: GaugeRenderItem[] = isError
-      ? []
-      : facts.views.progress.map((view) => {
-          const pairing = model.resets.get(view.name);
-          const resetText = pairing ? resetSlotText(pairing, "panel", locale, this._host.t) : null;
-          return { view, geometry: computeGaugeGeometry(view), resetText };
-        });
-    const bentoViews = isError ? [] : facts.views.keyValue;
-
-    return {
-      diagnostic: facts.diagnostic,
-      calloutText: facts.diagnostic.kind === null ? null : facts.diagnostic.calloutText,
-      isError,
-      gaugeRows: chunkGauges(gauges),
-      gaugeCount: gauges.length,
-      bentoRows: chunkPairs(bentoViews),
-      bentoCount: bentoViews.length,
-      lastUpdatedText: facts.lastUpdatedText,
-    };
-  }
-
-  private _addRow(styleClass: string | null): PopupMenu.PopupBaseMenuItem {
-    const row = this._host.shell.addStaticRow();
-    if (styleClass) row.add_style_class_name(styleClass);
-    return row;
-  }
-
-  private _build(plan: DetailRenderPlan): void {
-    const {
-      diagnostic,
-      calloutText: message,
-      isError,
-      gaugeRows,
-      gaugeCount,
-      bentoRows,
-      bentoCount,
-      lastUpdatedText,
-    } = plan;
-
-    if (diagnostic.kind !== null && message !== null) {
+  render({ model, locale }: DetailRenderContext): void {
+    const { diagnostic, views, lastUpdatedText } = model.facts;
+    if (diagnostic.kind !== null) {
+      const message = diagnostic.calloutText;
       const row = this._addRow(null);
       const box = new St.BoxLayout({
         ...boxLayoutOrientation(true),
@@ -131,20 +75,24 @@ export class DetailRenderer {
       this._host.shell.addBodyItem(row);
     }
 
-    if (!isError) {
-      for (const gaugeRow of gaugeRows) {
+    if (diagnostic.kind !== "error") {
+      for (const gaugeRow of chunkGauges(views.progress)) {
         const row = this._addRow("pl-gauge-row-item");
         const rowBox = new St.BoxLayout({ style_class: "pl-gauge-row", x_expand: true });
 
-        for (const gauge of gaugeRow) {
-          rowBox.add_child(this._buildGaugeCard(gauge));
+        for (const view of gaugeRow) {
+          const pairing = model.resets.get(view.name);
+          const resetText = pairing ? resetSlotText(pairing, "panel", locale, this._host.t) : null;
+          rowBox.add_child(
+            this._buildGaugeCard({ view, geometry: computeGaugeGeometry(view), resetText }),
+          );
         }
 
         row.add_child(rowBox);
         this._host.shell.addBodyItem(row);
       }
 
-      for (const bentoRow of bentoRows) {
+      for (const bentoRow of chunkPairs(views.keyValue)) {
         const row = this._addRow("pl-bento-row-item");
         const rowBox = new St.BoxLayout({ style_class: "pl-bento-row", x_expand: true });
 
@@ -156,7 +104,7 @@ export class DetailRenderer {
         this._host.shell.addBodyItem(row);
       }
 
-      if (gaugeCount === 0 && bentoCount === 0) {
+      if (views.progress.length === 0 && views.keyValue.length === 0) {
         const emptyRow = this._host.shell.addStaticRow();
         const emptyLabel = new St.Label({
           text: _("No panel fields configured for this provider."),
@@ -182,6 +130,12 @@ export class DetailRenderer {
       row.add_child(lastUpdatedLabel);
       this._host.shell.addBodyItem(row);
     }
+  }
+
+  private _addRow(styleClass: string | null): PopupMenu.PopupBaseMenuItem {
+    const row = this._host.shell.addStaticRow();
+    if (styleClass) row.add_style_class_name(styleClass);
+    return row;
   }
 
   private _buildGaugeCard(gauge: GaugeRenderItem): St.BoxLayout {

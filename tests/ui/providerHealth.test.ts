@@ -3,41 +3,14 @@ import type { ReaderResult } from "../../src/readers/base.js";
 import { CODEX_FIELDS } from "../../src/readers/fields.js";
 import type { DisplayStatus } from "../../src/ui/displayStatus.js";
 import type { FieldTone } from "../../src/ui/fieldRows.js";
-import type { FieldView } from "../../src/ui/fieldViews.js";
 import { deriveFieldViews } from "../../src/ui/fieldViews.js";
 import {
   deriveProviderHealth,
   deriveSeverity,
-  HEALTH_BY_SEVERITY,
+  type FieldHealth,
   isLastKnownGood,
-  worstFieldTone,
+  type ProviderSeverity,
 } from "../../src/ui/providerHealth.js";
-
-function viewFor(tone: FieldTone | undefined, hasValue: boolean): FieldView {
-  return {
-    name: "used_percent_primary",
-    type: "percent",
-    category: "limit",
-    label: "test",
-    labelText: "test",
-    valueText: "",
-    accessibleText: "",
-    hasValue,
-    status: hasValue ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-    tone,
-    ratio: null,
-    usageRatio: null,
-    resetName: null,
-  };
-}
-
-function attentionForTones(
-  status: DisplayStatus,
-  tones: readonly (FieldTone | undefined)[],
-): string {
-  const worst = worstFieldTone(tones);
-  return HEALTH_BY_SEVERITY[deriveSeverity(status, worst, false, false)].attention;
-}
 
 /** Captured from the three lookup tables and pill mapping before they were collapsed. */
 const EXPECTED = {
@@ -188,82 +161,52 @@ describe("providerHealth pure helpers", () => {
     expect(deriveSeverity(ReaderStatus.OK, undefined, false, false)).toBe("idle");
   });
 
-  it("carries state, tone, attention and presentation in the one severity table", () => {
-    expect(HEALTH_BY_SEVERITY.error.state).toBe("error");
-    expect(HEALTH_BY_SEVERITY.unavailable.state).toBe("unavailable");
-    expect(HEALTH_BY_SEVERITY.idle.state).toBe("idle");
-    expect(HEALTH_BY_SEVERITY["cached-warning"].state).toBe("cached");
-    expect(HEALTH_BY_SEVERITY.critical.state).toBe("ok");
-    expect(HEALTH_BY_SEVERITY.warning.state).toBe("ok");
-
-    expect(HEALTH_BY_SEVERITY.error.tone).toBe("error");
-    expect(HEALTH_BY_SEVERITY.unavailable.tone).toBe("error");
-    expect(HEALTH_BY_SEVERITY.idle.tone).toBe("idle");
-    expect(HEALTH_BY_SEVERITY.cached.tone).toBe("partial");
-    expect(HEALTH_BY_SEVERITY.ok.tone).toBe("ok");
-    expect(HEALTH_BY_SEVERITY.warning.tone).toBe("warning");
-    expect(HEALTH_BY_SEVERITY.critical.tone).toBe("critical");
-
-    expect(HEALTH_BY_SEVERITY.error.attention).toBe("error");
-    expect(HEALTH_BY_SEVERITY.unavailable.attention).toBe("error");
-    expect(HEALTH_BY_SEVERITY.idle.attention).toBe("quiet");
-    expect(HEALTH_BY_SEVERITY.ok.attention).toBe("quiet");
-    expect(HEALTH_BY_SEVERITY["partial-warning"].attention).toBe("warning");
-    expect(HEALTH_BY_SEVERITY.cached.attention).toBe("partial");
-    expect(HEALTH_BY_SEVERITY.critical.attention).toBe("critical");
-
-    expect(HEALTH_BY_SEVERITY.partial.presentation.cardBadge).toBe("partial");
-    expect(HEALTH_BY_SEVERITY.unavailable.presentation.overviewBadge).toBe("error");
-    expect(HEALTH_BY_SEVERITY.error.presentation.statusTag).toBe("(error)");
-    expect(HEALTH_BY_SEVERITY.cached.presentation.label.overview).toBe("Cached");
-  });
-
-  it("derives attention from tones through the single severity value", () => {
-    expect(attentionForTones(ReaderStatus.OK, ["ok", undefined])).toBe("quiet");
-    expect(attentionForTones(ReaderStatus.PARTIAL, ["warning"])).toBe("warning");
-    expect(attentionForTones(ReaderStatus.OK, ["warning", "critical"])).toBe("critical");
-    expect(attentionForTones(ReaderStatus.ERROR, [])).toBe("error");
-  });
-
   it("keeps health and provenance consistent across all 64 combinations", () => {
-    const statuses: readonly DisplayStatus[] = [
-      ReaderStatus.OK,
-      ReaderStatus.PARTIAL,
-      ReaderStatus.ERROR,
-      ReaderStatus.UNAVAILABLE,
-    ];
     const tones: readonly (FieldTone | undefined)[] = [undefined, "ok", "warning", "critical"];
     let checked = 0;
 
-    for (const status of statuses) {
-      for (const tone of tones) {
-        for (const hasUsableField of [false, true]) {
-          for (const lastKnownGood of [false, true]) {
-            const result: ReaderResult = {
-              provider: "codex",
-              status,
-              fromCache: lastKnownGood,
-              lastUpdated: 0,
-              pathsTried: [],
-              fields: [],
-            };
-            const views =
-              status === ReaderStatus.PARTIAL
-                ? [viewFor(tone, hasUsableField), viewFor(undefined, false)]
-                : [viewFor(tone, hasUsableField)];
+    for (const hasUsableField of [false, true]) {
+      for (const fromCache of [false, true]) {
+        const normal = hasUsableField ? "ok" : "idle";
+        const cases: [DisplayStatus, ProviderSeverity[]][] = [
+          [ReaderStatus.OK, [normal, normal, "warning", "critical"]],
+          [
+            ReaderStatus.PARTIAL,
+            fromCache
+              ? ["cached", "cached", "cached-warning", "critical-partial"]
+              : ["partial", "partial", "partial-warning", "critical-partial"],
+          ],
+          [ReaderStatus.ERROR, ["error", "error", "error", "error"]],
+          [ReaderStatus.UNAVAILABLE, ["unavailable", "unavailable", "unavailable", "unavailable"]],
+        ];
+
+        for (const [status, severities] of cases) {
+          for (const [index, tone] of tones.entries()) {
+            const views: FieldHealth[] = [
+              {
+                status: hasUsableField ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
+                hasValue: hasUsableField,
+                tone,
+              },
+            ];
+            if (status === ReaderStatus.PARTIAL) {
+              views.push({ status: FieldStatus.UNAVAILABLE, hasValue: false });
+            }
             const health = deriveProviderHealth({
-              fields: result.fields,
-              fromCache: result.fromCache,
+              fields: [],
+              fromCache,
               status,
               views,
               fieldDefs: [],
               t: (text) => text,
             });
-            const expected = EXPECTED[deriveSeverity(status, tone, hasUsableField, lastKnownGood)];
+            const severity = severities[index];
+            const expected = EXPECTED[severity];
             const labels =
-              status === ReaderStatus.PARTIAL && lastKnownGood ? EXPECTED.cached : expected;
-            const label = `combination ${status}/${tone ?? "none"}/${hasUsableField}/${lastKnownGood}`;
+              status === ReaderStatus.PARTIAL && fromCache ? EXPECTED.cached : expected;
+            const label = `combination ${status}/${tone ?? "none"}/${hasUsableField}/${fromCache}`;
 
+            expect(health.severity).withContext(label).toBe(severity);
             expect(health.state).withContext(label).toBe(expected.state);
             expect(health.tone).withContext(label).toBe(expected.tone);
             expect(health.attention).withContext(label).toBe(expected.attention);

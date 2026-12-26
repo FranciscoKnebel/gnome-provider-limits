@@ -4,8 +4,8 @@ import GLib from "gi://GLib";
 import GObject from "gi://GObject";
 import Gtk from "gi://Gtk";
 
+import { gettext as _ } from "../../helpers/gettext.js";
 import { resolveLocale } from "../../helpers/locale.js";
-import { gettext as _ } from "./gettext.js";
 import { MobileDevicesGroup } from "./mobile-devices-group.js";
 import { MobileMonitorsGroup } from "./mobile-monitors-group.js";
 import { MobilePairingGroup } from "./mobile-pairing-group.js";

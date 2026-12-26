@@ -3,6 +3,7 @@ import type Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import Gtk from "gi://Gtk";
 
+import { gettext as _ } from "../../helpers/gettext.js";
 import { createQrDrawingArea } from "../../qr/drawing-area.js";
 import { encodeQr, type QrMatrix } from "../../qr/encode.js";
 import { isCredential } from "../../server/credentials.js";
@@ -10,7 +11,6 @@ import { credentialCrypto } from "../../server/gjs-credentials.js";
 import { GSettingsPairingHandoff, PAIRING_KEYS } from "../../server/mobile-settings.js";
 import { pairingUri } from "../../server/pairing-uri.js";
 import { createPairingHandoff, PAIRING_TTL_MS, type PairingHandoff } from "../../server/pairing.js";
-import { gettext as _ } from "./gettext.js";
 
 interface PairingAvailability {
   readonly address: string | null;

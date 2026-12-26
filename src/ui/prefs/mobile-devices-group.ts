@@ -4,10 +4,10 @@ import GLib from "gi://GLib";
 import Gtk from "gi://Gtk";
 
 import { formatAbsoluteTimestamp } from "../../formatters.js";
+import { gettext as _ } from "../../helpers/gettext.js";
 import { DEVICE_LIMIT, DeviceStore, type PairedDevice } from "../../server/device-store.js";
 import { credentialCrypto } from "../../server/gjs-credentials.js";
 import { GSettingsDevices } from "../../server/gsettings-devices.js";
-import { gettext as _ } from "./gettext.js";
 
 export class MobileDevicesGroup {
   readonly group: Adw.PreferencesGroup;

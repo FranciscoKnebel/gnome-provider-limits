@@ -3,6 +3,7 @@ import type Gio from "gi://Gio";
 import GObject from "gi://GObject";
 import Gtk from "gi://Gtk?version=4.0";
 
+import { gettext as _ } from "../../helpers/gettext.js";
 import {
   DEFAULT_PANEL_STYLE,
   DEFAULT_STATUS_BAR_STYLE,
@@ -12,7 +13,6 @@ import {
   isPanelStyle,
   isStatusBarStyle,
 } from "../styleCatalog.js";
-import { gettext as _ } from "./gettext.js";
 import { bindSetting, unbindSettings } from "./shared.js";
 import type { SettingsBinding } from "./shared.js";
 

@@ -2,20 +2,8 @@ import { test } from "node:test";
 
 import { assert, load } from "../helpers/node-harness.mjs";
 
-function SectionBase(shell) {
-  this.shell = shell;
-}
-
 test("computeBarWidthPx clamps and scales progress fills in the card renderer", () => {
-  const { computeBarWidthPx } = load("src/ui/panelCards.ts", {
-    Clutter: { ActorAlign: { CENTER: 0, START: 1, END: 2 } },
-    St: {},
-    PanelStyleSection: SectionBase,
-    clampPercent: (value) =>
-      typeof value !== "number" || !Number.isFinite(value)
-        ? undefined
-        : Math.min(100, Math.max(0, value)),
-  });
+  const { computeBarWidthPx } = load("src/ui/panelCards.ts");
 
   assert.equal(computeBarWidthPx(200, 0), 0);
   assert.equal(computeBarWidthPx(200, -10), 0);

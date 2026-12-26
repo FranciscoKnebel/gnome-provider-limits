@@ -3,6 +3,17 @@ import St from "gi://St";
 
 import type { MonitorDisplayModel } from "./displayModel.js";
 import { applyStatusAttentionClass, applyToneClass, type StatusAttention } from "./tone.js";
+import type { SpinnerPresentation } from "./viewMessages.js";
+
+export function spinnerLabel(message: SpinnerPresentation, styleClass: string): St.Label {
+  const label = new St.Label({
+    text: message.placeholder,
+    style_class: styleClass,
+    y_align: Clutter.ActorAlign.CENTER,
+  });
+  label.accessible_name = message.accessibleText;
+  return label;
+}
 
 /** The shared value labels for one provider's status fields. */
 export function statusValueLabels(model: MonitorDisplayModel): St.Label[] {
