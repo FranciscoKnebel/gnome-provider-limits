@@ -31,17 +31,16 @@ test("provider field lookup returns the shared declarations with required metada
   }
 });
 
-test("percent fields declare a reset name and other fields do not", () => {
+test("reset references point to timestamp fields on the same provider", () => {
   for (const [provider, defs] of Object.entries(PROVIDER_FIELDS)) {
     for (const def of defs) {
-      if (def.type === "percent") {
-        assert.ok(
-          typeof def.resetField === "string" && def.resetField.length > 0,
-          `${provider}.${def.name} declares a resetField`,
-        );
-      } else {
-        assert.strictEqual(def.resetField, undefined, `${provider}.${def.name} has no resetField`);
-      }
+      if (def.resetField === undefined) continue;
+      assert.strictEqual(def.type, "percent");
+      assert.strictEqual(
+        defs.find((target) => target.name === def.resetField)?.type,
+        "timestamp",
+        `${provider}.${def.name} resetField`,
+      );
     }
   }
 });

@@ -18,8 +18,12 @@ export async function run() {
       GLib.UriFlags.NONE,
     ),
   )[0];
-  const reader = new OpenCodeReader(monitorFor("opencode"));
-  reader._dataDir = () => dir;
+  const reader = new OpenCodeReader(monitorFor("opencode", { stateDir: dir }));
+  let httpAttempts = 0;
+  reader._getHttp = () => {
+    httpAttempts++;
+    throw new Error("Unexpected OpenCode usage request");
+  };
   try {
     await runSubprocess([
       "python3",
@@ -51,6 +55,7 @@ export async function run() {
     const firstRead = reader.read();
     const secondRead = reader.read();
     const [firstResult, secondResult] = await Promise.all([firstRead, secondRead]);
+    assertEqual(httpAttempts, 0);
     assertEqual(firstResult.status, "error");
     assertEqual(firstResult.lastError, "OpenCode: read cancelled.");
     assert(

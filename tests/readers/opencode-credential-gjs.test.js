@@ -15,9 +15,7 @@ export async function run() {
   const dir = GLib.dir_make_tmp("provider-limits-credential-XXXXXX");
   const db = `${dir}/opencode.db`;
   const authFile = `${dir}/auth.json`;
-  const reader = new OpenCodeReader(monitorFor("opencode"));
-  reader._dataDir = () => dir;
-  GLib.unsetenv("OPENCODE_API_KEY");
+  const reader = new OpenCodeReader(monitorFor("opencode", { stateDir: dir }));
   try {
     await runSql(
       db,

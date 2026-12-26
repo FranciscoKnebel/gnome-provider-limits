@@ -112,7 +112,7 @@ describe("opencodeParser", () => {
   });
 
   describe("normalizeOpenCodeUsagePayload", () => {
-    it("normalizes provider percent and ISO reset timestamps to epoch seconds", () => {
+    it("normalizes provider percent and ISO reset timestamps to epoch milliseconds", () => {
       const usage = normalizeOpenCodeUsagePayload({
         usage: {
           rolling: { status: "ok", percent: 0, resetsAt: "2026-09-27T20:35:00.105Z" },

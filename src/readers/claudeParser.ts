@@ -55,7 +55,9 @@ export function stripAnsi(text: string): string {
 export function findPercent(text: string, header: string): number | null {
   const idx = text.indexOf(header);
   if (idx < 0) return null;
-  const window = text.slice(idx, idx + 240);
+  const section = text.slice(idx + header.length, idx + 240);
+  const nextHeader = section.match(/Current (?:session|week)|Extra usage/);
+  const window = section.slice(0, nextHeader?.index);
   const usedMatch = window.match(/(\d+(?:\.\d+)?)\s*%\s*used/i);
   const leftMatch = window.match(/(\d+(?:\.\d+)?)\s*%\s*left/i);
   if (usedMatch) return Number(usedMatch[1]);

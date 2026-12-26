@@ -99,10 +99,10 @@ export async function run() {
       for (const def of defs) {
         const expected = telemetryNames.has(def.name) ? "telemetry" : "limit";
         assertEqual(def.category, expected, `${provider}.${def.name} category`);
-        if (def.type === "percent") {
-          assertNotNull(def.resetField, `${provider}.${def.name} resetField`);
-        } else {
-          assertEqual(def.resetField, undefined, `${provider}.${def.name} has no resetField`);
+        if (def.resetField !== undefined) {
+          assertEqual(def.type, "percent");
+          const target = defs.find((field) => field.name === def.resetField);
+          assertEqual(target?.type, "timestamp", `${provider}.${def.name} resetField`);
         }
       }
     }

@@ -62,6 +62,19 @@ describe("claudeParser", () => {
       expect(payload?.seven_day).toBeNull();
     });
 
+    it("keeps the session's remaining percent separate from weekly usage", () => {
+      const payload = parseClaudeCliOutput("Current session\n80% left\nCurrent week: 90% used");
+      expect(payload?.five_hour?.used_percent).toBe(20);
+      expect(payload?.seven_day?.used_percent).toBe(90);
+    });
+
+    it("leaves a missing percent unavailable when a later section has usage", () => {
+      const payload = parseClaudeCliOutput("Current session: unavailable\nCurrent week: 90% used");
+      expect(payload?.five_hour).toBeNull();
+      expect(payload?.seven_day?.used_percent).toBe(90);
+      expect(parseClaudeCliOutput("Current week: unavailable\nExtra usage: 5% used")).toBeNull();
+    });
+
     it("returns null when no recognizable header is present", () => {
       expect(parseClaudeCliOutput("totally unrelated output")).toBeNull();
     });
