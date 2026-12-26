@@ -144,7 +144,7 @@ function deriveDiagnostic(
   return { kind: null };
 }
 
-type DisplayModelCore = Pick<MonitorDisplayModel, "statusViews" | "panelViews" | "resets">;
+type DisplayModelCore = Pick<MonitorDisplayModel, "panelViews" | "resets">;
 
 function deriveDisplayFacts(
   model: DisplayModelCore,
@@ -183,7 +183,6 @@ function deriveDisplayFacts(
   const usage: ProviderDisplayUsage = {
     header: projectUsageFacts(allViews, statusFields, {
       limitOnly: true,
-      requireFiniteValue: true,
       status: displayStatus,
       t: tr,
       resetTextFor,
@@ -218,9 +217,7 @@ function deriveDisplayFacts(
     health,
     badges,
     usage,
-    meter: hardError
-      ? emptyMeter("critical", true)
-      : meterFromViews([...model.statusViews, ...model.panelViews]),
+    meter: hardError ? emptyMeter("critical", true) : meterFromViews(allViews),
     diagnostic,
     views,
     lastUpdatedText,

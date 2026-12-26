@@ -39,14 +39,18 @@ function sampleValue(type: FieldType): FieldValue {
   return SAMPLE_VALUES[type];
 }
 
-function formatPreview(def: FieldDef, zone: "status" | "panel", locale: string): string {
-  return formatField({
+function fieldRow(def: FieldDef, zone: "status" | "panel", locale: string): Adw.ActionRow {
+  // Adwaita can apply a constructor title before disabling markup.
+  const row = new Adw.ActionRow({ use_markup: false, activatable: false });
+  row.title = _(def.label);
+  row.subtitle = formatField({
     type: def.type,
     value: sampleValue(def.type),
     zone,
     locale,
     t: _,
   });
+  return row;
 }
 
 function stateDirectoryHint(provider: ProviderName): string {
@@ -115,11 +119,7 @@ function buildFieldMatrixGroup(
   };
 
   for (const def of available) {
-    const row = new Adw.ActionRow({
-      title: _(def.label),
-      subtitle: formatPreview(def, "panel", locale),
-      activatable: false,
-    });
+    const row = fieldRow(def, "panel", locale);
     const controls = new Gtk.Box({ spacing: 6, valign: Gtk.Align.CENTER });
     const topBarToggle = new Gtk.ToggleButton({ label: _("Status bar"), valign: Gtk.Align.CENTER });
     const panelToggle = new Gtk.ToggleButton({ label: _("Panel"), valign: Gtk.Align.CENTER });
@@ -186,11 +186,7 @@ function buildFieldOrderGroup(
     () => settings.get_strv(key).flatMap((name) => fields.get(name) ?? []),
     (def, { index, visibleValues }) => {
       const { name } = def;
-      const row = new Adw.ActionRow({
-        title: _(def.label),
-        subtitle: formatPreview(def, zone, locale),
-        activatable: false,
-      });
+      const row = fieldRow(def, zone, locale);
       const dragHandle = new Gtk.Image({
         icon_name: "list-drag-handle-symbolic",
         valign: Gtk.Align.CENTER,
@@ -256,11 +252,9 @@ export const MonitorExpanderRow = GObject.registerClass(
     override _init(settings: Gio.Settings, options: MonitorRowOptions) {
       const { monitor, onDrop, onMove, onRemove, language = "" } = options;
       const provider = monitor.provider;
-      super._init({
-        title: monitor.displayName || provider,
-        subtitle: monitor.shortDisplayName || provider,
-        show_enable_switch: true,
-      });
+      super._init({ use_markup: false, show_enable_switch: true });
+      this.title = monitor.displayName || provider;
+      this.subtitle = monitor.shortDisplayName || provider;
 
       this._settings = settings;
       this._provider = provider;

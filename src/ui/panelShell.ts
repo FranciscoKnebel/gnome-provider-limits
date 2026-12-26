@@ -9,7 +9,7 @@ import { formatTimestampTemplate } from "../formatters.js";
 import { gettext as _ } from "../helpers/gettext.js";
 import { setScrollViewChild } from "../helpers/scroll.js";
 import { boxLayoutOrientation } from "./boxLayout.js";
-import type { PanelFooterActors } from "./panelFooter.js";
+import type { FooterBuild, PanelFooterActors } from "./panelFooter.js";
 import type { PanelStyleSpec } from "./styles.js";
 import type { MonitorViewContext } from "./viewContext.js";
 import { phaseResult, type PhaseMessages } from "./viewMessages.js";
@@ -70,8 +70,7 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
   private readonly _closeMenu: () => void;
   private readonly _body: PopupMenu.PopupMenuSection;
   private readonly _scroll: St.ScrollView;
-  private readonly _footer: PanelFooterActors;
-  private readonly _applyFooterRunning: (running: boolean) => void;
+  private readonly _footer: FooterBuild;
   private _footerKeyHandler: (event: Clutter.Event) => boolean;
   private _bodyKeyHandler: ((event: Clutter.Event) => boolean) | null = null;
   private _running = false;
@@ -85,7 +84,7 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
 
     const onFooterKey = (event: Clutter.Event): boolean => this._footerKeyHandler(event);
     const placement = options.style.shellPlacement;
-    const footer = options.style.footerFactory({
+    this._footer = options.style.footerFactory({
       extraControls: options.extraControls ?? [],
       onRefresh: () => {
         if (!this.isRunning()) this._onRefresh();
@@ -95,9 +94,6 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
       onFooterKey,
     });
     if (placement.shellClass !== null) this.box.add_style_class_name(placement.shellClass);
-
-    this._footer = footer.actors;
-    this._applyFooterRunning = footer.applyRunning;
 
     this._body = new PopupMenu.PopupMenuSection();
     this._body.actor.connect("key-press-event", (_actor: Clutter.Actor, event: Clutter.Event) => {
@@ -128,12 +124,12 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
       this._scroll.style = `max-height: ${Math.max(1, Math.floor((area.height / scale) * 0.6))}px;`;
     });
 
-    this.addMenuItem(this._footer.row, placement.insertionIndex);
+    this.addMenuItem(this.footer.row, placement.insertionIndex);
   }
 
   /** Shared footer row and action actors. No style-specific controls live here. */
   get footer(): Readonly<PanelFooterActors> {
-    return this._footer;
+    return this._footer.actors;
   }
 
   get scrollView(): St.ScrollView {
@@ -219,11 +215,12 @@ export class PanelShell extends PopupMenu.PopupMenuSection {
 
   setRunning(running: boolean): void {
     this._running = running;
-    this._applyFooterRunning(running);
+    this._footer.applyRunning(running);
   }
 
-  setLastRefreshAt(lastRefreshAt: number | null, locale: string): void {
-    const label = this._footer.lastRefreshLabel;
+  renderFooter(lastRefreshAt: number | null, locale: string): void {
+    this._footer.updateLabels(this._running);
+    const label = this.footer.lastRefreshLabel;
     label.visible = lastRefreshAt !== null;
     label.text = formatTimestampTemplate(_("Last refresh: %s"), lastRefreshAt, locale);
     label.accessible_name = label.text;

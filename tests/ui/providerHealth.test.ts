@@ -81,24 +81,24 @@ const EXPECTED = {
     state: "partial",
     tone: "partial",
     attention: "partial",
-    card: "cached",
+    card: "partial",
     overview: "partial",
     statusTag: "(partial)",
     pill: "~",
-    pillA11y: "Cached",
-    cardLabel: "Cached",
+    pillA11y: "Partial",
+    cardLabel: "Partial",
     overviewLabel: "Partial",
   },
   "partial-warning": {
     state: "partial",
     tone: "partial",
     attention: "warning",
-    card: "cached",
+    card: "partial",
     overview: "partial",
     statusTag: "(partial)",
     pill: "~",
-    pillA11y: "Cached",
-    cardLabel: "Cached",
+    pillA11y: "Partial",
+    cardLabel: "Partial",
     overviewLabel: "Partial",
   },
   cached: {
@@ -141,12 +141,12 @@ const EXPECTED = {
     state: "ok",
     tone: "critical",
     attention: "critical",
-    card: "cached",
+    card: "partial",
     overview: "partial",
     statusTag: "(partial)",
     pill: "~",
-    pillA11y: "Cached",
-    cardLabel: "Cached",
+    pillA11y: "Partial",
+    cardLabel: "Partial",
     overviewLabel: "Partial",
   },
   error: {
@@ -212,7 +212,7 @@ describe("providerHealth pure helpers", () => {
     expect(HEALTH_BY_SEVERITY.cached.attention).toBe("partial");
     expect(HEALTH_BY_SEVERITY.critical.attention).toBe("critical");
 
-    expect(HEALTH_BY_SEVERITY.partial.presentation.cardBadge).toBe("cached");
+    expect(HEALTH_BY_SEVERITY.partial.presentation.cardBadge).toBe("partial");
     expect(HEALTH_BY_SEVERITY.unavailable.presentation.overviewBadge).toBe("error");
     expect(HEALTH_BY_SEVERITY.error.presentation.statusTag).toBe("(error)");
     expect(HEALTH_BY_SEVERITY.cached.presentation.label.overview).toBe("Cached");
@@ -225,7 +225,7 @@ describe("providerHealth pure helpers", () => {
     expect(attentionForTones(ReaderStatus.ERROR, [])).toBe("error");
   });
 
-  it("keeps all 64 status, tone, usable-field and last-known-good combinations identical", () => {
+  it("keeps health and provenance consistent across all 64 combinations", () => {
     const statuses: readonly DisplayStatus[] = [
       ReaderStatus.OK,
       ReaderStatus.PARTIAL,
@@ -260,20 +260,22 @@ describe("providerHealth pure helpers", () => {
               t: (text) => text,
             });
             const expected = EXPECTED[deriveSeverity(status, tone, hasUsableField, lastKnownGood)];
+            const labels =
+              status === ReaderStatus.PARTIAL && lastKnownGood ? EXPECTED.cached : expected;
             const label = `combination ${status}/${tone ?? "none"}/${hasUsableField}/${lastKnownGood}`;
 
             expect(health.state).withContext(label).toBe(expected.state);
             expect(health.tone).withContext(label).toBe(expected.tone);
             expect(health.attention).withContext(label).toBe(expected.attention);
-            expect(health.presentation.cardBadge).withContext(label).toBe(expected.card);
-            expect(health.presentation.overviewBadge).withContext(label).toBe(expected.overview);
-            expect(health.presentation.statusTag).withContext(label).toBe(expected.statusTag);
-            expect(health.presentation.label.card).withContext(label).toBe(expected.cardLabel);
+            expect(health.presentation.cardBadge).withContext(label).toBe(labels.card);
+            expect(health.presentation.overviewBadge).withContext(label).toBe(labels.overview);
+            expect(health.presentation.statusTag).withContext(label).toBe(labels.statusTag);
+            expect(health.presentation.label.card).withContext(label).toBe(labels.cardLabel);
             expect(health.presentation.label.overview)
               .withContext(label)
-              .toBe(expected.overviewLabel);
-            expect(health.stateTag).withContext(label).toBe(expected.pill);
-            expect(health.stateAccessibleText).withContext(label).toBe(expected.pillA11y);
+              .toBe(labels.overviewLabel);
+            expect(health.stateTag).withContext(label).toBe(labels.pill);
+            expect(health.stateAccessibleText).withContext(label).toBe(labels.pillA11y);
             checked += 1;
           }
         }

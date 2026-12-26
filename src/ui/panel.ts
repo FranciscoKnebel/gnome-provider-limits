@@ -74,7 +74,7 @@ export class PanelWidget extends PopupMenu.PopupMenuSection {
   render(view: MonitorViewContext, lastRefreshAt: number | null): void {
     const section = this._ensureSection();
     section.render({ lastRefreshAt, view });
-    section.shell.setLastRefreshAt(lastRefreshAt, view.locale);
+    section.shell.renderFooter(lastRefreshAt, view.locale);
   }
 
   setRunning(running: boolean): void {

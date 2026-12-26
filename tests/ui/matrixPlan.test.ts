@@ -492,8 +492,9 @@ describe("matrixPlan", () => {
       ).toBeFalse();
       const grokCollapsed = collapsedContext.models.find((model) => model.provider === "grok");
       expect(resolveMonitorExpanded(mid("grok"), defaultExpanded, noOverrides)).toBeFalse();
-      expect(grokCollapsed?.facts.usage.header.fillRatio).toBe(1);
-      expect(grokCollapsed?.facts.usage.header.tone).toBe("critical");
+      expect(grokCollapsed?.facts.usage.header.fillRatio).toBe(0.7);
+      expect(grokCollapsed?.facts.usage.header.tone).toBe("warning");
+      expect(grokCollapsed?.facts.health.tone).toBe("critical");
       expect(grokCollapsed?.facts.usage.header.summaryText).toContain("30%");
 
       const overrides = new Map<MonitorId, boolean>([

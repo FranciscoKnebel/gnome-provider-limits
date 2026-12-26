@@ -76,7 +76,6 @@ export function deriveFieldViews(
       const usable = hasValue && value !== null;
       const usedPercent = usable ? usedPercentOf(def.valueKind, value) : null;
       usageRatio = usedPercent === null ? null : usedPercent / 100;
-      if (limitReached) usageRatio = usageRatio === null ? 1 : Math.max(usageRatio, 1);
       fillPercent = usable ? Number(value) : undefined;
       ratio = fillPercent === undefined ? null : fillPercent / 100;
     }
@@ -125,30 +124,15 @@ export function selectViews(
   return selected;
 }
 
-export interface UsageViewSelection {
-  readonly limitOnly?: boolean;
-  readonly requireFiniteValue?: boolean;
-}
-
-export function selectUsageView(
-  views: readonly FieldView[],
-  preferredNames: readonly string[],
-  options: UsageViewSelection = {},
-): FieldView | undefined {
-  const candidates = views.filter(
-    (view) => view.type === "percent" && (!options.limitOnly || view.category === "limit"),
+function selectUsageView(views: readonly FieldView[], limitOnly = false): FieldView | undefined {
+  return views.find(
+    (view) => view.type === "percent" && view.hasValue && (!limitOnly || view.category === "limit"),
   );
-  const isUsable = (view: FieldView): boolean => !options.requireFiniteValue || view.hasValue;
-  for (const name of preferredNames) {
-    const view = candidates.find((candidate) => candidate.name === name);
-    if (view && isUsable(view)) return view;
-  }
-  return candidates.find(isUsable);
 }
 
 /** Builds the compact gauge spec from views that have already been derived. */
 export function meterFromViews(views: readonly FieldView[]): GaugeSpec {
-  const primary = views.find((view) => view.type === "percent" && view.hasValue);
+  const primary = selectUsageView(views);
   if (!primary) {
     // An explicit limit_reached flag is a full critical meter even when the
     // percentage windows are unavailable.
@@ -168,7 +152,8 @@ export interface UsageFacts {
   readonly summaryText: string;
 }
 
-export interface UsageProjectionOptions extends UsageViewSelection {
+export interface UsageProjectionOptions {
+  readonly limitOnly?: boolean;
   readonly t: (s: string) => string;
   readonly status: DisplayStatus;
   readonly resetTextFor?: (view: FieldView) => string | null;
@@ -190,14 +175,14 @@ export function projectUsageFacts(
     };
   }
 
-  const primary = selectUsageView(views, preferredFieldNames, options);
+  const primary = selectUsageView(views, options.limitOnly);
   const tokens: string[] = [];
   for (const name of preferredFieldNames) {
     const view = views.find((candidate) => candidate.name === name);
     if (view?.hasValue) tokens.push(view.valueText);
   }
   if (tokens.length === 0) {
-    if (primary?.hasValue) tokens.push(primary.valueText);
+    if (primary) tokens.push(primary.valueText);
     const resetView = views.find(
       (candidate) =>
         candidate.type === "timestamp" && candidate.category === "limit" && candidate.hasValue,

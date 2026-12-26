@@ -145,7 +145,11 @@ test("compact panel uses the active-provider default for every expand control", 
 
   activations.get(expandAll.button).callback();
   assert.deepEqual(chevrons(headers()), ["▾", "▾"]);
+  assert.equal(expandAll.button.accessible_name, "Collapse all");
+  assert.equal(expandAll.label.text, "▴");
 
   activations.get(expandAll.button).callback();
   assert.deepEqual(chevrons(headers()), ["▸", "▸"]);
+  assert.equal(expandAll.button.accessible_name, "Expand all");
+  assert.equal(expandAll.label.text, "▾");
 });
