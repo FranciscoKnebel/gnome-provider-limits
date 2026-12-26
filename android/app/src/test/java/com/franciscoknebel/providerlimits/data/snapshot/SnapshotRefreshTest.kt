@@ -27,7 +27,7 @@ class SnapshotRefreshTest {
         val monitor = usage.monitors.first()
         h.api.result = ApiResult.Success(usage.copy(monitors = listOf(monitor)), SnapshotHarness.firstTag)
         h.api.detailOverride = { ApiResult.Failure(ApiFailure.Http(404, HttpFailureKind.NotFound, null, null)) }
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
 
         val finish = CompletableDeferred<Unit>()
@@ -82,14 +82,14 @@ class SnapshotRefreshTest {
         h.api.detailOverride = { ApiResult.Success(detail, null) }
         runCurrent()
         h.repository.selectMonitor(detail.monitor.id)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
-        h.repository.setVisible(false)
+        h.repository.onMainStopped()
         runCurrent()
 
         advanceTimeBy(29_000)
         h.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 60))
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(false, h.state.detail?.snapshot?.stale)
         advanceTimeBy(1_000)
@@ -114,7 +114,7 @@ class SnapshotRefreshTest {
         h.api.detailOverride = { ApiResult.Success(detail, null) }
         runCurrent()
         h.repository.selectMonitor(detail.monitor.id)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
         val pending = usage.monitors.first().copy(
@@ -131,7 +131,7 @@ class SnapshotRefreshTest {
     @Test
     fun settingsBackoffCannotExtendTheListFreshnessDeadline() = runTest {
         val h = SnapshotHarness(this)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         advanceTimeBy(29_000)
         h.api.about = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 60))
@@ -163,9 +163,9 @@ class SnapshotRefreshTest {
                     else ApiFailure.Network,
                 )
                 val worker = if (widget) launch { h.repository.refreshForWidget() } else null
-                if (!widget) h.repository.setVisible(true)
+                if (!widget) h.repository.onMainStarted()
                 runCurrent()
-                if (widget) worker?.cancel() else h.repository.setVisible(false)
+                if (widget) worker?.cancel() else h.repository.onMainStopped()
                 runCurrent()
                 finish.complete(Unit)
                 runCurrent()

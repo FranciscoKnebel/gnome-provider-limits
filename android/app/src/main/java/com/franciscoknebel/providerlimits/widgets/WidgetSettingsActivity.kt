@@ -127,7 +127,13 @@ class WidgetSettingsActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        container.snapshots.onWidgetSetupStarted()
         if (!isFinishing) lifecycleScope.launch { container.widgets.synchronize() }
+    }
+
+    override fun onStop() {
+        container.snapshots.onWidgetSetupStopped()
+        super.onStop()
     }
 
     private suspend fun saveConfiguration(

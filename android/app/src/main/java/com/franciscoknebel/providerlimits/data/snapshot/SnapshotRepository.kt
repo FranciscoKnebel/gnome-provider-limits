@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,7 +71,8 @@ class SnapshotRepository(
     val state = mutableState.asStateFlow()
 
     private val widgetConnection = MutableStateFlow<WidgetConnection?>(null)
-    private val visible = MutableStateFlow(false)
+    private val startedMainActivities = MutableStateFlow(0)
+    private val startedWidgetSetups = MutableStateFlow(0)
     private val selectedMonitor = MutableStateFlow<String?>(null)
     private val settingsVisible = MutableStateFlow(false)
     private val mutablePollInterval = MutableStateFlow(DEFAULT_POLL_SECONDS)
@@ -85,11 +87,20 @@ class SnapshotRepository(
         scope.launch {
             servers.distinctUntilChanged().collectLatest { observeServer(it) }
         }
+        scope.launch {
+            combine(startedMainActivities, startedWidgetSetups) { main, setup -> main > 0 || setup > 0 }
+                .distinctUntilChanged()
+                .collectLatest { visible -> if (visible) observeReadingAge() }
+        }
     }
 
-    fun setVisible(isVisible: Boolean) {
-        visible.value = isVisible
-    }
+    internal fun onMainStarted() = startedMainActivities.update { it + 1 }
+
+    internal fun onMainStopped() = startedMainActivities.update { it - 1 }
+
+    internal fun onWidgetSetupStarted() = startedWidgetSetups.update { it + 1 }
+
+    internal fun onWidgetSetupStopped() = startedWidgetSetups.update { it - 1 }
 
     fun setPollInterval(seconds: Int) {
         mutablePollInterval.value = seconds.coerceIn(MIN_POLL_SECONDS, MAX_POLL_SECONDS)
@@ -104,7 +115,7 @@ class SnapshotRepository(
     }
 
     fun refresh() {
-        if (visible.value) refreshes.tryEmit(Unit)
+        if (startedMainActivities.value > 0) refreshes.tryEmit(Unit)
     }
 
     internal suspend fun refreshForWidget(): WidgetRefreshResult {
@@ -162,22 +173,20 @@ class SnapshotRepository(
             }
             widgetConnection.value = WidgetConnection(session)
             try {
-                observeVisibility(session)
+                observeMainVisibility(session)
             } finally {
                 widgetConnection.value = null
             }
         }
     }
 
-    private suspend fun observeVisibility(session: Session) {
-        visible.collectLatest { active ->
+    private suspend fun observeMainVisibility(session: Session) {
+        startedMainActivities.map { it > 0 }.distinctUntilChanged().collectLatest { active ->
             if (!active || session.unauthorized) return@collectLatest
 
-            expireReadings()
             coroutineScope {
                 launch { pollSnapshots(session) }
                 launch { observeDetail(session) }
-                launch { observeReadingAge() }
                 launch { observeInfo(session) }
             }
         }
@@ -309,6 +318,7 @@ class SnapshotRepository(
     }
 
     private suspend fun observeReadingAge() {
+        expireReadings()
         combine(state, mutablePollInterval) { current, seconds ->
             val usage = current.usage.takeUnless { it is UsageState.Stale }?.snapshot
             val detail = current.detail?.snapshot?.takeUnless { it.stale }

@@ -2,6 +2,7 @@ package com.franciscoknebel.providerlimits.widgets
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -101,6 +102,28 @@ class WidgetSettingsTest {
         compose.runOnIdle { offline.value = false }
         text(R.string.monitors_empty).assertIsDisplayed()
         compose.onNodeWithText(date).assertDoesNotExist()
+    }
+
+    @Test
+    fun onlineSetupKeepsTheSelectionAndWarnsWhenReadingsExpire() {
+        val ready = snapshot(monitor)
+        usage.value = UsageState.Ready(ready)
+        show(WidgetKind.Single)
+        val choice = compose.onNodeWithText(monitor.displayName)
+        choice.performScrollTo().performClick()
+        text(R.string.monitors_stale).assertDoesNotExist()
+
+        update(UsageState.Stale(ready, 30_000))
+        text(R.string.snapshot_stale).performScrollTo().assertIsDisplayed()
+        choice.performScrollTo().assertIsSelected()
+
+        val empty = snapshot()
+        update(UsageState.Empty(empty))
+        text(R.string.monitors_empty).performScrollTo().assertIsDisplayed()
+        update(UsageState.Stale(empty, 30_000))
+        text(R.string.monitors_empty).assertDoesNotExist()
+        text(R.string.monitors_stale).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, retries) }
     }
 
     @Test

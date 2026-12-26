@@ -24,12 +24,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        container.snapshots.setVisible(true)
+        container.snapshots.onMainStarted()
         container.requestWidgetsOnOpen()
     }
 
     override fun onStop() {
-        container.snapshots.setVisible(false)
+        container.snapshots.onMainStopped()
         super.onStop()
     }
 

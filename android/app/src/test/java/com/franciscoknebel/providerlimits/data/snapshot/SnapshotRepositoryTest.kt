@@ -37,7 +37,7 @@ class SnapshotRepositoryTest {
         assertEquals(UsageState.Loading, h.state.usage)
         assertEquals(0, h.api.validators.size)
 
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         val ready = h.state.usage as UsageState.Ready
         assertEquals(1, h.widgetRedraws)
@@ -56,7 +56,7 @@ class SnapshotRepositoryTest {
     @Test
     fun backgroundingDuringASaveDoesNotRestoreAHiddenMonitorOnDisk() = runTest {
         val h = SnapshotHarness(this)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         val finish = CompletableDeferred<Unit>()
         h.cache.beforeSave = { finish.await() }
@@ -65,7 +65,7 @@ class SnapshotRepositoryTest {
         h.repository.refresh()
         runCurrent()
         assertEquals(filtered, h.state.usage.snapshot?.response)
-        h.repository.setVisible(false)
+        h.repository.onMainStopped()
         runCurrent()
         finish.complete(Unit)
         runCurrent()
@@ -169,7 +169,7 @@ class SnapshotRepositoryTest {
         val h = SnapshotHarness(this)
         val info = ContractFixtures.decode("info", InfoResponse.serializer())
         h.api.about = ApiResult.Success(info, null)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(0, h.api.infoReads)
 
@@ -199,7 +199,7 @@ class SnapshotRepositoryTest {
     fun errorsWithoutSavedDataDistinguishUnreachableAndServerErrors() = runTest {
         val h = SnapshotHarness(this)
         h.api.result = ApiResult.Failure(ApiFailure.Timeout)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(UsageState.Unreachable(SnapshotProblem.TimedOut), h.state.usage)
 
@@ -228,7 +228,7 @@ class SnapshotRepositoryTest {
         assertEquals(UsageState.Stale(saved, 9_000), h.state.usage)
 
         h.api.result = ApiResult.Failure(ApiFailure.Network)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(UsageState.Stale(saved, 9_000, SnapshotProblem.Unreachable), h.state.usage)
 
@@ -247,7 +247,7 @@ class SnapshotRepositoryTest {
     @Test
     fun revocationDropsTheSnapshotAndDoesNotRetryAfterForegroundOrRefresh() = runTest {
         val h = SnapshotHarness(this)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertTrue(h.state.usage is UsageState.Ready)
         h.api.result = ApiResult.Failure(ApiFailure.Http(401, HttpFailureKind.RePair, ApiErrorCode.Unauthorized, null))
@@ -259,9 +259,9 @@ class SnapshotRepositoryTest {
         assertNull(h.cache.entry)
         assertEquals(listOf(firstServer), h.revoked)
 
-        h.repository.setVisible(false)
+        h.repository.onMainStopped()
         runCurrent()
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         h.repository.refresh()
         advanceTimeBy(300_000)
@@ -292,7 +292,7 @@ class SnapshotRepositoryTest {
     @Test
     fun replacingDeviceCancelsRequestsAndNeverShowsItsPreviousSnapshot() = runTest {
         val h = SnapshotHarness(this)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertTrue(h.state.usage is UsageState.Ready)
         val pending = CompletableDeferred<ApiResult<UsageResponse>>()
@@ -326,15 +326,15 @@ class SnapshotRepositoryTest {
     fun retryAfterSurvivesManualRefreshAndResumingBeforeTheDeadline() = runTest {
         val h = SnapshotHarness(this)
         h.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, ApiErrorCode.RateLimited, 45))
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(UsageState.ServerError(SnapshotProblem.RateLimited), h.state.usage)
 
         h.repository.refresh()
-        h.repository.setVisible(false)
+        h.repository.onMainStopped()
         runCurrent()
         advanceTimeBy(20_000)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         h.repository.refresh()
         advanceTimeBy(24_999)
@@ -351,7 +351,7 @@ class SnapshotRepositoryTest {
     @Test
     fun pollingUsesTheConfiguredIntervalAndPausesInTheBackground() = runTest {
         val h = SnapshotHarness(this)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         advanceTimeBy(29_999)
         runCurrent()
@@ -360,7 +360,7 @@ class SnapshotRepositoryTest {
         runCurrent()
         assertEquals(2, h.api.validators.size)
 
-        h.repository.setVisible(false)
+        h.repository.onMainStopped()
         runCurrent()
         h.repository.refresh()
         advanceTimeBy(120_000)
@@ -369,7 +369,7 @@ class SnapshotRepositoryTest {
 
         h.repository.setPollInterval(1)
         assertEquals(15, h.repository.pollIntervalSeconds.value)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(3, h.api.validators.size)
         advanceTimeBy(15_000)
@@ -383,7 +383,7 @@ class SnapshotRepositoryTest {
     @Test
     fun detailUsesTheListSummaryWhileLoadingAndHidesThatSummaryOn404() = runTest {
         val h = SnapshotHarness(this)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         val summary = usage.monitors.first()
         val pending = CompletableDeferred<ApiResult<MonitorResponse>>()
@@ -427,7 +427,7 @@ class SnapshotRepositoryTest {
         val h = SnapshotHarness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         h.api.detailOverride = { ApiResult.Success(response, null) }
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         h.repository.selectMonitor(response.monitor.id)
         runCurrent()
@@ -460,7 +460,7 @@ class SnapshotRepositoryTest {
         val h = SnapshotHarness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         h.api.detailOverride = { ApiResult.Success(response, null) }
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         h.repository.selectMonitor(response.monitor.id)
         runCurrent()
@@ -484,7 +484,7 @@ class SnapshotRepositoryTest {
         val h = SnapshotHarness(this)
         val response = ContractFixtures.decode("monitor", MonitorResponse.serializer())
         h.api.detailOverride = { ApiResult.Success(response, null) }
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         h.repository.selectMonitor(response.monitor.id)
         runCurrent()
@@ -532,9 +532,9 @@ class SnapshotRepositoryTest {
         h.api.detailOverride = { ApiResult.Success(detail, null) }
         runCurrent()
         h.repository.selectMonitor(detail.monitor.id)
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
-        h.repository.setVisible(false)
+        h.repository.onMainStopped()
         runCurrent()
         val first = usage.monitors.first()
         val changed = first.copy(primary = checkNotNull(first.primary).copy(usedPercent = 87.5, remainingPercent = 12.5))
@@ -542,7 +542,7 @@ class SnapshotRepositoryTest {
         assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())
         assertEquals(true, h.state.detail?.snapshot?.stale)
         h.api.result = ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, null, 45))
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(true, h.state.detail?.snapshot?.stale)
         assertEquals(detail.monitor, h.state.detail?.snapshot?.monitor)
@@ -550,11 +550,11 @@ class SnapshotRepositoryTest {
         advanceTimeBy(45_000)
         runCurrent()
         assertEquals(false, h.state.detail?.snapshot?.stale)
-        h.repository.setVisible(false)
+        h.repository.onMainStopped()
         runCurrent()
         advanceTimeBy(30_000)
         h.api.detailOverride = { CompletableDeferred<ApiResult<MonitorResponse>>().await() }
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         assertEquals(true, h.state.detail?.snapshot?.stale)
     }
@@ -563,7 +563,7 @@ class SnapshotRepositoryTest {
     fun scheduledPollingRecoversTheOpenDetailAfterANetworkFailure() = runTest {
         val h = SnapshotHarness(this)
         val id = usage.monitors.first().id
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         h.api.detailOverride = { ApiResult.Failure(ApiFailure.Network) }
         h.repository.selectMonitor(id)
@@ -593,7 +593,7 @@ class SnapshotRepositoryTest {
     fun scheduledDetailRefreshHonorsRetryAfterWithoutLosingTheSelection() = runTest {
         val h = SnapshotHarness(this)
         val id = usage.monitors.first().id
-        h.repository.setVisible(true)
+        h.repository.onMainStarted()
         runCurrent()
         h.api.detailOverride = {
             ApiResult.Failure(ApiFailure.Http(429, HttpFailureKind.RateLimited, ApiErrorCode.RateLimited, 45))
