@@ -7,7 +7,6 @@ import com.franciscoknebel.providerlimits.data.remote.ContractFixtures
 import com.franciscoknebel.providerlimits.data.remote.HttpFailureKind
 import com.franciscoknebel.providerlimits.data.remote.InfoResponse
 import com.franciscoknebel.providerlimits.data.remote.MonitorResponse
-import com.franciscoknebel.providerlimits.data.remote.MonitorsResponse
 import com.franciscoknebel.providerlimits.data.remote.UsageResponse
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotHarness.Companion.appVersion
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotHarness.Companion.firstServer

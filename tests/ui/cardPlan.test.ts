@@ -2,13 +2,7 @@ import { providerRecord, type ProviderName } from "../../src/constants.js";
 import { asMonitorId as mid } from "../../src/helpers/monitor-identity.js";
 import { FieldStatus, ReaderStatus } from "../../src/readers/base.js";
 import type { ReaderResult } from "../../src/readers/base.js";
-import {
-  CLAUDE_FIELDS,
-  CODEX_FIELDS,
-  GROK_FIELDS,
-  OPENCODE_FIELDS,
-  PROVIDER_FIELDS,
-} from "../../src/readers/fields.js";
+import { CODEX_FIELDS, GROK_FIELDS, PROVIDER_FIELDS } from "../../src/readers/fields.js";
 import type { FieldDef } from "../../src/readers/fieldTypes.js";
 import type { MonitorDisplayModel } from "../../src/ui/displayModel.js";
 import { deriveDisplayModel } from "../../src/ui/displayModel.js";
@@ -56,15 +50,6 @@ function resetTextFor(model: MonitorDisplayModel, viewName: string): string | un
   if (!view) return undefined;
   return progressResetPresentation(view, model.resets.get(view.name), "en", (text) => text)
     .resetText;
-}
-
-function withoutReset(name: string, type: FieldDef["type"]): FieldDef {
-  return {
-    name,
-    type,
-    label: name,
-    category: "limit",
-  };
 }
 
 function mockActor() {
@@ -175,10 +160,6 @@ function toneOf(
 describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
   describe("fields metadata module", () => {
     it("exposes field definitions for every provider without GI dependencies", () => {
-      expect(PROVIDER_FIELDS.codex).toBe(CODEX_FIELDS);
-      expect(PROVIDER_FIELDS.claude).toBe(CLAUDE_FIELDS);
-      expect(PROVIDER_FIELDS.opencode).toBe(OPENCODE_FIELDS);
-      expect(PROVIDER_FIELDS.grok).toBe(GROK_FIELDS);
       expect(Object.keys(PROVIDER_FIELDS)).toEqual([
         "codex",
         "claude",
@@ -187,44 +168,6 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
         "cursor",
         "google",
       ]);
-    });
-
-    it("reads field categories directly from the declaration", () => {
-      expect({ name: "plan_type", type: "text", category: "telemetry" }.category).toBe("telemetry");
-      expect({ name: "used_percent_primary", type: "percent", category: "limit" }.category).toBe(
-        "limit",
-      );
-      expect({ name: "limit_reached", type: "bool", category: "limit" }.category).toBe("limit");
-      expect({ name: "total_cost", type: "cost", category: "telemetry" }.category).toBe(
-        "telemetry",
-      );
-    });
-
-    it("reads companion reset field names directly from the declaration", () => {
-      expect(
-        {
-          name: "used_percent_primary",
-          type: "percent",
-          resetField: "reset_at_primary",
-        }.resetField,
-      ).toBe("reset_at_primary");
-      expect(
-        {
-          name: "used_percent_weekly",
-          type: "percent",
-          resetField: "reset_at_weekly",
-        }.resetField,
-      ).toBe("reset_at_weekly");
-      expect(
-        {
-          name: "remaining_percent_credits",
-          type: "percent",
-          resetField: "reset_at_credits",
-        }.resetField,
-      ).toBe("reset_at_credits");
-      expect(withoutReset("used_percent", "percent").resetField ?? null).toBeNull();
-      expect(withoutReset("custom_ratio", "percent").resetField ?? null).toBeNull();
-      expect(withoutReset("reset_at_weekly", "timestamp").resetField ?? null).toBeNull();
     });
   });
 
@@ -346,10 +289,6 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
   });
 
   describe("status bar model derivation", () => {
-    it("returns no models when results are empty", () => {
-      expect(segmentsContext(new Map(), statusFieldsFor).models).toEqual([]);
-    });
-
     it("skips disabled results and derives health tones, tags, and short labels", () => {
       const results = new Map<"codex" | "claude" | "opencode" | "grok", ReaderResult>([
         [

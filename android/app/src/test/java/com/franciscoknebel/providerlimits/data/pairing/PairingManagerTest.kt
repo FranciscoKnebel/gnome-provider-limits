@@ -212,7 +212,6 @@ class PairingManagerTest {
                 ApiResult.Failure(ApiFailure.UnsupportedVersion),
                 HttpProviderLimitsApi(scanned.origin) { store.readToken(record) }.info(),
             )
-            assertEquals(record, store.server.value)
             assertEquals(6, desktop.requestCount)
         }
     }

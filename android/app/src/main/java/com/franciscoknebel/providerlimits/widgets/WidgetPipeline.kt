@@ -10,7 +10,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.work.WorkManager
 import androidx.work.await
-import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.pairing.PairingState
 import com.franciscoknebel.providerlimits.data.pairing.PairingStore
 import com.franciscoknebel.providerlimits.data.settings.retryPreferenceReads

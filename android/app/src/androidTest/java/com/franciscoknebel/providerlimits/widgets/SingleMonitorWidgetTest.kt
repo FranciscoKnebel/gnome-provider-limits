@@ -9,7 +9,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
-import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.settings.ThemeMode
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.ui.monitorTime
@@ -210,7 +209,6 @@ class SingleMonitorWidgetTest {
         val monitor = WidgetMonitor(
             id = "codex",
             displayName = "Codex",
-            provider = Provider.Codex,
             status = MonitorStatus.Ok,
             severity = MonitorSeverity.Ok,
             fromCache = false,

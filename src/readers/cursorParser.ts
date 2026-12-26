@@ -264,7 +264,6 @@ export function normalizeCursorUsagePayload(raw: unknown): CursorUsage | null {
   if (!isRecord(raw)) return null;
   const planUsage = isRecord(raw.planUsage) ? raw.planUsage : null;
   const spendLimitUsage = isRecord(raw.spendLimitUsage) ? raw.spendLimitUsage : null;
-  if (raw.enabled === false && !planUsage && !spendLimitUsage) return null;
 
   let usedPercentCredits = capProviderPercent(planUsage?.totalPercentUsed);
   if (planUsage && planUsage.totalPercentUsed == null) {

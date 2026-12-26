@@ -12,8 +12,6 @@ import { PillsStatusBarRenderer } from "./statusBarPills.js";
 import type { StatusBarSectionRenderer } from "./statusBarRenderer.js";
 import { STYLE_CATALOG, type PanelStyle, type StatusBarStyle } from "./styleCatalog.js";
 
-export type { PanelStyle, StatusBarStyle } from "./styleCatalog.js";
-
 export interface PanelSectionHost {
   readonly createShell: (extraControls?: readonly St.Widget[]) => PanelShell;
 }

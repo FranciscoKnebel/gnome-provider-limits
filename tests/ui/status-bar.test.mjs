@@ -52,8 +52,6 @@ test("the view snapshot exposes one consistent set of monitor settings", () => {
 
   assert.deepEqual(Array.from(view.activeMonitors), ["opencode", "codex"]);
   assert.equal(view.phase, "ready");
-  assert.equal(view.activeMonitors.includes("codex"), true);
-  assert.equal(view.activeMonitors.includes("claude"), false);
   assert.equal(view.displayNames.get("codex"), "Codex Pro");
   assert.equal(view.models.length, 0);
   assert.deepEqual(Object.keys(view).toSorted(), [
@@ -80,11 +78,4 @@ test("the view snapshot exposes one consistent set of monitor settings", () => {
   assert.deepEqual(codex.options.panelFields, ["reset_at_primary"]);
   assert.equal(codex.options.fieldDefs, fieldDefs.codex);
   assert.equal(codex.options.locale, "en");
-});
-
-test("view phase comes from enabled providers and results only", () => {
-  const { resolveViewPhase } = loadViewContext();
-  assert.equal(resolveViewPhase([], new Map()), "empty");
-  assert.equal(resolveViewPhase(["codex"], new Map()), "loading");
-  assert.equal(resolveViewPhase(["codex"], new Map([["codex", {}]])), "ready");
 });

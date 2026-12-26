@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 export class AssertionError extends Error {
   constructor(message) {
     super(message);
@@ -29,30 +28,6 @@ export function assertDeepEqual(actual, expected, message) {
     throw new AssertionError(
       message ? `${message}: expected ${e}, got ${a}` : `expected ${e}, got ${a}`,
     );
-  }
-}
-
-export function assertThrows(fn, message) {
-  let threw = false;
-  try {
-    fn();
-  } catch (_e) {
-    threw = true;
-  }
-  if (!threw) {
-    throw new AssertionError(message || "expected function to throw");
-  }
-}
-
-export async function assertRejects(fn, message) {
-  let threw = false;
-  try {
-    await fn();
-  } catch (_e) {
-    threw = true;
-  }
-  if (!threw) {
-    throw new AssertionError(message || "expected function to reject");
   }
 }
 

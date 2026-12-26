@@ -50,7 +50,6 @@ export function createExpandAllControl(): ExpandAllControl {
   return { button, label };
 }
 
-/** Rebuilds the compact panel body from the canonical models and their facts. */
 export class CompactPanelSection extends PanelStyleSection {
   private _lastRefreshAt: number | null = null;
   private _lastView: MonitorViewContext;

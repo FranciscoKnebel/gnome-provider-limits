@@ -26,7 +26,6 @@ interface DetailRenderContext {
   readonly locale: string;
 }
 
-/** A FieldView plus only the geometry and reset text a radial gauge needs. */
 interface GaugeRenderItem {
   readonly view: FieldView;
   readonly geometry: RadialGaugeGeometry;
@@ -44,7 +43,6 @@ interface DetailRenderPlan {
   readonly lastUpdatedText: string | null;
 }
 
-/** Rebuilds radial gauges, bento tiles and callouts from the canonical model facts. */
 export class DetailRenderer {
   private readonly _host: DetailHost;
 

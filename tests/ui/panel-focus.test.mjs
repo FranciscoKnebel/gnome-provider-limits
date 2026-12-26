@@ -155,7 +155,6 @@ function loadOverview() {
       return Clutter.EVENT_STOP;
     },
     getActiveTab: () => activeTab,
-    getEnabledMonitors: () => ["codex", "claude"],
   };
   class StageActor extends Actor {
     constructor(props = {}) {
@@ -329,9 +328,6 @@ function loadCompact() {
     PopupMenu: { PopupMenuSection },
     phaseResult: () => ({ kind: "ready" }),
   });
-  const matrixPlan = load("src/ui/matrixPlan.ts", {
-    clampFillRatio: (value) => Math.min(1, Math.max(0, value ?? 0)),
-  });
   const { CompactPanelSection, createExpandAllControl } = load("src/ui/panelCompact.ts", {
     Clutter,
     St: { BoxLayout: StageActor, Label: StageActor, Widget: StageActor, Button: StageActor },
@@ -342,8 +338,6 @@ function loadCompact() {
     },
     ReaderStatus: { PARTIAL: "partial" },
     createErrorLabel: (text) => new Actor(stage, { text }),
-    clampFillRatio: (value) => Math.min(1, Math.max(0, value ?? 0)),
-    ...matrixPlan,
     PanelStyleSection,
     applyToneClass: () => {},
     emptyViewContext: () => ({ activeMonitors: [], models: [], t: (text) => text }),

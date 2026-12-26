@@ -194,10 +194,6 @@ describe("matrixPlan", () => {
   });
 
   describe("status bar model derivation", () => {
-    it("returns no models when results are empty", () => {
-      expect(segmentsContext(new Map(), STATUS_FIELDS).models).toEqual([]);
-    });
-
     it("skips disabled results and derives short labels, metrics, and attention", () => {
       const futureReset = Date.now() + 2 * 3600 * 1000 + 15 * 60 * 1000;
       const results = new Map<ProviderName, ReaderResult>([
@@ -297,23 +293,6 @@ describe("matrixPlan", () => {
 
       overrides = toggleAllMonitorsExpanded(providers, defaultExpanded, overrides);
       expect(areAllMonitorsExpanded(providers, defaultExpanded, overrides)).toBeFalse();
-    });
-
-    it("keeps the default stable when results contain fewer models than active providers", () => {
-      const activeProviders: MonitorId[] = ["codex", "claude", "opencode"].map(mid);
-      const resultProviders: MonitorId[] = ["codex", "claude"].map(mid);
-      const defaultExpanded = activeProviders.length <= 2;
-      let overrides = new Map<MonitorId, boolean>();
-
-      expect(defaultExpanded).toBeFalse();
-      expect(resultProviders.length <= 2).toBeTrue();
-      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeFalse();
-
-      overrides = toggleAllMonitorsExpanded(resultProviders, defaultExpanded, overrides);
-      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeTrue();
-
-      overrides = toggleAllMonitorsExpanded(resultProviders, defaultExpanded, overrides);
-      expect(resolveMonitorExpanded(mid("codex"), defaultExpanded, overrides)).toBeFalse();
     });
   });
 

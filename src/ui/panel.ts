@@ -7,9 +7,6 @@ import { resolvePanelStyle, type PanelStyle } from "./styleCatalog.js";
 import { STYLE_REGISTRY, type PanelStyleSpec } from "./styles.js";
 import type { MonitorViewContext } from "./viewContext.js";
 
-export type { PanelStyle } from "./styleCatalog.js";
-export type { PanelStyleSection } from "./panelShell.js";
-
 export class PanelWidget extends PopupMenu.PopupMenuSection {
   private readonly _settings: Gio.Settings;
   private readonly _openPreferences: () => void;

@@ -18,7 +18,6 @@ import com.franciscoknebel.providerlimits.R
 import com.franciscoknebel.providerlimits.data.pairing.PairedServer
 import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
-import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.ui.message
 import com.franciscoknebel.providerlimits.ui.monitorTime
@@ -35,7 +34,6 @@ class MonitorListWidgetTest {
         WidgetMonitor(
             id = "monitor-$index",
             displayName = "Monitor $index",
-            provider = Provider.Codex,
             status = MonitorStatus.Ok,
             severity = MonitorSeverity.Ok,
             fromCache = false,

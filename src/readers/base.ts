@@ -27,7 +27,6 @@ export enum FieldStatus {
   ERROR = "error",
 }
 
-/** Full typed names for the two fields of a used/remaining percent pair. */
 export interface PercentFieldNames<P extends ProviderName> {
   readonly used: FieldName<P>;
   readonly remaining: FieldName<P>;

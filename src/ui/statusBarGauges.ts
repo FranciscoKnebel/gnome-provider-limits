@@ -9,7 +9,6 @@ import { statusGaugesMessages } from "./viewMessages.js";
 
 const MICRO_GAUGE_SIZE = 14;
 
-/** Rebuilds the micro-gauge status bar from one freshly derived view. */
 export class GaugesStatusBarRenderer extends StatusBarRenderer {
   protected override renderView(context: MonitorViewContext): void {
     if (

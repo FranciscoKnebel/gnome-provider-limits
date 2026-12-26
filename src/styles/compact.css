@@ -199,12 +199,3 @@
 .provider-limits-row-error {
   font-size: 0.8em;
 }
-
-.provider-limits-empty-row {
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-
-.provider-limits-empty-label {
-  font-size: 0.88em;
-}

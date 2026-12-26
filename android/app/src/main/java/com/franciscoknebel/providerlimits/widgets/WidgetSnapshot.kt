@@ -5,7 +5,6 @@ import com.franciscoknebel.providerlimits.data.remote.FieldStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSeverity
 import com.franciscoknebel.providerlimits.data.remote.MonitorStatus
 import com.franciscoknebel.providerlimits.data.remote.MonitorSummary
-import com.franciscoknebel.providerlimits.data.remote.Provider
 import com.franciscoknebel.providerlimits.data.snapshot.SnapshotProblem
 import com.franciscoknebel.providerlimits.data.snapshot.StoredUsage
 import com.franciscoknebel.providerlimits.data.snapshot.untilServerReset
@@ -29,7 +28,6 @@ internal sealed interface WidgetSnapshot {
 internal data class WidgetMonitor(
     val id: String,
     val displayName: String,
-    val provider: Provider,
     val status: MonitorStatus,
     val severity: MonitorSeverity?,
     val fromCache: Boolean,
@@ -59,7 +57,6 @@ internal fun widgetSnapshot(
             WidgetMonitor(
                 id,
                 monitor.displayName,
-                monitor.provider,
                 monitor.status,
                 monitor.health?.severity,
                 monitor.fromCache,

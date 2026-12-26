@@ -92,24 +92,6 @@ async function runPython(script, args) {
 export async function run() {
   const results = [];
   const { querySqlite, clearSqliteCache } = await import("../../dist/helpers/sqlite.js");
-  const exportChecks = [
-    [
-      "querySqlite is exported",
-      () => assert(typeof querySqlite === "function", "querySqlite should be a function"),
-    ],
-    [
-      "clearSqliteCache is exported",
-      () => assert(typeof clearSqliteCache === "function", "clearSqliteCache should be a function"),
-    ],
-  ];
-  for (const [name, check] of exportChecks) {
-    try {
-      check();
-      results.push({ name, passed: true });
-    } catch (e) {
-      results.push({ name, passed: false, error: String(e) });
-    }
-  }
 
   // Test: integration with a real sqlite database via python3
   try {

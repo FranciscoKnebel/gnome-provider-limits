@@ -10,7 +10,6 @@ import {
   type SpinnerPresentation,
 } from "./viewMessages.js";
 
-/** The lifecycle every status bar section renderer implements. */
 export interface StatusBarSectionRenderer {
   render(context: MonitorViewContext): void;
   dispose(): void;

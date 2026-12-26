@@ -7,7 +7,6 @@ import { buildStatusSegment } from "./statusBarSegments.js";
 import type { MonitorViewContext } from "./viewContext.js";
 import { statusCompactMessages } from "./viewMessages.js";
 
-/** Rebuilds the compact status bar from one freshly derived view. */
 export class CompactStatusBarRenderer extends StatusBarRenderer {
   protected override renderView(context: MonitorViewContext): void {
     if (

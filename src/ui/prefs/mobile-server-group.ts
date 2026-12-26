@@ -61,7 +61,6 @@ export class MobileServerGroup {
       upper: 65535,
       step_increment: 1,
       page_increment: 100,
-      value: _settings.get_int("mobile-port"),
     });
     const port = new Adw.SpinRow({ title: _("Port"), adjustment });
     bindSetting(_settings, "mobile-port", adjustment, "value", this._bindings);

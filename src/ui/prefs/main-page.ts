@@ -58,7 +58,6 @@ export const ProviderLimitsPreferencesPage = GObject.registerClass(
     declare _settings: Gio.Settings;
     declare _languages: LanguageEntry[];
     declare _settingsChangedIds: number[];
-    declare _destroyCallbacks: (() => void)[];
     declare _bindings: SettingsBinding[];
 
     override _init(settings: Gio.Settings, languages: LanguageEntry[]) {
@@ -70,7 +69,6 @@ export const ProviderLimitsPreferencesPage = GObject.registerClass(
       this._settings = settings;
       this._languages = languages;
       this._settingsChangedIds = [];
-      this._destroyCallbacks = [];
       this._bindings = [];
       this.connect("destroy", () => this.cleanup());
       this.add(this._buildRefreshGroup());
@@ -83,9 +81,6 @@ export const ProviderLimitsPreferencesPage = GObject.registerClass(
         this._settings.disconnect(id);
       }
       this._settingsChangedIds = [];
-
-      for (const destroy of this._destroyCallbacks) destroy();
-      this._destroyCallbacks = [];
 
       unbindSettings(this._bindings);
     }
@@ -238,7 +233,6 @@ export const ProviderLimitsPreferencesPage = GObject.registerClass(
         upper,
         step_increment: step,
         page_increment: step * 10,
-        value: this._settings.get_int(key),
       });
 
       const row = new Adw.SpinRow({

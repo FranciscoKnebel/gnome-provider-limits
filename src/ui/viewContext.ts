@@ -30,7 +30,6 @@ export interface MonitorViewContext {
   readonly t: (text: string) => string;
 }
 
-/** Empty when nothing is enabled, loading until results arrive, ready otherwise. */
 export function resolveViewPhase(
   activeMonitors: readonly MonitorId[],
   results: ReadonlyMap<MonitorId, ReaderResult>,
@@ -67,7 +66,6 @@ export function emptyViewContext(locale: string, t: (text: string) => string): M
   };
 }
 
-/** Project the canonical view onto the status-bar zone only. */
 export function statusBarView(view: MonitorViewContext): MonitorViewContext {
   const activeMonitors = view.activeMonitors.filter((id) => {
     const visibility = view.visibility.get(id);
@@ -85,7 +83,6 @@ export function statusBarView(view: MonitorViewContext): MonitorViewContext {
   return { ...view, phase, activeMonitors, results, models };
 }
 
-/** Build the one canonical context from monitors, readers and fresh results. */
 export function viewContextFor(
   monitors: ReadonlyMap<MonitorId, MonitorConfig>,
   readers: ReadonlyMap<MonitorId, BaseReader>,

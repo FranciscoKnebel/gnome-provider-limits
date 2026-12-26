@@ -90,8 +90,6 @@ export interface MonitorsResponse extends SnapshotMetadata {
   readonly monitors: readonly MonitorSummary[];
 }
 
-export type UsageResponse = MonitorsResponse;
-
 export interface MonitorResponse extends SnapshotMetadata {
   readonly monitor: MonitorDetail;
 }

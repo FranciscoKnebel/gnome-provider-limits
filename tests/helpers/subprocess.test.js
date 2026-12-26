@@ -51,15 +51,6 @@ export async function run() {
     results.push({ name: "SubprocessTimeoutError constructor", passed: false, error: String(e) });
   }
 
-  // Test 3: runSubprocess is exported
-  try {
-    assert(typeof runSubprocess === "function", "runSubprocess should be a function");
-    results.push({ name: "runSubprocess is exported", passed: true });
-  } catch (e) {
-    results.push({ name: "runSubprocess is exported", passed: false, error: String(e) });
-  }
-
-  // Test 4: env options are passed to the child
   try {
     const result = await runSubprocess(["sh", "-c", "printf '%s' \"$PROBE_VAR\""], {
       env: { PROBE_VAR: "env-ok" },
@@ -76,7 +67,6 @@ export async function run() {
     });
   }
 
-  // Test 5: an exec failure reports the wrapper's actual exit code
   try {
     let failure = null;
     try {
@@ -159,7 +149,6 @@ export async function run() {
     results.push({ name: "runSubprocess reports non-zero exit", passed: true });
   }
 
-  // Test 7: a cancelled cancellable aborts the call promptly
   try {
     const cancellable = new Gio.Cancellable();
     const promise = runSubprocess(["sh", "-c", "sleep 10"], {
@@ -186,7 +175,6 @@ export async function run() {
     results.push({ name: "runSubprocess aborts on cancellable", passed: false, error: String(e) });
   }
 
-  // Test 8: timeout is classified and keeps partial stdout
   try {
     const startedAt = Date.now();
     let timedOut = false;

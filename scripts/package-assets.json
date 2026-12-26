@@ -1,6 +1,5 @@
 {
   "resetDirectories": ["dist/icons", "dist/po", "dist/schemas", "dist/src"],
-  "createDirectories": ["dist/schemas"],
   "copy": [
     {
       "source": "src/metadata.json",

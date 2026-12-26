@@ -31,7 +31,6 @@ export interface OverviewHost {
   selectTab(tab: CockpitTab, focusTabButton?: boolean): void;
   handleArrowNavigation(event: Clutter.Event): boolean;
   getActiveTab(): CockpitTab;
-  getEnabledMonitors(): readonly MonitorId[];
 }
 
 interface TabBarContext {
@@ -41,7 +40,6 @@ interface TabBarContext {
   readonly activeTab: CockpitTab;
 }
 
-/** Rebuilds the tab bar from one freshly derived context. */
 class TabBarRenderer {
   private readonly _buttons = new Map<CockpitTab, St.Button>();
 
@@ -122,7 +120,6 @@ interface OverviewRowsContext {
   readonly displayNames: ReadonlyMap<MonitorId, string>;
 }
 
-/** Rebuilds the overview body rows and their mini bars from canonical models. */
 class OverviewRowsRenderer {
   private _focusedMonitor: MonitorId | null = null;
 
@@ -256,7 +253,6 @@ class OverviewRowsRenderer {
   }
 }
 
-/** Tab bar, overview rows and mini bars for the gauges panel style. */
 export class OverviewRenderer {
   private readonly _host: OverviewHost;
   private readonly _tabHeaderRow: PopupMenu.PopupBaseMenuItem;

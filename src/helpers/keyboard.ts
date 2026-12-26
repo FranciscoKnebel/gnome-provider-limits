@@ -13,7 +13,6 @@ export interface ActivationBinding {
   readonly onOtherKey?: (event: Clutter.Event) => boolean;
 }
 
-/** True for the Enter and Space keys used to activate focused actors. */
 export function isActivationKey(symbol: number): boolean {
   return (
     symbol === Clutter.KEY_Return || symbol === Clutter.KEY_KP_Enter || symbol === Clutter.KEY_space

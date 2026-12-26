@@ -322,14 +322,12 @@ export const MonitorExpanderRow = GObject.registerClass(
 
       const displayNameRow = new Adw.EntryRow({
         title: _("Display name"),
-        text: this._settings.get_string("display-name") ?? "",
       });
       bindSetting(this._settings, "display-name", displayNameRow, "text", this._bindings);
       this.add_row(displayNameRow);
 
       const shortNameRow = new Adw.EntryRow({
         title: _("Short display name"),
-        text: this._settings.get_string("display-name-short") ?? "",
       });
       bindSetting(this._settings, "display-name-short", shortNameRow, "text", this._bindings);
       this.add_row(shortNameRow);
@@ -338,7 +336,6 @@ export const MonitorExpanderRow = GObject.registerClass(
       if (meta.authPath) {
         const authRow = new Adw.EntryRow({
           title: _("Authentication file"),
-          text: this._settings.get_string("auth-path") ?? "",
         });
         authRow.add_suffix(
           new Gtk.Label({
@@ -352,7 +349,6 @@ export const MonitorExpanderRow = GObject.registerClass(
       if (meta.stateDir) {
         const stateRow = new Adw.EntryRow({
           title: _("State directory"),
-          text: this._settings.get_string("state-dir") ?? "",
         });
         stateRow.add_suffix(
           new Gtk.Label({ label: stateDirectoryHint(this._provider), wrap: true }),
@@ -364,7 +360,6 @@ export const MonitorExpanderRow = GObject.registerClass(
       if (meta.cliPath) {
         const cliRow = new Adw.EntryRow({
           title: _("CLI path"),
-          text: this._settings.get_string("cli-path") ?? "",
         });
         if (this._provider === "google") {
           cliRow.add_suffix(

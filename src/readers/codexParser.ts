@@ -123,7 +123,6 @@ function balancedJsonEnd(text: string, start: number): number | null {
     else if (char === "}") {
       depth--;
       if (depth === 0) return i;
-      if (depth < 0) return null;
     }
   }
   return null;

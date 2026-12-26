@@ -40,7 +40,6 @@ function bannerStyleClass(kind: BannerKind): string {
     : "pl-diagnostic-banner pl-banner-error";
 }
 
-/** Rebuilds the cards panel body from the canonical models and their facts. */
 export class CardsPanelSection extends PanelStyleSection {
   private _running = false;
 

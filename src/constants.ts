@@ -1,7 +1,6 @@
 export const PROVIDER_NAMES = ["codex", "claude", "opencode", "grok", "cursor", "google"] as const;
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
-/** Build a complete record for every provider from the canonical name list. */
 export function providerRecord<T>(make: (provider: ProviderName) => T): Record<ProviderName, T> {
   return {
     codex: make("codex"),

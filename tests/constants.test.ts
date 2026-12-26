@@ -60,9 +60,4 @@ describe("constants", () => {
   it("has the correct gettext domain", () => {
     expect(GETTEXT_DOMAIN).toBe("gnome-provider-limits");
   });
-
-  it("PROVIDER_NAMES is readonly", () => {
-    const names: readonly string[] = PROVIDER_NAMES;
-    expect(names).toHaveSize(6);
-  });
 });

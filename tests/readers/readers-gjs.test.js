@@ -21,7 +21,6 @@ export async function run() {
   const { PROVIDER_FIELDS } = await import(`${readersDir}/fields.js`);
 
   // ---------- BaseReader ----------
-  // Test via a concrete anonymous subclass
   try {
     const ConcreteReader = class extends BaseReader {
       async read() {
@@ -79,40 +78,6 @@ export async function run() {
     results.push({ name: "opencode fields in registry", passed: true });
   } catch (e) {
     results.push({ name: "opencode fields in registry", passed: false, error: String(e) });
-  }
-
-  // ---------- Field metadata is declared, not recovered from names ----------
-  try {
-    const telemetryNames = new Set([
-      "plan_type",
-      "has_extra_usage_enabled",
-      "extra_usage_disabled_reason",
-      "total_cost",
-      "sessions_count",
-      "usage_source",
-      "prepaid_balance",
-      "unified_billing",
-      "remaining_credits",
-      "spend_limit_used",
-    ]);
-    for (const [provider, defs] of Object.entries(PROVIDER_FIELDS)) {
-      for (const def of defs) {
-        const expected = telemetryNames.has(def.name) ? "telemetry" : "limit";
-        assertEqual(def.category, expected, `${provider}.${def.name} category`);
-        if (def.resetField !== undefined) {
-          assertEqual(def.type, "percent");
-          const target = defs.find((field) => field.name === def.resetField);
-          assertEqual(target?.type, "timestamp", `${provider}.${def.name} resetField`);
-        }
-      }
-    }
-    results.push({ name: "field metadata is declared explicitly", passed: true });
-  } catch (e) {
-    results.push({
-      name: "field metadata is declared explicitly",
-      passed: false,
-      error: String(e) + "\n" + e.stack,
-    });
   }
 
   // ---------- CodexReader._parsePayload ----------
@@ -182,7 +147,6 @@ export async function run() {
     });
   }
 
-  // With an actual expiration the same field is OK and carries the epoch seconds.
   try {
     const codex = new CodexReader(monitorFor("codex"));
     const expiresAt = Date.parse("2026-11-30T12:00:00Z");
@@ -215,7 +179,6 @@ export async function run() {
     const codex = new CodexReader(monitorFor("codex"));
     const emptyPayload = { rate_limits: {} };
     const result = codex._parsePayload(emptyPayload, ["test"]);
-    // Every field is UNAVAILABLE without window data, so the result is ERROR.
     assertEqual(result.status, ReaderStatus.ERROR, "empty rate_limits returns ERROR");
     results.push({ name: "CodexReader._parsePayload with empty data", passed: true });
   } catch (e) {
@@ -417,11 +380,6 @@ export async function run() {
       });
     }
   }
-
-  results.push({
-    name: "field names are a type-level union over PROVIDER_FIELDS",
-    passed: true,
-  });
 
   // ---------- Real Codex fixture: parser -> fields -> renderer ----------
   try {

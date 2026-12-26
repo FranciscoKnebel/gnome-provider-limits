@@ -50,7 +50,6 @@ for (const phase of ["auth", "billing", "settings"])
     };
     const ScopedReader = makeScopedReader(HttpClient);
     const { GrokReader: K } = load("src/readers/grok.ts", {
-      GROK_FIELDS: [],
       ScopedReader,
       Gio: {
         ...gio,
@@ -67,14 +66,9 @@ for (const phase of ["auth", "billing", "settings"])
       GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
       resolveAuthFilePath: (monitor, _home, _envPath, fallback) => monitor.authPath || fallback,
       resolveGrokAuthPath: (_env, home) => `${home}/.grok/auth.json`,
-      monitorSource: (monitor) => ({
-        stateDir: monitor.stateDir ?? null,
-        authPath: monitor.authPath ?? null,
-      }),
       parseGrokAuth: () => ({ token: "synthetic" }),
       normalizeGrokUsagePayload: () => ({ usedPercent: 1 }),
       logWarn() {},
-      _: (s) => s,
       TokenError: MockTokenError,
     });
     const reader = new K();
@@ -122,7 +116,6 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
     };
     const ScopedReader = makeScopedReader(HttpClient);
     const { CursorReader: K } = load("src/readers/cursor.ts", {
-      CURSOR_FIELDS: [],
       ScopedReader,
       Gio: {
         ...gio,
@@ -137,13 +130,11 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
         },
       },
       GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
-      resolveAuthFilePath: (monitor, _home, _envPath, fallback) => monitor.authPath || fallback,
       monitorSource: (monitor) => ({
         stateDir: monitor.stateDir ?? null,
         authPath: monitor.authPath ?? null,
       }),
       CURSOR_BACKEND_URL: "https://api2.cursor.sh",
-      expandHomePath: (p) => p,
       resolveCursorAuthPaths: () => ["/synthetic/auth.json"],
       parseCursorAuth: () => ({ accessToken: null, apiKey: "synthetic-key" }),
       parseCursorAuthFile: () => ({
@@ -157,7 +148,6 @@ for (const phase of ["auth", "exchange", "usage", "plan"])
       parseCursorPlanInfo: () => ({ planName: "Pro", resetAt: null }),
       FieldStatus: { OK: "ok", UNAVAILABLE: "unavailable", NOT_APPLICABLE: "not_applicable" },
       logWarn() {},
-      _: (s) => s,
       TokenError: MockTokenError,
     });
     const reader = new K();

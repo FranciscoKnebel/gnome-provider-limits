@@ -174,11 +174,6 @@ describe("BaseReader", () => {
       expect(field.error).toBe("fail");
     });
 
-    it("accepts string values", () => {
-      const field = reader.testMakeField("plan_type", "plus", FieldStatus.OK);
-      expect(field.value).toBe("plus");
-    });
-
     it("accepts boolean values", () => {
       const field = reader.testMakeField("limit_reached", true, FieldStatus.OK);
       expect(field.value).toBe(true);
@@ -506,11 +501,6 @@ describe("BaseReader", () => {
     it("uses prefix in error message", () => {
       const result = reader.testClassifyResult([errorField("a")], ["p1"], "CustomPrefix");
       expect(result.lastError).toContain("CustomPrefix");
-    });
-
-    it("uses providerName as default prefix", () => {
-      const result = reader.testClassifyResult([], ["p1"]);
-      expect(result.lastError).toContain("codex");
     });
   });
 

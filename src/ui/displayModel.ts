@@ -70,7 +70,6 @@ export interface ProviderDisplayFacts {
   readonly lastUpdatedText: string | null;
 }
 
-/** Everything deriveDisplayModel needs, with no surrounding provider context. */
 export interface DisplayModelOptions {
   readonly fieldDefs: readonly FieldDef[];
   readonly statusFields: readonly string[];
@@ -93,7 +92,6 @@ export interface ClassifiedPanelViews {
   readonly telemetry: ClassifiedPanelViewGroup;
 }
 
-/** The one panel classification shared by cards, gauges and matrix rows. */
 interface MutableClassifiedGroup {
   progress: FieldView[];
   keyValue: FieldView[];
@@ -224,7 +222,6 @@ function deriveDisplayFacts(
   };
 }
 
-/** Assemble one monitor's display envelope from explicit options, no fake context. */
 export function deriveDisplayModel(
   monitorId: MonitorId,
   provider: ProviderName,
