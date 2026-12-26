@@ -262,11 +262,9 @@ class SnapshotRepository(
                 else -> WidgetRefreshResult.Completed
             }
         }
-        val usage = if (snapshot.response.monitors.isEmpty()) UsageState.Empty(snapshot)
-            else UsageState.Ready(snapshot)
         mutableState.update { current ->
             current.copy(
-                usage = usage,
+                usage = fresh(snapshot),
                 detail = current.detail?.let { detail ->
                     val summary = snapshot.response.monitors.firstOrNull { it.id == detail.monitorId }
                     when {
@@ -394,17 +392,12 @@ class SnapshotRepository(
     }
 
     private suspend fun removeHiddenMonitor(session: Session, id: String) {
-        val usage = mutableState.value.usage
-        val previous = usage.snapshot ?: return
-        val visible = previous.response.monitors.filterNot { it.id == id }
-        if (visible.size == previous.response.monitors.size) return
-        val filtered = previous.copy(response = previous.response.copy(monitors = visible), etag = null)
-        val next = when {
-            usage is UsageState.Stale -> usage.copy(snapshot = filtered)
-            visible.isEmpty() -> UsageState.Empty(filtered)
-            else -> UsageState.Ready(filtered)
+        mutableState.update { current ->
+            val usage = current.usage
+            val filtered = usage.snapshot?.withoutMonitorIfPresent(id) ?: return
+            val next = if (usage is UsageState.Stale) usage.copy(snapshot = filtered) else fresh(filtered)
+            current.copy(usage = next)
         }
-        mutableState.update { it.copy(usage = next) }
         withContext(NonCancellable) {
             if (cacheOrNull { cache.removeMonitor(session.identity, id) } == null) cacheOrNull { cache.clear() }
             onUsageChanged()
@@ -481,6 +474,9 @@ class SnapshotRepository(
     ) = withContext(NonCancellable) {
         cacheOrNull { cache.markFailure(session.identity, problem, retryUntil) }
     }
+
+    private fun fresh(snapshot: UsageSnapshot): UsageState =
+        if (snapshot.response.monitors.isEmpty()) UsageState.Empty(snapshot) else UsageState.Ready(snapshot)
 
     private fun stale(snapshot: UsageSnapshot, problem: SnapshotProblem? = null): UsageState.Stale =
         UsageState.Stale(snapshot, snapshot.ageAt(clock.wallTime()), problem)

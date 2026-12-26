@@ -22,6 +22,33 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SnapshotRefreshTest {
     @Test
+    fun closingDetailDuringRemovalStillStoresTheEmptySnapshotBeforeRedrawingWidgets() = runTest {
+        val h = SnapshotHarness(this)
+        val monitor = usage.monitors.first()
+        h.api.result = ApiResult.Success(usage.copy(monitors = listOf(monitor)), SnapshotHarness.firstTag)
+        h.api.detailOverride = { ApiResult.Failure(ApiFailure.Http(404, HttpFailureKind.NotFound, null, null)) }
+        h.repository.setVisible(true)
+        runCurrent()
+
+        val finish = CompletableDeferred<Unit>()
+        h.cache.beforeRemove = { finish.await() }
+        h.repository.selectMonitor(monitor.id)
+        runCurrent()
+        h.repository.selectMonitor(null)
+        runCurrent()
+        val redrawsBeforeRemoval = h.widgetRedraws
+        finish.complete(Unit)
+        runCurrent()
+
+        val empty = h.state.usage as UsageState.Empty
+        assertTrue(empty.snapshot.response.monitors.isEmpty())
+        assertNull(empty.snapshot.etag)
+        assertEquals(empty.snapshot, h.cache.entry?.second)
+        assertEquals(1, redrawsBeforeRemoval)
+        assertEquals(2, h.widgetRedraws)
+    }
+
+    @Test
     fun cancelledWorkerRedrawsOnlyAfterTheFilteredSnapshotIsStored() = runTest {
         val h = SnapshotHarness(this)
         assertEquals(WidgetRefreshResult.Read, h.repository.refreshForWidget())

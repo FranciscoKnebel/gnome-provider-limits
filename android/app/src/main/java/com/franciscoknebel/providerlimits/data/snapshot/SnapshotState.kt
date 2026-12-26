@@ -77,6 +77,12 @@ data class UsageSnapshot(
 
     fun untilReset(resetAt: Long, localTime: Long): Long =
         untilServerReset(resetAt, localTime, clockSkewMillis)
+
+    internal fun withoutMonitorIfPresent(id: String): UsageSnapshot? {
+        val remaining = response.monitors.filterNot { it.id == id }
+        if (remaining.size == response.monitors.size) return null
+        return copy(response = response.copy(monitors = remaining), etag = null)
+    }
 }
 
 internal fun untilServerReset(resetAt: Long, localTime: Long, clockSkewMillis: Long): Long =

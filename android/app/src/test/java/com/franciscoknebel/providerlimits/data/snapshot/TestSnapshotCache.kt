@@ -5,6 +5,7 @@ internal class TestSnapshotCache : SnapshotCache {
     var failure: Pair<SnapshotIdentity, StoredUsage>? = null
     var beforeSave: suspend () -> Unit = {}
     var beforeFailure: suspend () -> Unit = {}
+    var beforeRemove: suspend () -> Unit = {}
     var beforeClear: suspend () -> Unit = {}
 
     override suspend fun loadState(identity: SnapshotIdentity): StoredUsage {
@@ -33,9 +34,9 @@ internal class TestSnapshotCache : SnapshotCache {
     }
 
     override suspend fun removeMonitor(identity: SnapshotIdentity, id: String) {
-        val previous = loadState(identity).snapshot ?: return
-        val response = previous.response
-        entry = identity to previous.copy(response = response.copy(monitors = response.monitors.filterNot { it.id == id }), etag = null)
+        beforeRemove()
+        val filtered = readState(identity).snapshot?.withoutMonitorIfPresent(id) ?: return
+        entry = identity to filtered
     }
 
     override suspend fun clear() {
