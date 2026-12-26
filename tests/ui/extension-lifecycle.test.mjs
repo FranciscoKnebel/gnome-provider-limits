@@ -127,7 +127,6 @@ test("stable Refresh updates visible timestamps/countdowns while Panel is open",
   await i.refresh();
   at = 200;
   await i.refresh();
-  assert.equal(i._refresh.stableReads, 1);
   assert.equal(calls.filter(([name]) => name === "panel").length, 2);
   assert.equal(calls.filter(([name]) => name === "status").length, 2);
   assert.equal(i._refresh.results.get("codex").lastUpdated, 200);

@@ -15,7 +15,6 @@ import { logError } from "./helpers/log.js";
 import { type AnyMonitorConfig, type MonitorId } from "./helpers/monitor-identity.js";
 import { MonitorStore } from "./helpers/monitor-store.js";
 import { RefreshCoordinator } from "./helpers/refresh-coordinator.js";
-import { currentRefreshInterval } from "./helpers/refresh.js";
 import { clearSqliteCache } from "./helpers/sqlite.js";
 import type { BaseReader } from "./readers/base.js";
 import { ClaudeReader } from "./readers/claude.js";
@@ -308,12 +307,11 @@ export const ProviderLimitsIndicator = GObject.registerClass(
     }
 
     private _getCurrentInterval(): number {
-      return currentRefreshInterval(
-        this._refresh.stableReads,
-        this._settings.get_int("refresh-stable-reads-threshold"),
-        this._settings.get_int("refresh-short-interval-seconds"),
-        this._settings.get_int("refresh-long-interval-seconds"),
-      );
+      return this._refresh.currentInterval({
+        shortSeconds: this._settings.get_int("refresh-short-interval-seconds"),
+        longSeconds: this._settings.get_int("refresh-long-interval-seconds"),
+        stableReadsThreshold: this._settings.get_int("refresh-stable-reads-threshold"),
+      });
     }
 
     private _restartRefreshTimer(): void {
