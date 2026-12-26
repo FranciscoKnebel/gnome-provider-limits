@@ -35,9 +35,7 @@ export class GSettingsDevices implements DevicePersistence {
   }
 
   ids(): string[] {
-    return [
-      ...new Set(this._settings.get_strv(ORDER).filter((id) => GLib.uuid_string_is_valid(id))),
-    ].filter((id) => this.read(id) !== null);
+    return [...new Set(this._settings.get_strv(ORDER))].filter((id) => this.read(id) !== null);
   }
 
   maintainOrder(): () => void {

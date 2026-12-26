@@ -59,8 +59,8 @@ The installed Shell returned the following results through curl.
 
 Revalidating `/usage` with its `ETag` returned 304. A POST to
 `/api/v1/refresh` returned 404. The GJS suite exercised the read-only routes
-against a snapshot with a Provider Refresh counter and verified that the
-counter did not advance.
+against a fixed snapshot. Separate Node tests count calls to stub Readers
+while the extension supplies snapshots to the Mobile controller.
 
 The isolated Shell's captured output contained none of the sampled Pairing
 Codes or Mobile Device Tokens. The GJS log probe captures requests with

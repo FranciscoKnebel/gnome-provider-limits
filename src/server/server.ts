@@ -109,7 +109,7 @@ export class RemoteApiServer {
     this._server = null;
     this._port = null;
     server?.disconnect();
-    for (const message of this._requests.keys()) this._close(message);
+    for (const message of this._requests.keys()) this._finish(message, "stopped");
   }
 
   private _track(message: Soup.ServerMessage): void {
@@ -118,7 +118,7 @@ export class RemoteApiServer {
       return;
     }
     const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._timeoutMs, () => {
-      this._close(message, true);
+      this._finish(message, "timeout");
       return GLib.SOURCE_REMOVE;
     });
     this._requests.set(message, {
@@ -129,21 +129,16 @@ export class RemoteApiServer {
     });
   }
 
-  private _finish(message: Soup.ServerMessage): void {
+  private _finish(
+    message: Soup.ServerMessage,
+    reason: "finished" | "stopped" | "timeout" = "finished",
+  ): void {
     const state = this._requests.get(message);
     if (!state) return;
     this._requests.delete(message);
-    GLib.Source.remove(state.timeoutId);
-    this._log(state, state.status ?? message.get_status());
-  }
-
-  private _close(message: Soup.ServerMessage, timedOut = false): void {
-    const state = this._requests.get(message);
-    if (!state) return;
-    this._requests.delete(message);
-    if (!timedOut) GLib.Source.remove(state.timeoutId);
-    this._log(state, timedOut ? 408 : (state.status ?? message.get_status()));
-    closeConnection(message);
+    if (reason !== "timeout") GLib.Source.remove(state.timeoutId);
+    this._log(state, reason === "timeout" ? 408 : (state.status ?? message.get_status()));
+    if (reason !== "finished") closeConnection(message);
   }
 
   private _log(state: RequestState, status: number): void {

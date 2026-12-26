@@ -6,11 +6,10 @@ import { DEVICE_LIMIT } from "../../dist/server/device-store.js";
 import { credentialCrypto } from "../../dist/server/gjs-credentials.js";
 import { matchRoute } from "../../dist/server/router.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
-import { remoteFixture } from "./remote-fixture.js";
+import { IDENTITY, remoteTests } from "./remote-fixture.js";
 
 const PAIR = "/api/v1/pair";
 const INFO = "/api/v1/info";
-const IDENTITY = { deviceName: "Example phone", platform: "android", appVersion: "1.0.0" };
 
 function assertError(response, status, code) {
   assertEqual(response.status, status);
@@ -25,27 +24,7 @@ function assertUnauthorized(response) {
 }
 
 export async function run() {
-  const results = [];
-  const test = async (name, body) => {
-    let fixture;
-    try {
-      fixture = remoteFixture();
-      const { http } = fixture;
-      const pair = (code, metadata = IDENTITY, headers) =>
-        http({
-          method: "POST",
-          path: PAIR,
-          headers,
-          body: JSON.stringify({ code, ...metadata }),
-        });
-      await body({ ...fixture, pair });
-      results.push({ name, passed: true });
-    } catch (error) {
-      results.push({ name, passed: false, error: String(error) });
-    } finally {
-      fixture?.close();
-    }
-  };
+  const { results, test } = remoteTests();
 
   const [, bytes] = GLib.file_get_contents("tests/fixtures/server/request-constraints.json");
   const cases = JSON.parse(new TextDecoder().decode(bytes));
@@ -169,7 +148,7 @@ export async function run() {
     const expired = createCredential(credentialCrypto);
     handoff.write({ code: expired, expiresAt: Date.now() - 10, address: "http://192.0.2.5:47821" });
     assertError(await pair(expired), 410, "pairing_code_expired");
-    assertEqual(handoff.read().code, "");
+    assertEqual(handoff.read().code.length, 0);
     assertEqual(handoff.read().expiresAt, 0);
     assertEqual(handoff.read().address, "");
     const code = issueQr();

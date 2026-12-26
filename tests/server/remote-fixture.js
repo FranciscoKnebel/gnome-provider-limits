@@ -1,7 +1,5 @@
-import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { SCHEMA_ID } from "../../dist/constants.js";
 import { PROVIDER_FIELDS } from "../../dist/readers/fields.js";
 import { RemoteApiController } from "../../dist/server/controller.js";
 import { DeviceStore } from "../../dist/server/device-store.js";
@@ -10,14 +8,12 @@ import { GSettingsDevices } from "../../dist/server/gsettings-devices.js";
 import { GSettingsPairingHandoff } from "../../dist/server/mobile-settings.js";
 import { createPairingHandoff } from "../../dist/server/pairing.js";
 import { RemoteApiServer } from "../../dist/server/server.js";
-import { assert, assertEqual } from "../helpers/assert.js";
+import { assert, assertEqual, collectResults } from "../helpers/assert.js";
+import { memorySettings, ROOT } from "./memory-settings.js";
 import { request } from "./remote-http.js";
 
-const ROOT = GLib.path_get_dirname(
-  GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0])),
-);
-
 export const TEST_EXTENSION_VERSION = "0.4.5";
+export const IDENTITY = { deviceName: "Example phone", platform: "android", appVersion: "1.0.0" };
 const EMPTY_SNAPSHOT = {
   monitors: new Map(),
   results: new Map(),
@@ -34,16 +30,10 @@ class LoopbackRemoteApiServer extends RemoteApiServer {
 }
 
 export function remoteFixture(readSnapshot = (now) => ({ ...EMPTY_SNAPSHOT, serverTime: now })) {
-  GLib.setenv("GSETTINGS_BACKEND", "memory", true);
   const extensionPath = `${ROOT}/src`;
-  const source = Gio.SettingsSchemaSource.new_from_directory(
-    `${extensionPath}/schemas`,
-    null,
-    false,
-  );
-  const schema = source.lookup(SCHEMA_ID, false);
-  const settings = new Gio.Settings({ settings_schema: schema });
-  const prefs = new Gio.Settings({ settings_schema: schema });
+  const { createSettings } = memorySettings();
+  const settings = createSettings();
+  const prefs = createSettings();
   const handoff = new GSettingsPairingHandoff(prefs);
   const persistence = new GSettingsDevices(prefs, extensionPath);
   const devices = new DeviceStore(persistence, credentialCrypto, () => GLib.uuid_string_random());
@@ -69,6 +59,7 @@ export function remoteFixture(readSnapshot = (now) => ({ ...EMPTY_SNAPSHOT, serv
     prefs.set_boolean("mobile-server-enabled", true);
     controller.start();
     assertEqual(prefs.get_string("mobile-server-status"), "listening");
+    const http = (options) => request(listener, options);
     return {
       settings,
       prefs,
@@ -83,11 +74,33 @@ export function remoteFixture(readSnapshot = (now) => ({ ...EMPTY_SNAPSHOT, serv
         return pending.code;
       },
       devices,
-      http: (options) => request(listener, options),
+      http,
+      pair: (code, metadata = IDENTITY, headers) =>
+        http({
+          method: "POST",
+          path: "/api/v1/pair",
+          headers,
+          body: JSON.stringify({ code, ...metadata }),
+        }),
       close,
     };
   } catch (error) {
     close();
     throw error;
   }
+}
+
+export function remoteTests(makeSnapshot) {
+  const { results, test: runCase } = collectResults();
+  const test = (name, body) =>
+    runCase(name, async () => {
+      const snapshot = makeSnapshot?.();
+      const fixture = remoteFixture(snapshot?.readSnapshot);
+      try {
+        await body(fixture, snapshot);
+      } finally {
+        fixture.close();
+      }
+    });
+  return { results, test };
 }

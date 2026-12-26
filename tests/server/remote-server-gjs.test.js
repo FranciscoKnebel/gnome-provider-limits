@@ -2,7 +2,7 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { RemoteApiServer } from "../../dist/server/server.js";
-import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
+import { assert, assertDeepEqual, assertEqual, collectResults } from "../helpers/assert.js";
 import { request } from "./remote-http.js";
 
 const HEALTH = "/api/v1/health";
@@ -22,20 +22,17 @@ function readOneByte(connection) {
 }
 
 export async function run() {
-  const results = [];
-  const test = async (name, body) => {
-    const server = new RemoteApiServer();
-    try {
-      assertEqual(server.start("loopback", 0), "listening");
-      assert(server.port > 0, "expected an assigned port");
-      await body(server);
-      results.push({ name, passed: true });
-    } catch (error) {
-      results.push({ name, passed: false, error: String(error) });
-    } finally {
-      server.stop();
-    }
-  };
+  const { results, test: runCase } = collectResults();
+  const test = (name, body, server = new RemoteApiServer()) =>
+    runCase(name, async () => {
+      try {
+        assertEqual(server.start("loopback", 0), "listening");
+        assert(server.port > 0, "expected an assigned port");
+        await body(server);
+      } finally {
+        server.stop();
+      }
+    });
 
   await test("health answers on an ephemeral loopback port with minimal JSON and safe headers", async (server) => {
     const reply = await request(server);
@@ -104,13 +101,9 @@ export async function run() {
     assertEqual(browser.body.error.code, "forbidden_origin");
   });
 
-  await test("only the pairing POST receives a body and its cap is 4 KiB", async () => {
-    const server = new RemoteApiServer(({ route, body, remoteAddress }) => ({
-      status: 200,
-      body: { path: route.path, length: body?.length ?? 0, local: remoteAddress === "127.0.0.1" },
-    }));
-    try {
-      assertEqual(server.start("loopback", 0), "listening");
+  await test(
+    "only the pairing POST receives a body and its cap is 4 KiB",
+    async (server) => {
       const atLimit = await request(server, { method: "POST", path: PAIR, body: " ".repeat(4096) });
       assertDeepEqual(atLimit.body, { path: PAIR, length: 4096, local: true });
       const tooLarge = await request(server, {
@@ -130,30 +123,36 @@ export async function run() {
       });
       assertEqual(streamed.status, 400);
       const get = await request(server, { body: "test" });
-      assertEqual(get.body.length, 0);
-    } finally {
-      server.stop();
-    }
-  });
+      assertEqual(get.body.length, null);
+    },
+    new RemoteApiServer(({ route, body, remoteAddress }) => ({
+      status: 200,
+      body: {
+        path: route.path,
+        length: body === null ? null : body.length,
+        local: remoteAddress === "127.0.0.1",
+      },
+    })),
+  );
 
-  await test("an idle HTTP connection closes by the request deadline", async () => {
-    const server = new RemoteApiServer(undefined, 100);
-    const client = new Gio.SocketClient({ timeout: 2, enable_proxy: false });
-    assertEqual(server.start("loopback", 0), "listening");
-    const connection = client.connect_to_host("127.0.0.1", server.port, null);
-    try {
-      assertEqual(await readOneByte(connection), 0);
-    } finally {
-      connection.close(null);
-      server.stop();
-    }
-  });
+  await test(
+    "an idle HTTP connection closes by the request deadline",
+    async (server) => {
+      const client = new Gio.SocketClient({ timeout: 2, enable_proxy: false });
+      const connection = client.connect_to_host("127.0.0.1", server.port, null);
+      try {
+        assertEqual(await readOneByte(connection), 0);
+      } finally {
+        connection.close(null);
+      }
+    },
+    new RemoteApiServer(undefined, 100),
+  );
 
-  await test("idle connections count against capacity and the request deadline frees their slot", async () => {
-    const server = new RemoteApiServer(undefined, 300, undefined, 1);
-    const client = new Gio.SocketClient({ timeout: 1, enable_proxy: false });
-    assertEqual(server.start("loopback", 0), "listening");
-    try {
+  await test(
+    "idle connections count against capacity and the request deadline frees their slot",
+    async (server) => {
+      const client = new Gio.SocketClient({ timeout: 1, enable_proxy: false });
       const first = client.connect_to_host("127.0.0.1", server.port, null);
       try {
         const second = client.connect_to_host("127.0.0.1", server.port, null);
@@ -171,10 +170,9 @@ export async function run() {
         first.close(null);
       }
       assertEqual((await request(server)).status, 200);
-    } finally {
-      server.stop();
-    }
-  });
+    },
+    new RemoteApiServer(undefined, 300, undefined, 1),
+  );
 
   return results;
 }

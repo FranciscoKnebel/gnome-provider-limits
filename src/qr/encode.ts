@@ -61,8 +61,7 @@ function dataCodewords(bytes: Uint8Array, version: number): number[] {
   append(4, 4); // Byte mode
   append(bytes.length, version < 10 ? 8 : 16);
   for (const byte of bytes) append(byte, 8);
-  append(0, Math.min(4, capacity - bits.length));
-  append(0, (8 - (bits.length % 8)) % 8);
+  append(0, 4); // The byte-mode terminator also completes the last byte.
 
   const words = Array.from({ length: bits.length / 8 }, () => 0);
   for (const [index, value] of bits.entries()) {

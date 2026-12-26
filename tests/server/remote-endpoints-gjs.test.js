@@ -1,10 +1,9 @@
 import { asMonitorId } from "../../dist/helpers/monitor-identity.js";
-import { RefreshCoordinator } from "../../dist/helpers/refresh-coordinator.js";
 import { FieldStatus, ReaderStatus } from "../../dist/readers/base.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../dist/readers/fields.js";
 import { isCredential } from "../../dist/server/credentials.js";
 import { assert, assertDeepEqual, assertEqual } from "../helpers/assert.js";
-import { remoteFixture, TEST_EXTENSION_VERSION } from "./remote-fixture.js";
+import { remoteTests, TEST_EXTENSION_VERSION } from "./remote-fixture.js";
 
 const HEALTH = "/api/v1/health";
 const INFO = "/api/v1/info";
@@ -36,17 +35,8 @@ function snapshotFixture() {
   });
   const hidden = monitor("hidden", { mobileVisible: false });
   const monitors = new Map([active, pending, disabled, hidden].map((item) => [item.id, item]));
-  let refreshes = 0;
+  const results = new Map();
   let snapshotReads = 0;
-  const refresh = new RefreshCoordinator({
-    monitors: () => monitors,
-    readers: () => new Map(),
-    now: Date.now,
-    onStart: () => refreshes++,
-    onStop: () => {},
-    onPublish: () => {},
-    onError: () => {},
-  });
 
   const lastUpdated = Date.now() - 10_000;
   const resetAt = Date.now() + 25_000;
@@ -64,20 +54,19 @@ function snapshotFixture() {
         { name: "plan_type", value: "Plus", status: FieldStatus.OK },
       ],
     };
-    refresh.results.set(active.id, result);
+    results.set(active.id, result);
   }
   setResult(42.5);
-  refresh.results.set(disabled.id, refresh.results.get(active.id));
-  refresh.results.set(hidden.id, refresh.results.get(active.id));
-  refresh.lastRefreshAt = lastUpdated;
+  results.set(disabled.id, results.get(active.id));
+  results.set(hidden.id, results.get(active.id));
 
   return {
     readSnapshot(now) {
       snapshotReads++;
       return {
         monitors,
-        results: refresh.results,
-        lastRefreshAt: refresh.lastRefreshAt,
+        results,
+        lastRefreshAt: lastUpdated,
         serverTime: now + snapshotReads,
         fieldDefs: PROVIDER_FIELDS,
         locale: "en-US",
@@ -86,9 +75,6 @@ function snapshotFixture() {
     },
     get snapshotReads() {
       return snapshotReads;
-    },
-    get refreshes() {
-      return refreshes;
     },
     lastUpdated,
     resetAt,
@@ -110,29 +96,17 @@ function assertJson(response) {
 }
 
 export async function run() {
-  const results = [];
-  const test = async (name, body) => {
-    const snapshot = snapshotFixture();
-    let fixture;
-    try {
-      fixture = remoteFixture((now) => snapshot.readSnapshot(now));
-      const code = fixture.issueQr();
-      const paired = await fixture.http({
-        path: "/api/v1/pair",
-        method: "POST",
-        body: JSON.stringify({
-          code,
-          deviceName: "Example phone",
-          platform: "android",
-          appVersion: "1.0.0",
-        }),
-      });
+  const { results, test: remoteTest } = remoteTests(snapshotFixture);
+  const test = (name, body) =>
+    remoteTest(name, async ({ http, issueQr, pair }, snapshot) => {
+      const code = issueQr();
+      const paired = await pair(code);
       assertEqual(paired.status, 200);
       assertEqual(paired.headers.get_one("ETag"), null);
       const token = paired.body.deviceToken;
       assert(isCredential(token), "expected a device token");
       const get = async (path, headers = {}) => {
-        const reply = await fixture.http({
+        const reply = await http({
           path,
           headers: { Authorization: `Bearer ${token}`, ...headers },
         });
@@ -142,15 +116,8 @@ export async function run() {
         assert(!serialized.includes(PRIVATE_PATH), "a snapshot response contains a private path");
         return reply;
       };
-      await body(fixture.http, get, snapshot);
-      assertEqual(snapshot.refreshes, 0, "GET must never trigger a provider Refresh");
-      results.push({ name, passed: true });
-    } catch (error) {
-      results.push({ name, passed: false, error: String(error) });
-    } finally {
-      fixture?.close();
-    }
-  };
+      await body(http, get, snapshot);
+    });
 
   await test("redacts account identifiers in both names on every Monitor route", async (_http, get) => {
     for (const path of [MONITORS, USAGE, `${MONITORS}/active`, `${MONITORS}/disabled`]) {
