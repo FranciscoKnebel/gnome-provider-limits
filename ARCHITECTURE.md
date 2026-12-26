@@ -34,8 +34,9 @@ GJS runtime and cannot be resolved by Node tooling:
   `gjs`.
 - `ignoreIssues` for `src/globals.d.ts`: the GJS ambient type references are
   unlisted by design.
-- `rules.duplicates` and `rules.unresolved` are off: re-exports from
-  `src/constants.ts` are public API, and GJS specifiers cannot be resolved.
+- `rules.duplicates` is off because `src/constants.ts` exports
+  `PROVIDER_NAMES` under the alias `DEFAULT_PROVIDERS_ORDER`.
+- `rules.unresolved` is off because Knip cannot resolve GJS specifiers.
 
 ## Ratchet policy
 

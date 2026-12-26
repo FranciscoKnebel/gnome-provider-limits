@@ -113,7 +113,7 @@ for path in paths:
         raise SystemExit(f"Expected one Project-Id-Version header in {path}, found {len(matches)}")
 
     index = matches[0]
-    line_ending = "\r\n" if lines[index].endswith("\r\n") else "\n" if lines[index].endswith("\n") else ""
+    line_ending = "\n" if lines[index].endswith("\n") else ""
     lines[index] = f'{prefix}{version}\\n"{line_ending}'
     path.write_text("".join(lines), encoding="utf-8")
 PY

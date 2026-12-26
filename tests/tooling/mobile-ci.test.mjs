@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { projectFixture } from "./project-fixture.mjs";
+
 function sandbox(t) {
-  const cwd = mkdtempSync(path.join(tmpdir(), "mobile-ci-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const stub = (name, body) =>
-    writeFileSync(path.join(cwd, name), "#!/bin/bash\n" + body + "\n", { mode: 0o700 });
+  const { cwd, write } = projectFixture(t, "mobile-ci-");
+  const stub = (name, body) => write(name, "#!/bin/bash\n" + body + "\n", { mode: 0o700 });
   const run = (name, env) => {
     const script = readFileSync(new URL("../../scripts/" + name, import.meta.url), "utf8");
     return spawnSync(

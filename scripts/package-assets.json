@@ -17,6 +17,5 @@
       "source": "src/schemas/org.gnome.shell.extensions.gnome-provider-limits.gschema.xml",
       "destination": "dist/schemas/org.gnome.shell.extensions.gnome-provider-limits.gschema.xml"
     }
-  ],
-  "remove": ["dist/icons/.gitkeep"]
+  ]
 }

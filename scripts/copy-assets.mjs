@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "..");
 const configPath = path.join(scriptDirectory, "package-assets.json");
-/** @type {{ resetDirectories: string[], copy: { source: string, destination: string }[], remove: string[] }} */
+/** @type {{ resetDirectories: string[], copy: { source: string, destination: string }[] }} */
 const config = JSON.parse(await readFile(configPath, "utf8"));
 /** @param {string} relativePath */
 const resolvePath = (relativePath) => path.resolve(repositoryRoot, relativePath);
@@ -17,8 +17,4 @@ for (const directory of config.resetDirectories) {
 
 for (const { source, destination } of config.copy) {
   await cp(resolvePath(source), resolvePath(destination), { recursive: true });
-}
-
-for (const file of config.remove) {
-  await rm(resolvePath(file), { force: true, recursive: true });
 }
