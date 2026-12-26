@@ -36,71 +36,46 @@ export class ClaudeReader extends ScopedReader<"claude"> {
     super(monitor, "Claude");
   }
 
-  async read(options?: ReadOptions): Promise<ReaderResult> {
-    const pathsTried: string[] = [];
+  read(options?: ReadOptions): Promise<ReaderResult> {
+    return this._readWithFallback(
+      [
+        { name: "oauth-api", read: (cancellable) => this._readFromOauth(cancellable) },
+        {
+          name: "cli-pty",
+          eligible: () =>
+            shouldProbeCli({
+              now: Date.now(),
+              lastFailureAt: this._lastCliFailureAt,
+              force: options?.force ?? false,
+            }),
+          read: (cancellable) => this._probeCli(cancellable),
+        },
+      ],
+      (payload, pathsTried) => this._parsePayload(payload, pathsTried),
+      CLAUDE_ALL_PATHS_FAILED,
+    );
+  }
 
-    return this._runRead(pathsTried, async (cancellable) => {
-      // Path 1: OAuth API
-      try {
-        pathsTried.push("oauth-api");
-        const auth = await this._readAuthToken(cancellable);
-        this._assertActive(cancellable);
-        if (auth && !isCredentialExpired(auth.expiresAtMs, Date.now())) {
-          const payload = await this._fetchUsage(auth.token, cancellable);
-          this._assertActive(cancellable);
-          if (payload) {
-            return this._finalizeResult(
-              this._parsePayload(payload, pathsTried),
-              pathsTried,
-              CLAUDE_ALL_PATHS_FAILED,
-            );
-          }
-        }
-      } catch (error) {
-        this._assertActive(cancellable);
-        logWarn("claude oauth-api failed", error);
-      }
+  private async _readFromOauth(cancellable: Gio.Cancellable): Promise<ClaudeUsagePayload | null> {
+    const auth = await this._readAuthToken(cancellable);
+    this._assertActive(cancellable);
+    if (!auth || isCredentialExpired(auth.expiresAtMs, Date.now())) return null;
+    return this._fetchUsage(auth.token, cancellable);
+  }
 
-      // Path 2: CLI PTY fallback
-      const force = options?.force ?? false;
-      if (
-        shouldProbeCli({
-          now: Date.now(),
-          lastFailureAt: this._lastCliFailureAt,
-          force,
-        })
-      ) {
-        try {
-          pathsTried.push("cli-pty");
-          const payload = await this._readFromCli(cancellable);
-          this._assertActive(cancellable);
-          this._lastCliFailureAt = nextCliFailureAt({
-            payload,
-            cancelled: false,
-            now: Date.now(),
-            previous: this._lastCliFailureAt,
-          });
-          if (payload) {
-            return this._finalizeResult(
-              this._parsePayload(payload, pathsTried),
-              pathsTried,
-              CLAUDE_ALL_PATHS_FAILED,
-            );
-          }
-        } catch (error) {
-          this._assertActive(cancellable);
-          this._lastCliFailureAt = nextCliFailureAt({
-            payload: null,
-            cancelled: false,
-            now: Date.now(),
-            previous: this._lastCliFailureAt,
-          });
-          logWarn("claude cli-pty fallback failed", error);
-        }
-      }
-
-      return this._lastGoodOrError(CLAUDE_ALL_PATHS_FAILED, pathsTried);
-    });
+  private async _probeCli(cancellable: Gio.Cancellable): Promise<ClaudeUsagePayload | null> {
+    let payload: ClaudeUsagePayload | null = null;
+    try {
+      payload = await this._readFromCli(cancellable);
+      return payload;
+    } finally {
+      this._lastCliFailureAt = nextCliFailureAt({
+        payload,
+        cancelled: cancellable.is_cancelled(),
+        now: Date.now(),
+        previous: this._lastCliFailureAt,
+      });
+    }
   }
 
   private _credentialsPath(): string {

@@ -2,8 +2,15 @@ import Gio from "gi://Gio";
 
 import type { ProviderName } from "../constants.js";
 import { HttpClient } from "../helpers/http.js";
+import { logWarn } from "../helpers/log.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { BaseReader, type ReaderResult } from "./base.js";
+
+interface ReadPath<T> {
+  readonly name: string;
+  readonly eligible?: () => boolean;
+  readonly read: (cancellable: Gio.Cancellable) => Promise<T | null>;
+}
 
 class ReadCancelledError extends Error {
   constructor(label: string) {
@@ -42,6 +49,32 @@ export abstract class ScopedReader<P extends ProviderName = ProviderName> extend
     if (this._destroyed) throw new Error(`${this._label} Reader destroyed`);
     if (!this._http) this._http = new HttpClient();
     return this._http;
+  }
+
+  protected _readWithFallback<T>(
+    paths: readonly ReadPath<T>[],
+    parse: (payload: T, pathsTried: readonly string[]) => ReaderResult,
+    failureMessage: string,
+  ): Promise<ReaderResult> {
+    const pathsTried: string[] = [];
+    return this._runRead(pathsTried, async (cancellable) => {
+      let result: ReaderResult | null = null;
+      for (const path of paths) {
+        if (path.eligible && !path.eligible()) continue;
+        pathsTried.push(path.name);
+        try {
+          const payload = await path.read(cancellable);
+          this._assertActive(cancellable);
+          if (payload === null) continue;
+          result = parse(payload, pathsTried);
+          if (this._isFreshResult(result)) break;
+        } catch (error) {
+          this._assertActive(cancellable);
+          logWarn(`${this.providerName} ${path.name} failed`, error);
+        }
+      }
+      return this._finalizeResult(result, pathsTried, failureMessage);
+    });
   }
 
   protected async _runRead(

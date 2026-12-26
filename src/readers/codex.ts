@@ -41,53 +41,28 @@ export class CodexReader extends ScopedReader<"codex"> {
     super(monitor, "Codex");
   }
 
-  async read(_options?: ReadOptions): Promise<ReaderResult> {
-    const pathsTried: string[] = [];
+  read(_options?: ReadOptions): Promise<ReaderResult> {
+    return this._readWithFallback(
+      [
+        { name: "oauth-api", read: (cancellable) => this._readFromOauth(cancellable) },
+        { name: "disk", read: (cancellable) => this._readFromDisk(cancellable) },
+      ],
+      (payload, pathsTried) => this._parsePayload(payload, pathsTried),
+      CODEX_ALL_PATHS_FAILED,
+    );
+  }
 
-    return this._runRead(pathsTried, async (cancellable) => {
-      // Path 1: OAuth API
-      try {
-        pathsTried.push("oauth-api");
-        const auth = await this._readAuth(cancellable);
-        this._assertActive(cancellable);
-        if (auth) {
-          const [payload, details] = await Promise.all([
-            this._fetchUsage(auth.token, cancellable),
-            this._fetchResetCredits(auth.token, auth.accountId, cancellable),
-          ]);
-          this._assertActive(cancellable);
-          if (payload) {
-            return this._finalizeResult(
-              this._parsePayload(mergeResetCredits(payload, details), pathsTried),
-              pathsTried,
-              CODEX_ALL_PATHS_FAILED,
-            );
-          }
-        }
-      } catch (error) {
-        this._assertActive(cancellable);
-        logWarn("codex oauth-api failed", error);
-      }
-
-      // Path 2: disk fallback
-      try {
-        pathsTried.push("disk");
-        const payload = await this._readFromDisk(cancellable);
-        this._assertActive(cancellable);
-        if (payload) {
-          return this._finalizeResult(
-            this._parsePayload(payload, pathsTried),
-            pathsTried,
-            CODEX_ALL_PATHS_FAILED,
-          );
-        }
-      } catch (error) {
-        this._assertActive(cancellable);
-        logWarn("codex disk fallback failed", error);
-      }
-
-      return this._lastGoodOrError(CODEX_ALL_PATHS_FAILED, pathsTried);
-    });
+  private async _readFromOauth(
+    cancellable: Gio.Cancellable,
+  ): Promise<CodexRateLimitsPayload | null> {
+    const auth = await this._readAuth(cancellable);
+    this._assertActive(cancellable);
+    if (!auth) return null;
+    const [payload, details] = await Promise.all([
+      this._fetchUsage(auth.token, cancellable),
+      this._fetchResetCredits(auth.token, auth.accountId, cancellable),
+    ]);
+    return payload ? mergeResetCredits(payload, details) : null;
   }
 
   private _codexHome(): string {
