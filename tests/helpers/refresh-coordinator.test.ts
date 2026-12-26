@@ -51,6 +51,20 @@ function setup() {
 }
 
 describe("RefreshCoordinator", () => {
+  it("stays running until every overlapping Refresh has finished", async () => {
+    const { coordinator, readers } = setup();
+    const first = deferred();
+    readers.set(id, { read: () => first.promise });
+    expect(coordinator.running).toBeFalse();
+    const pending = coordinator.refresh();
+    readers.set(id, { read: async () => result(2) });
+    await coordinator.refresh({ force: true });
+    expect(coordinator.running).toBeTrue();
+    first.resolve(result(1));
+    await pending;
+    expect(coordinator.running).toBeFalse();
+  });
+
   it("publishes only the newest overlapping cycle and stops after both finish", async () => {
     const { coordinator, readers, events } = setup();
     const first = deferred();

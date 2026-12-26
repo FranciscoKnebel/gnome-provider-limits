@@ -1,12 +1,6 @@
-import Clutter from "gi://Clutter";
-import Gio from "gi://Gio";
+import type Gio from "gi://Gio";
 import GLib from "gi://GLib";
-import GObject from "gi://GObject";
-import St from "gi://St";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
-import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import * as PanelMenu from "resource:///org/gnome/shell/ui/panelMenu.js";
-import type * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 
 import { DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS, GETTEXT_DOMAIN } from "./constants.js";
 import { configureTranslations, gettext as _ } from "./helpers/gettext.js";
@@ -26,11 +20,9 @@ import { GrokReader } from "./readers/grok.js";
 import { OpenCodeReader } from "./readers/opencode.js";
 import { RemoteApiController } from "./server/controller.js";
 import type { SnapshotSource } from "./server/snapshot.js";
-import { PanelWidget } from "./ui/panel.js";
-import { StatusBarWidget } from "./ui/statusBar.js";
+import { ProviderLimitsIndicator } from "./ui/indicator.js";
 import { viewContextFor } from "./ui/viewContext.js";
 
-const PROVIDER_LIMITS_UUID = "gnome-provider-limits@franciscoknebel.com";
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
 const READER_REBUILD_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir", "enabled"]);
@@ -39,89 +31,58 @@ function assertNever(value: never): never {
   throw new Error(`Unexpected provider: ${String(value)}`);
 }
 
-function isRealMenu(menu: PanelMenu.Button["menu"]): menu is PopupMenu.PopupMenu {
-  return "addMenuItem" in menu;
-}
+export const MonitorSession =
+  // One session lasts from enable to disable, even when GNOME Shell replaces the button.
+  class MonitorSession {
+    private readonly _store: MonitorStore;
+    private _monitors = new Map<MonitorId, AnyMonitorConfig>();
+    private readonly _readers = new Map<MonitorId, BaseReader>();
+    private readonly _refresh = this._createRefreshCoordinator();
+    private _refreshSourceId: number | null = null;
+    private _refreshStopSourceId: number | null = null;
+    private _renderDebounceId: number | null = null;
+    private readonly _settingsChangedIds: number[] = [];
+    private _destroyed = false;
+    private _indicator: ProviderLimitsIndicator | null = null;
 
-export const ProviderLimitsIndicator = GObject.registerClass(
-  class ProviderLimitsIndicator extends PanelMenu.Button {
-    declare _extension: Extension;
-    declare _settings: Gio.Settings;
-    declare _store: MonitorStore;
-    declare _monitors: Map<MonitorId, AnyMonitorConfig>;
-    declare _readers: Map<MonitorId, BaseReader>;
-    declare _googleQuotaSources: GoogleQuotaSources;
-    declare _refresh: RefreshCoordinator;
-    declare _refreshSourceId: number | null;
-    declare _refreshStopSourceId: number | null;
-    declare _icon: St.Icon;
-    declare _statusBar: InstanceType<typeof StatusBarWidget>;
-    declare _panel: PanelWidget;
-    declare _settingsChangedIds: number[];
-    declare _destroyed: boolean;
-    declare _renderDebounceId: number | null;
+    constructor(
+      private readonly _extension: Extension,
+      private readonly _settings: Gio.Settings,
+      private readonly _googleQuotaSources: GoogleQuotaSources,
+    ) {
+      this._store = new MonitorStore(_settings, _extension.path);
+    }
 
-    // @ts-expect-error GJS registerClass allows custom _init signatures at runtime;
-    //    TypeScript cannot model the union of inherited base overloads with an
-    //    additional custom argument, so property assignability with Button fails.
-    _init(extension: Extension, googleQuotaSources: GoogleQuotaSources) {
-      this._extension = extension;
-      this._settings = extension.getSettings();
-      this._store = new MonitorStore(this._settings, extension.path);
+    start(): void {
       this._store.migrate();
+      this._connectSettingsSignals();
+      this._reconcileMonitors();
+      this._mountIndicator();
+      this._restartRefreshTimer();
+      void this.refresh();
+    }
 
-      super._init(0.5, _("Provider Limits"));
-
-      this._monitors = new Map();
-      this._readers = new Map();
-      this._googleQuotaSources = googleQuotaSources;
-
-      this._refreshSourceId = null;
-      this._refreshStopSourceId = null;
-      this._settingsChangedIds = [];
-      this._destroyed = false;
-      this._renderDebounceId = null;
-
-      const box = new St.BoxLayout({
-        style_class: "provider-limits-status-bar",
-      });
-
-      this._icon = new St.Icon({
-        gicon: Gio.icon_new_for_string(
-          GLib.build_filenamev([extension.path, "icons", "provider-limits-symbolic.svg"]),
-        ),
-        icon_size: 16,
-        style_class: "system-status-icon",
-        y_align: Clutter.ActorAlign.CENTER,
-      });
-      box.add_child(this._icon);
-
-      this._statusBar = new StatusBarWidget(this._settings);
-      box.add_child(this._statusBar);
-      this.add_child(box);
-
-      // PanelMenu.Button always creates a real PopupMenu (only PopupDummyMenu when
-      // dontCreateMenu=true, which we never pass). The type is a union though, so
-      // narrow it before using addMenuItem.
-      const menu = this.menu;
-      if (!isRealMenu(menu)) throw new Error("PanelWidget requires a PopupMenu");
-      this._panel = new PanelWidget(
+    private _mountIndicator(): void {
+      const box = this._settings.get_string("status-bar-position") === "left" ? "left" : "right";
+      if (this._indicator?.box === box) return;
+      this._unmountIndicator();
+      this._indicator = new ProviderLimitsIndicator(
+        box,
         this._settings,
-        () => {
-          this._extension.openPreferences();
-        },
+        this._extension.path,
+        () => this._extension.openPreferences(),
         () => {
           void this.refresh({ force: true });
         },
-        () => menu.close(),
       );
-      menu.addMenuItem(this._panel);
+      this._indicator.panel.setRunning(this._refresh.running || this._refreshStopSourceId !== null);
+      this._render();
+    }
 
-      this._refresh = this._createRefreshCoordinator();
-      this._reconcileMonitors();
-      this._connectSettingsSignals();
-      this._restartRefreshTimer();
-      void this.refresh();
+    private _unmountIndicator(): void {
+      const indicator = this._indicator;
+      this._indicator = null;
+      indicator?.destroy();
     }
 
     private _dropMonitor(id: MonitorId): void {
@@ -188,6 +149,9 @@ export const ProviderLimitsIndicator = GObject.registerClass(
       for (const key of ["status-bar-style", "panel-style"]) {
         this._settingsChangedIds.push(this._settings.connect(`changed::${key}`, onRender));
       }
+      this._settingsChangedIds.push(
+        this._settings.connect("changed::status-bar-position", () => this._mountIndicator()),
+      );
       for (const key of [
         "refresh-short-interval-seconds",
         "refresh-long-interval-seconds",
@@ -239,7 +203,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
             GLib.Source.remove(this._refreshStopSourceId);
             this._refreshStopSourceId = null;
           }
-          this._panel.setRunning(true);
+          this._indicator?.panel.setRunning(true);
         },
         onStop: (startedAt) => this._scheduleStopRefreshIndicator(startedAt),
         onPublish: () => this._render(),
@@ -255,13 +219,13 @@ export const ProviderLimitsIndicator = GObject.registerClass(
       if (this._destroyed) return;
       const remainingMs = Math.max(0, MIN_REFRESH_INDICATOR_MS - (Date.now() - refreshStartedAt));
       if (remainingMs === 0) {
-        this._panel.setRunning(false);
+        this._indicator?.panel.setRunning(false);
         return;
       }
 
       this._refreshStopSourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, remainingMs, () => {
         this._refreshStopSourceId = null;
-        if (!this._destroyed) this._panel.setRunning(false);
+        if (!this._destroyed) this._indicator?.panel.setRunning(false);
         return GLib.SOURCE_REMOVE;
       });
     }
@@ -299,7 +263,7 @@ export const ProviderLimitsIndicator = GObject.registerClass(
     }
 
     private _render(): void {
-      if (this._destroyed) return;
+      if (this._destroyed || !this._indicator) return;
       const view = viewContextFor(
         this._monitors,
         this._readers,
@@ -308,8 +272,8 @@ export const ProviderLimitsIndicator = GObject.registerClass(
         this._displayLocale(),
         _,
       );
-      this._statusBar.render(view);
-      this._panel.render(view, this._refresh.lastRefreshAt);
+      this._indicator.statusBar.render(view);
+      this._indicator.panel.render(view, this._refresh.lastRefreshAt);
     }
 
     private _getCurrentInterval(): number {
@@ -344,14 +308,13 @@ export const ProviderLimitsIndicator = GObject.registerClass(
       if (!this._destroyed) this._restartRefreshTimer();
     }
 
-    override destroy(): void {
+    destroy(): void {
       this._destroyed = true;
       this._refresh.destroy();
 
-      for (const id of this._settingsChangedIds) {
+      for (const id of this._settingsChangedIds.splice(0)) {
         this._settings.disconnect(id);
       }
-      this._settingsChangedIds = [];
 
       if (this._refreshSourceId !== null) {
         GLib.Source.remove(this._refreshSourceId);
@@ -375,26 +338,15 @@ export const ProviderLimitsIndicator = GObject.registerClass(
       this._monitors.clear();
       this._store.destroy();
 
-      super.destroy();
+      this._unmountIndicator();
     }
-  },
-);
-
-type IndicatorBox = "left" | "right";
-
-function resolveIndicatorBox(position: string): IndicatorBox {
-  return position === "left" ? "left" : "right";
-}
+  };
 
 export default class ProviderLimitsExtension extends Extension {
   private readonly _googleQuotaSources = new GoogleQuotaSources();
-  private _mounted: {
-    indicator: InstanceType<typeof ProviderLimitsIndicator>;
-    box: IndicatorBox;
-  } | null = null;
+  private _session: InstanceType<typeof MonitorSession> | null = null;
   private _settings: Gio.Settings | null = null;
   private _mobileController: RemoteApiController | null = null;
-  private _positionChangedId = 0;
   private _startupLanguageChangedId = 0;
   private _enableGeneration = 0;
 
@@ -404,7 +356,7 @@ export default class ProviderLimitsExtension extends Extension {
     this._settings = settings;
     const mobileController = new RemoteApiController(settings, this.path, {
       extensionVersion: this.metadata["version-name"] ?? String(this.metadata.version ?? "unknown"),
-      readSnapshot: (now) => this._mounted?.indicator.snapshotSource(now) ?? null,
+      readSnapshot: (now) => this._session?.snapshotSource(now) ?? null,
     });
     this._mobileController = mobileController;
     const generation = ++this._enableGeneration;
@@ -422,48 +374,15 @@ export default class ProviderLimitsExtension extends Extension {
       if (generation !== this._enableGeneration || this._settings !== settings) return;
       settings.disconnect(this._startupLanguageChangedId);
       this._startupLanguageChangedId = 0;
-      this._mountIndicator(resolveIndicatorBox(settings.get_string("status-bar-position")));
+      this._session = new MonitorSession(this, settings, this._googleQuotaSources);
+      this._session.start();
       mobileController.start();
-      this._positionChangedId = settings.connect("changed::status-bar-position", () => {
-        if (generation !== this._enableGeneration || !this._mounted || !this._settings) return;
-        const nextBox = resolveIndicatorBox(this._settings.get_string("status-bar-position"));
-        if (nextBox === this._mounted.box) return;
-        this._googleQuotaSources.handoffReaders(() => {
-          this._unmountIndicator();
-          this._mountIndicator(nextBox);
-        });
-      });
     };
     void initialize().catch((error: unknown) => {
       if (generation !== this._enableGeneration) return;
-      if (this._startupLanguageChangedId) {
-        settings.disconnect(this._startupLanguageChangedId);
-        this._startupLanguageChangedId = 0;
-      }
-      mobileController.destroy();
-      this._mobileController = null;
-      this._settings = null;
+      this.disable();
       logError("failed to initialize provider limits extension", error);
     });
-  }
-
-  private _mountIndicator(box: IndicatorBox): void {
-    const indicator = new ProviderLimitsIndicator(this, this._googleQuotaSources);
-    this._mounted = { indicator, box };
-    Main.panel.addToStatusArea(
-      PROVIDER_LIMITS_UUID,
-      // @ts-expect-error GJS registerClass casts our class to Button at runtime;
-      //    the custom _init signature prevents structural assignability here.
-      indicator,
-      0,
-      box,
-    );
-  }
-
-  private _unmountIndicator(): void {
-    const mounted = this._mounted;
-    this._mounted = null;
-    mounted?.indicator.destroy();
   }
 
   private _selfHealLanguage(settings: Gio.Settings): void {
@@ -491,12 +410,9 @@ export default class ProviderLimitsExtension extends Extension {
       this._settings.disconnect(this._startupLanguageChangedId);
     }
     this._startupLanguageChangedId = 0;
-    if (this._settings && this._positionChangedId) {
-      this._settings.disconnect(this._positionChangedId);
-    }
-    this._positionChangedId = 0;
     this._settings = null;
-    this._unmountIndicator();
+    this._session?.destroy();
+    this._session = null;
     this._googleQuotaSources.clear();
     clearSqliteCache();
   }

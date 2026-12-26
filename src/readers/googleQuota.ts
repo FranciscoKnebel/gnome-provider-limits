@@ -247,29 +247,6 @@ export class GoogleQuotaSources {
     { observedAt: number; reading: GoogleQuotaError | null }
   >();
   private readonly _queue = new GoogleQuotaQueue();
-  private _handoff: Map<MonitorId, QuotaSourceLease> | null = null;
-
-  handoffReaders(remount: () => void): void {
-    const leases = new Map<MonitorId, QuotaSourceLease>();
-    this._handoff = leases;
-    try {
-      remount();
-    } finally {
-      this._handoff = null;
-      for (const lease of leases.values()) lease.release();
-    }
-  }
-
-  takeLease(monitorId: MonitorId): QuotaSourceLease | null {
-    const lease = this._handoff?.get(monitorId) ?? null;
-    this._handoff?.delete(monitorId);
-    return lease;
-  }
-
-  releaseReader(monitorId: MonitorId, lease: QuotaSourceLease): void {
-    if (this._handoff) this._handoff.set(monitorId, lease);
-    else lease.release();
-  }
 
   recordFailure(monitorId: MonitorId, reading: GoogleQuotaError): void {
     const previous = this._failures.get(monitorId);

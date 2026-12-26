@@ -57,6 +57,10 @@ export class RefreshCoordinator {
     this.stability.clear();
   }
 
+  get running(): boolean {
+    return this.pending > 0;
+  }
+
   async refresh(options?: { force?: boolean }): Promise<void> {
     if (this.destroyed) return;
     const generation = ++this.generation;

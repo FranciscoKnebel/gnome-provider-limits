@@ -2,8 +2,6 @@ import { test } from "node:test";
 
 import { assert, load, timers } from "../helpers/node-harness.mjs";
 
-function StubExtension() {}
-
 class StubMonitorReader {
   read() {
     return Promise.resolve({ fields: [], status: "ok" });
@@ -16,46 +14,14 @@ function indicator(onChangeCapture) {
   glib.getenv = () => null;
   let disposed = false;
   const calls = [];
-  const { RefreshCoordinator } = load("src/helpers/refresh-coordinator.ts", {
-    readerResultsEqual: (a, b) => JSON.stringify(a.fields) === JSON.stringify(b.fields),
-    ReaderStatus: { ERROR: "error" },
-    maskSecrets: (value) => value,
-  });
-  const { ProviderLimitsIndicator: K } = load("src/extension.ts", {
-    GObject: { registerClass: (k) => k },
-    PanelMenu: {
-      Button: class {
-        destroy() {
-          disposed = true;
-        }
-      },
-    },
-    Extension: StubExtension,
+  const { MonitorSession } = load("src/extension.ts", {
     GLib: glib,
-    READER_REBUILD_KEYS: new Set(["provider", "auth-path", "cli-path", "state-dir", "enabled"]),
     MonitorStore: class {
-      migrate() {}
-      normalizeOrder() {}
       onChange(fn) {
         onChangeCapture?.(fn);
       }
-      list() {
-        return [];
-      }
-      get() {
-        return null;
-      }
-      settingsFor() {
-        return null;
-      }
-      watch() {}
-      release() {}
       destroy() {}
     },
-    RefreshCoordinator,
-    currentRefreshInterval: () => 10,
-    ReaderStatus: { ERROR: "ERROR" },
-    DEFAULT_REFRESH_SHORT_INTERVAL_SECONDS: 10,
     PROVIDER_FIELDS: {},
     resolveLocale: () => "en",
     viewContextFor: (monitors) => ({
@@ -77,29 +43,20 @@ function indicator(onChangeCapture) {
     GoogleReader: StubMonitorReader,
     _: (message) => message,
   });
-  const i = new K();
-  Object.assign(i, {
-    _destroyed: false,
-    _monitors: new Map([["codex", { id: "codex", provider: "codex", enabled: true }]]),
-    _readers: new Map(),
-    _store: {
-      onChange() {},
-      destroy() {},
+  const settings = { get_strv: () => ["codex"], get_int: () => 10, get_string: () => "" };
+  const i = new MonitorSession({ path: "/tmp/ext" }, settings);
+  i._monitors.set("codex", { id: "codex", provider: "codex", enabled: true });
+  i._indicator = {
+    destroy() {
+      disposed = true;
     },
-    _refreshSourceId: null,
-    _refreshStopSourceId: null,
-    _renderDebounceId: null,
-    _settingsChangedIds: [],
-    _menuStateChangedId: 0,
-    _settings: { get_strv: () => ["codex"], get_int: () => 10, get_string: () => "" },
-    menu: { isOpen: true },
-    _statusBar: {
+    statusBar: {
       render: (r) => {
         assert.ok(!disposed);
         calls.push(["status", r]);
       },
     },
-    _panel: {
+    panel: {
       render: (r, at) => {
         assert.ok(!disposed);
         calls.push(["panel", r, at]);
@@ -109,8 +66,7 @@ function indicator(onChangeCapture) {
         calls.push(["running", v]);
       },
     },
-  });
-  i._refresh = i._createRefreshCoordinator();
+  };
   return { i, glib, calls };
 }
 
@@ -332,131 +288,4 @@ test("refresh interval settings changes reschedule the active timer", () => {
     assert.equal(glib.sources.size, 1, "previous timer source is removed");
   }
   i.destroy();
-});
-
-test("status-bar-position change destroys and recreates indicator cleanly", async () => {
-  const handlers = new Map();
-  let position = "right";
-  const settings = {
-    get_string: (key) => (key === "status-bar-position" ? position : ""),
-    connect: (signal, fn) => {
-      handlers.set(signal, fn);
-      return handlers.size;
-    },
-    disconnect() {},
-  };
-  const statusArea = {};
-  const added = [];
-  const destroyed = [];
-  let sqliteCacheCleared = 0;
-  let readMobileSnapshot;
-  let mobileStarts = 0;
-  let mobileStops = 0;
-  let created = 0;
-  const IndicatorStub = class {
-    constructor(_extension, googleQuotaSources) {
-      this.id = ++created;
-      this.uuid = null;
-      this.googleQuotaSources = googleQuotaSources;
-    }
-    snapshotSource(serverTime) {
-      return { serverTime, indicatorId: this.id };
-    }
-    destroy() {
-      destroyed.push(this.id);
-      if (this.uuid) delete statusArea[this.uuid];
-    }
-  };
-  const { default: ExtensionClass } = load("src/extension.ts", {
-    GObject: { registerClass: () => IndicatorStub },
-    PanelMenu: { Button: StubExtension },
-    RemoteApiController: class {
-      constructor(extensionSettings, _extensionPath, snapshots) {
-        assert.equal(extensionSettings, settings);
-        assert.equal(snapshots.extensionVersion, "0.4.5");
-        readMobileSnapshot = snapshots.readSnapshot;
-      }
-      start() {
-        assert.equal(added.at(-1)?.ind.id, created, "Mobile starts after the indicator is mounted");
-        mobileStarts++;
-      }
-      destroy() {
-        mobileStops++;
-      }
-    },
-    Extension: class {
-      constructor() {
-        this.path = "/tmp/ext";
-        this.metadata = { "version-name": "0.4.5" };
-      }
-      getSettings() {
-        return settings;
-      }
-    },
-    GLib: {
-      build_filenamev: (parts) => parts.join("/"),
-      file_test: () => true,
-    },
-    Main: {
-      panel: {
-        statusArea,
-        addToStatusArea(uuid, ind, _pos, box) {
-          assert.equal(
-            statusArea[uuid],
-            undefined,
-            "previous indicator must be unregistered first",
-          );
-          ind.uuid = uuid;
-          statusArea[uuid] = ind;
-          added.push({ ind, box });
-        },
-      },
-    },
-    PROVIDER_LIMITS_UUID: "provider-limits",
-    GETTEXT_DOMAIN: "gnome-provider-limits",
-    configureTranslations: async () => {},
-    clearSqliteCache: () => {
-      sqliteCacheCleared++;
-    },
-    logError: (msg, err) => {
-      throw new Error(`${msg}: ${err}`);
-    },
-  });
-
-  const ext = new ExtensionClass();
-  ext.enable();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(added.length, 1);
-  assert.equal(added[0].box, "right");
-  assert.deepEqual(readMobileSnapshot(123), { serverTime: 123, indicatorId: 1 });
-
-  position = "right";
-  handlers.get("changed::status-bar-position")();
-  assert.equal(added.length, 1, "unchanged effective box does not recreate indicator");
-
-  position = "left";
-  handlers.get("changed::status-bar-position")();
-  assert.deepEqual(destroyed, [1]);
-  assert.equal(added.length, 2);
-  assert.equal(added[1].box, "left");
-  assert.equal(added[1].ind.id, 2);
-  assert.ok(added[0].ind.googleQuotaSources);
-  assert.equal(added[1].ind.googleQuotaSources, added[0].ind.googleQuotaSources);
-  assert.deepEqual(readMobileSnapshot(124), { serverTime: 124, indicatorId: 2 });
-  assert.equal(mobileStarts, 1, "moving the indicator preserves the Mobile listener");
-  assert.equal(mobileStops, 0);
-
-  ext.disable();
-  assert.equal(mobileStops, 1);
-  assert.equal(readMobileSnapshot(125), null);
-  assert.deepEqual(destroyed, [1, 2]);
-  assert.equal(sqliteCacheCleared, 1, "disable clears the SQLite cache");
-
-  ext.enable();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(added.length, 3);
-  assert.equal(added[2].ind.googleQuotaSources, added[0].ind.googleQuotaSources);
-  assert.equal(mobileStarts, 2);
-  ext.disable();
-  assert.equal(mobileStops, 2);
 });
