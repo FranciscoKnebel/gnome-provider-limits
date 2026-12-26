@@ -74,18 +74,6 @@ msgstr "Cursor: subscription credits unavailable. Try again later."
 msgid "Authentication file"
 msgstr "Authentication file"
 
-msgid "Sign in with `grok login`."
-msgstr "Sign in with `grok login`."
-
-msgid "Leave the authentication file empty to use $GROK_HOME/auth.json or ~/.grok/auth.json."
-msgstr "Leave the authentication file empty to use $GROK_HOME/auth.json or ~/.grok/auth.json."
-
-msgid "Sign in with `cursor-agent login`."
-msgstr "Sign in with `cursor-agent login`."
-
-msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
-msgstr "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
-
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
 msgstr "Provider Limits"
@@ -122,10 +110,6 @@ msgstr "Seconds between refreshes when data is stable."
 msgid "Stable reads threshold"
 msgstr "Stable reads threshold"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Number of unchanged reads before degrading to the long interval."
-msgstr "Number of unchanged reads before degrading to the long interval."
-
 #: src/ui/prefs/main-page.ts
 msgid "Status bar"
 msgstr "Status bar"
@@ -150,10 +134,6 @@ msgstr "Choose whether the status bar appears on the left or right side of the t
 msgid "Language"
 msgstr "Language"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Display language for the extension."
-msgstr "Display language for the extension."
-
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:11
 msgid "System"
 msgstr "System"
@@ -161,18 +141,6 @@ msgstr "System"
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
 msgid "Display language"
 msgstr "Display language"
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Override the system locale, or follow it."
-msgstr "Override the system locale, or follow it."
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Providers"
-msgstr "Providers"
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Enable and reorder providers by dragging the rows."
-msgstr "Enable and reorder providers by dragging the rows."
 
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
 msgid "Remove"
@@ -194,25 +162,9 @@ msgstr "Settings"
 msgid "CLI path"
 msgstr "CLI path"
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Drag rows to reorder. Use \"+\" to add fields."
-msgstr "Drag rows to reorder. Use \"+\" to add fields."
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Add field"
-msgstr "Add field"
-
-#: src/ui/prefs/provider-page.ts
-msgid "Select a field to add:"
-msgstr "Select a field to add:"
-
 #: src/ui/prefs/provider-page.ts
 msgid "Cancel"
 msgstr "Cancel"
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "No more fields available"
-msgstr "No more fields available"
 
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
 msgid "Error"
@@ -367,30 +319,6 @@ msgid "Reset at (monthly)"
 msgstr "Reset at (monthly)"
 
 #: src/readers/opencode.ts
-msgid "Used cost (rolling 5h)"
-msgstr "Used cost (rolling 5h)"
-
-#: src/readers/opencode.ts
-msgid "Remaining cost (rolling 5h)"
-msgstr "Remaining cost (rolling 5h)"
-
-#: src/readers/opencode.ts
-msgid "Used cost (weekly)"
-msgstr "Used cost (weekly)"
-
-#: src/readers/opencode.ts
-msgid "Remaining cost (weekly)"
-msgstr "Remaining cost (weekly)"
-
-#: src/readers/opencode.ts
-msgid "Used cost (monthly)"
-msgstr "Used cost (monthly)"
-
-#: src/readers/opencode.ts
-msgid "Remaining cost (monthly)"
-msgstr "Remaining cost (monthly)"
-
-#: src/readers/opencode.ts
 msgid "Total cost"
 msgstr "Total cost"
 
@@ -399,44 +327,8 @@ msgid "Sessions count"
 msgstr "Sessions count"
 
 #: src/readers/opencode.ts
-msgid "Token expires in"
-msgstr "Token expires in"
-
-#: src/readers/opencode.ts
 msgid "Usage source"
 msgstr "Usage source"
-
-#: src/ui/prefs/provider-page.ts
-msgid "OpenCode Go observed spend limits"
-msgstr "OpenCode Go observed spend limits"
-
-#: src/ui/prefs/provider-page.ts
-msgid "USD ceilings used to calculate local observed spend windows."
-msgstr "USD ceilings used to calculate local observed spend windows."
-
-#: src/ui/prefs/provider-page.ts
-msgid "Rolling 5-hour ceiling"
-msgstr "Rolling 5-hour ceiling"
-
-#: src/ui/prefs/provider-page.ts
-msgid "Default: 12 USD."
-msgstr "Default: 12 USD."
-
-#: src/ui/prefs/provider-page.ts
-msgid "Weekly ceiling"
-msgstr "Weekly ceiling"
-
-#: src/ui/prefs/provider-page.ts
-msgid "Default: 30 USD."
-msgstr "Default: 30 USD."
-
-#: src/ui/prefs/provider-page.ts
-msgid "Monthly ceiling"
-msgstr "Monthly ceiling"
-
-#: src/ui/prefs/provider-page.ts
-msgid "Default: 60 USD."
-msgstr "Default: 60 USD."
 
 #: src/formatters.ts
 msgid "now"
@@ -623,27 +515,12 @@ msgstr "Move field down"
 msgid "Field Matrix"
 msgstr "Field Matrix"
 
-msgid "Toggle fields and set their order for the status bar and panel."
-msgstr "Toggle fields and set their order for the status bar and panel."
-
 msgid "Reset defaults"
 msgstr "Reset defaults"
 
 
 msgid "Panel"
 msgstr "Panel"
-
-msgid "Move provider up"
-msgstr "Move provider up"
-
-msgid "Move provider down"
-msgstr "Move provider down"
-
-msgid "Active Providers"
-msgstr "Active Providers"
-
-msgid "Enable, configure, and reorder AI coding providers. Expand any provider to edit credentials and the field matrix."
-msgstr "Enable, configure, and reorder AI coding providers. Expand any provider to edit credentials and the field matrix."
 
 msgid "Toggle which fields appear in the status bar and panel."
 msgstr "Toggle which fields appear in the status bar and panel."

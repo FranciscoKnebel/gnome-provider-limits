@@ -73,18 +73,6 @@ msgstr ""
 msgid "Authentication file"
 msgstr ""
 
-msgid "Sign in with `grok login`."
-msgstr ""
-
-msgid "Leave the authentication file empty to use $GROK_HOME/auth.json or ~/.grok/auth.json."
-msgstr ""
-
-msgid "Sign in with `cursor-agent login`."
-msgstr ""
-
-msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
-msgstr ""
-
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
 msgstr ""
@@ -121,10 +109,6 @@ msgstr ""
 msgid "Stable reads threshold"
 msgstr ""
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Number of unchanged reads before degrading to the long interval."
-msgstr ""
-
 #: src/ui/prefs/main-page.ts
 msgid "Status bar"
 msgstr ""
@@ -149,28 +133,12 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Display language for the extension."
-msgstr ""
-
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:11
 msgid "System"
 msgstr ""
 
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
 msgid "Display language"
-msgstr ""
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Override the system locale, or follow it."
-msgstr ""
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Providers"
-msgstr ""
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Enable and reorder providers by dragging the rows."
 msgstr ""
 
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
@@ -193,24 +161,8 @@ msgstr ""
 msgid "CLI path"
 msgstr ""
 
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Drag rows to reorder. Use \"+\" to add fields."
-msgstr ""
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "Add field"
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Select a field to add:"
-msgstr ""
-
 #: src/ui/prefs/provider-page.ts
 msgid "Cancel"
-msgstr ""
-
-#: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
-msgid "No more fields available"
 msgstr ""
 
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts
@@ -362,30 +314,6 @@ msgid "Reset at (monthly)"
 msgstr ""
 
 #: src/readers/opencode.ts
-msgid "Used cost (rolling 5h)"
-msgstr ""
-
-#: src/readers/opencode.ts
-msgid "Remaining cost (rolling 5h)"
-msgstr ""
-
-#: src/readers/opencode.ts
-msgid "Used cost (weekly)"
-msgstr ""
-
-#: src/readers/opencode.ts
-msgid "Remaining cost (weekly)"
-msgstr ""
-
-#: src/readers/opencode.ts
-msgid "Used cost (monthly)"
-msgstr ""
-
-#: src/readers/opencode.ts
-msgid "Remaining cost (monthly)"
-msgstr ""
-
-#: src/readers/opencode.ts
 msgid "Total cost"
 msgstr ""
 
@@ -394,43 +322,7 @@ msgid "Sessions count"
 msgstr ""
 
 #: src/readers/opencode.ts
-msgid "Token expires in"
-msgstr ""
-
-#: src/readers/opencode.ts
 msgid "Usage source"
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "OpenCode Go observed spend limits"
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "USD ceilings used to calculate local observed spend windows."
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Rolling 5-hour ceiling"
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Default: 12 USD."
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Weekly ceiling"
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Default: 30 USD."
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Monthly ceiling"
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Default: 60 USD."
 msgstr ""
 
 #: src/formatters.ts
@@ -618,26 +510,11 @@ msgstr ""
 msgid "Field Matrix"
 msgstr ""
 
-msgid "Toggle fields and set their order for the status bar and panel."
-msgstr ""
-
 msgid "Reset defaults"
 msgstr ""
 
 
 msgid "Panel"
-msgstr ""
-
-msgid "Move provider up"
-msgstr ""
-
-msgid "Move provider down"
-msgstr ""
-
-msgid "Active Providers"
-msgstr ""
-
-msgid "Enable, configure, and reorder AI coding providers. Expand any provider to edit credentials and the field matrix."
 msgstr ""
 
 msgid "Toggle which fields appear in the status bar and panel."
