@@ -5,7 +5,6 @@ import {
   appearsInStatusBar,
   isValidMonitorId,
   type LegacyProviderValues,
-  type MonitorConfig,
   monitorPath,
   uniqueValidMonitorIds,
 } from "../../src/helpers/monitor-identity.js";
@@ -22,12 +21,6 @@ const legacy = (overrides: Partial<LegacyProviderValues> = {}): LegacyProviderVa
   ...overrides,
 });
 
-const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
-  id: asMonitorId("monitor-1"),
-  ...defaultValuesFor("codex"),
-  ...overrides,
-});
-
 describe("monitor visibility", () => {
   it("defaults new and migrated monitors to both zones", () => {
     expect(defaultValuesFor("google").visibility).toBe("both");
@@ -35,8 +28,8 @@ describe("monitor visibility", () => {
   });
 
   it("only treats both-zone monitors as status-bar candidates", () => {
-    expect(appearsInStatusBar(config().visibility)).toBeTrue();
-    expect(appearsInStatusBar(config({ visibility: "panel-only" }).visibility)).toBeFalse();
+    expect(appearsInStatusBar(defaultValuesFor("codex").visibility)).toBeTrue();
+    expect(appearsInStatusBar("panel-only")).toBeFalse();
   });
 });
 

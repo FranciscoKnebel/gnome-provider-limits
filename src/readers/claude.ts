@@ -1,7 +1,6 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { monitorEnv } from "../helpers/monitor-source.js";
@@ -21,6 +20,7 @@ import {
   parseClaudeCredentials,
   shouldProbeCli,
 } from "./claudeProbe.js";
+import { handleUsageError } from "./oauth.js";
 import { ScopedReader } from "./scoped.js";
 
 const CLAUDE_ALL_PATHS_FAILED = "Claude: all paths failed. Run `claude` to refresh credentials.";
@@ -113,15 +113,7 @@ export class ClaudeReader extends ScopedReader<"claude"> {
       });
       return normalizeClaudeUsagePayload(payload);
     } catch (error) {
-      if (error instanceof TokenError) {
-        logWarn("claude oauth token rejected", error);
-        return null;
-      }
-      if (error instanceof HttpError) {
-        logWarn(`claude oauth http ${error.statusCode}`, error);
-        return null;
-      }
-      throw error;
+      return handleUsageError("claude", error);
     }
   }
 

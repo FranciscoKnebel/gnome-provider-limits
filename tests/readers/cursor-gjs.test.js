@@ -2,6 +2,7 @@ import Gio from "gi://Gio";
 
 import { assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
+import { authFileTests, checkHttpReleased, checkSanitizedFailures } from "./gjs-reader-tests.js";
 
 function encodeJson(value) {
   return [new TextEncoder().encode(JSON.stringify(value))];
@@ -9,21 +10,8 @@ function encodeJson(value) {
 
 export async function run() {
   const { CursorReader } = await import("../../dist/readers/cursor.js");
-  const { TokenError, RateLimitError, NetworkError } = await import("../../dist/helpers/http.js");
-  const results = [];
-  const originalLoad = Gio.File.prototype.load_contents_async;
-
-  const test = async (name, body) => {
-    try {
-      await body();
-      results.push({ name, passed: true });
-    } catch (error) {
-      results.push({ name, passed: false, error: String(error) });
-    } finally {
-      Gio.File.prototype.load_contents_async = originalLoad;
-    }
-  };
-
+  const { TokenError, NetworkError } = await import("../../dist/helpers/http.js");
+  const { results, test } = authFileTests();
   const newReader = (postJson, path = "/mock/cursor-auth.json") => {
     const reader = new CursorReader(monitorFor("cursor", { authPath: path }));
     reader._http = { postJson, destroy() {} };
@@ -215,19 +203,7 @@ export async function run() {
     missingReader.destroy();
 
     Gio.File.prototype.load_contents_async = async () => encodeJson({ accessToken: "session-tok" });
-    for (const error of [
-      new TokenError("private-token"),
-      new RateLimitError("private-token"),
-      new NetworkError("private-token"),
-    ]) {
-      const reader = newReader(async () => {
-        throw error;
-      });
-      const result = await reader.read();
-      assertEqual(result.status, "error");
-      assertEqual(result.lastError.includes("private-token"), false);
-      reader.destroy();
-    }
+    await checkSanitizedFailures(newReader);
   });
 
   await test("CursorReader serves recent last-known-good across transient failures and releases HTTP client", async () => {
@@ -254,13 +230,7 @@ export async function run() {
     assertEqual(second.pathsTried.includes("last-known-good"), true);
     assertEqual(second.fields.find((field) => field.name === "used_percent_credits")?.value, 33);
 
-    let destroyed = false;
-    reader._http.destroy = () => {
-      destroyed = true;
-    };
-    reader.destroy();
-    assertEqual(destroyed, true);
-    assertEqual(reader._http, null);
+    checkHttpReleased(reader);
   });
 
   await test("CursorReader keeps a custom cursor-cli-path isolated from environment auth", async () => {

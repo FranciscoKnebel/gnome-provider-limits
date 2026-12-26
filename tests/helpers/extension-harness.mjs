@@ -2,10 +2,6 @@ import { setImmediate } from "node:timers/promises";
 
 import { load, timers } from "./node-harness.mjs";
 
-class Actor {
-  add_child() {}
-}
-
 export async function enableExtension(t, { settings, glib = timers(), ...stubs }) {
   let snapshot;
   const { default: ExtensionClass } = load("src/extension.ts", {
@@ -17,7 +13,6 @@ export async function enableExtension(t, { settings, glib = timers(), ...stubs }
       }
     },
     configureTranslations: async () => {},
-    Main: { panel: { addToStatusArea() {} } },
     RemoteApiController: class {
       constructor(_settings, _path, source) {
         snapshot = source.readSnapshot;
@@ -25,28 +20,18 @@ export async function enableExtension(t, { settings, glib = timers(), ...stubs }
       start() {}
       destroy() {}
     },
-    GObject: { registerClass: (klass) => klass },
-    Gio: { icon_new_for_string: () => null },
     GLib: { ...glib, getenv: () => null, build_filenamev: (parts) => parts.join("/") },
-    St: { Icon: Actor, BoxLayout: Actor },
-    PanelMenu: {
-      Button: class extends Actor {
-        constructor(...args) {
-          super();
-          this._init(...args);
-        }
-        _init() {
-          this.menu = { addMenuItem() {} };
-        }
-        destroy() {}
-      },
-    },
-    PanelWidget: class {
-      setRunning() {}
-      render() {}
-    },
-    StatusBarWidget: class {
-      render() {}
+    ProviderLimitsIndicator: class {
+      constructor(box, indicatorSettings, _path, openPreferences, refresh) {
+        this.box = box;
+        this.panel = stubs.PanelWidget
+          ? new stubs.PanelWidget(indicatorSettings, openPreferences, refresh)
+          : { setRunning() {}, render() {} };
+        this.statusBar = stubs.StatusBarWidget
+          ? new stubs.StatusBarWidget(indicatorSettings)
+          : { render() {} };
+      }
+      destroy() {}
     },
     ...stubs,
   });

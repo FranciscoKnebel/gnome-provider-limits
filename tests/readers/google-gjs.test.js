@@ -3,17 +3,13 @@ import GLib from "gi://GLib";
 
 import { assertDeepEqual, assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
+import { fixturePath } from "./gjs-fixtures.js";
 
 export async function run() {
   const { GoogleQuotaSources, GoogleReader } = await import("../../dist/readers/google.js");
   const { GOOGLE_FIELDS } = await import("../../dist/readers/fields.js");
   const { runSubprocess } = await import("../../dist/helpers/subprocess.js");
-  const fixtureUri = GLib.Uri.resolve_relative(
-    import.meta.url,
-    "../fixtures/google-agy-usage.json",
-    GLib.UriFlags.NONE,
-  );
-  const [fixture] = GLib.filename_from_uri(fixtureUri);
+  const fixture = fixturePath("google-agy-usage.json");
   const dir = GLib.Dir.make_tmp("provider-limits-agy-XXXXXX");
   const installDir = `${dir}/install`;
   const childDir = `${installDir}/child`;

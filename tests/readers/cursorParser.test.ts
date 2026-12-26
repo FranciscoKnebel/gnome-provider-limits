@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-
 import {
   CURSOR_BACKEND_URL,
   isJwtExpired,
@@ -12,6 +9,7 @@ import {
   parseCursorExchangeResponse,
   parseCursorPlanInfo,
 } from "../../src/readers/cursorParser.js";
+import { providerFixture } from "../helpers/fixtures.js";
 
 function makeJwt(payload: unknown): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
@@ -21,12 +19,7 @@ function makeJwt(payload: unknown): string {
 
 describe("Cursor usage normalization", () => {
   it("normalizes GetCurrentPeriodUsage response from contract fixture", () => {
-    const fixture = JSON.parse(
-      readFileSync(
-        new URL("../../../tests/fixtures/cursor-period-usage.json", pathToFileURL(__filename)),
-        "utf8",
-      ),
-    );
+    const fixture = providerFixture("cursor-period-usage");
     const usage = normalizeCursorUsagePayload(fixture);
     expect(usage).toEqual({
       usedPercentCredits: 42.5,

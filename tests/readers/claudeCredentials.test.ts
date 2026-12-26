@@ -23,6 +23,18 @@ describe("parseClaudeCredentials", () => {
     }
   });
 
+  it("normalizes top-level expiries and rejects malformed values", () => {
+    for (const expiresAt of [1_700_000_000_000, "2023-11-14T22:13:20.000Z"]) {
+      expect(parseClaudeCredentials({ token: "synthetic", expiresAt })?.expiresAtMs).toBe(
+        1_700_000_000_000,
+      );
+    }
+    for (const expiresAt of ["not-a-date", -5]) {
+      expect(parseClaudeCredentials({ token: "synthetic", expiresAt })).toBeNull();
+    }
+    expect(parseClaudeCredentials(null)).toBeNull();
+  });
+
   it("does not fall back from malformed nested credentials to a different token", () => {
     for (const nested of [
       null,

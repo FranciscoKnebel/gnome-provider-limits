@@ -1,4 +1,5 @@
-import { capProviderPercent } from "./providerNumbers.js";
+import { isRecord } from "./isRecord.js";
+import { capProviderPercent, centsToDollars } from "./providerNumbers.js";
 
 export interface GrokUsage {
   usedPercent: number | null;
@@ -50,10 +51,6 @@ export function parseGrokAuth(text: string, now = Date.now()): GrokAuth | null {
   return null;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function timestamp(value: unknown): number | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const ms = Date.parse(value);
@@ -63,12 +60,7 @@ function timestamp(value: unknown): number | null {
 function prepaidDollars(value: unknown): number | null {
   if (!isRecord(value)) return null;
   if (Object.keys(value).length === 0) return 0;
-  const raw = value.val;
-  if (typeof raw !== "number" && (typeof raw !== "string" || !/^\d+$/.test(raw))) {
-    return null;
-  }
-  const cents = Number(raw);
-  return Number.isSafeInteger(cents) && cents >= 0 ? cents / 100 : null;
+  return centsToDollars(value.val);
 }
 
 export function normalizeGrokUsagePayload(raw: unknown): GrokUsage | null {

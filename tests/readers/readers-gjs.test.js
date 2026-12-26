@@ -1,11 +1,17 @@
-import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { assert, assertDeepEqual, assertEqual, assertNotNull } from "../helpers/assert.js";
+import {
+  assert,
+  assertDeepEqual,
+  assertEqual,
+  assertNotNull,
+  collectResults,
+} from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
+import { jsonFixture } from "./gjs-fixtures.js";
 
 export async function run() {
-  const results = [];
+  const { results, test } = collectResults();
 
   const readersDir = GLib.Uri.resolve_relative(
     import.meta.url,
@@ -20,15 +26,9 @@ export async function run() {
   const { CursorReader } = await import(`${readersDir}/cursor.js`);
   const { PROVIDER_FIELDS } = await import(`${readersDir}/fields.js`);
 
-  // ---------- BaseReader ----------
-  try {
-    const ConcreteReader = class extends BaseReader {
-      async read() {
-        return this._errorResult("not impl", ["test"]);
-      }
-    };
+  await test("BaseReader helpers work", () => {
+    class ConcreteReader extends BaseReader {}
     const reader = new ConcreteReader(monitorFor("codex"));
-    assertNotNull(reader, "reader created");
 
     const field = reader._makeField("window_minutes_primary", 42, FieldStatus.OK);
     assertEqual(field.name, "window_minutes_primary", "field name");
@@ -49,39 +49,16 @@ export async function run() {
     assertEqual(errResult.fields.length, 0);
     assertEqual(errResult.lastError, "fail");
 
-    results.push({ name: "BaseReader helpers work", passed: true });
-  } catch (e) {
-    results.push({
-      name: "BaseReader helpers work",
-      passed: false,
-      error: String(e) + "\n" + e.stack,
+    reader.destroy();
+  });
+
+  for (const provider of ["codex", "claude", "opencode"]) {
+    await test(`${provider} fields in registry`, () => {
+      assert(PROVIDER_FIELDS[provider].length > 5, `${provider} has fields in registry`);
     });
   }
 
-  // ---------- Field registry ----------
-  try {
-    assert(PROVIDER_FIELDS.codex.length > 5, "codex has fields in registry");
-    results.push({ name: "codex fields in registry", passed: true });
-  } catch (e) {
-    results.push({ name: "codex fields in registry", passed: false, error: String(e) });
-  }
-
-  try {
-    assert(PROVIDER_FIELDS.claude.length > 5, "claude has fields in registry");
-    results.push({ name: "claude fields in registry", passed: true });
-  } catch (e) {
-    results.push({ name: "claude fields in registry", passed: false, error: String(e) });
-  }
-
-  try {
-    assert(PROVIDER_FIELDS.opencode.length > 5, "opencode has fields in registry");
-    results.push({ name: "opencode fields in registry", passed: true });
-  } catch (e) {
-    results.push({ name: "opencode fields in registry", passed: false, error: String(e) });
-  }
-
-  // ---------- CodexReader._parsePayload ----------
-  try {
+  await test("CodexReader._parsePayload with full data", () => {
     const codex = new CodexReader(monitorFor("codex"));
     const validPayload = {
       rate_limits: {
@@ -109,17 +86,10 @@ export async function run() {
       "valid payload with no credit expiry returns PARTIAL",
     );
     assert(okResult.fields.length >= 8, "has expected fields");
-    results.push({ name: "CodexReader._parsePayload with full data", passed: true });
-  } catch (e) {
-    results.push({
-      name: "CodexReader._parsePayload with full data",
-      passed: false,
-      error: String(e),
-    });
-  }
+  });
 
   // A zero-credit summary has no expiration: the expire field must not be OK with a null value.
-  try {
+  await test("CodexReader zero reset credits keep expire unavailable", () => {
     const codex = new CodexReader(monitorFor("codex"));
     const zeroCreditsPayload = {
       rate_limits: {
@@ -138,16 +108,9 @@ export async function run() {
     assertNotNull(expire, "reset_credits_expire_at field present");
     assertEqual(expire.value, null, "no expiration when no credits are available");
     assertEqual(expire.status, FieldStatus.UNAVAILABLE, "null expiration is not usable");
-    results.push({ name: "CodexReader zero reset credits keep expire unavailable", passed: true });
-  } catch (e) {
-    results.push({
-      name: "CodexReader zero reset credits keep expire unavailable",
-      passed: false,
-      error: String(e) + "\n" + e.stack,
-    });
-  }
+  });
 
-  try {
+  await test("CodexReader expiring reset credit keeps expire ok", () => {
     const codex = new CodexReader(monitorFor("codex"));
     const expiresAt = Date.parse("2026-11-30T12:00:00Z");
     const payloadWithExpiry = {
@@ -166,31 +129,16 @@ export async function run() {
     assertNotNull(expire, "reset_credits_expire_at field present");
     assertEqual(expire.value, expiresAt, "expiration is reported in milliseconds");
     assertEqual(expire.status, FieldStatus.OK, "a real expiration is usable");
-    results.push({ name: "CodexReader expiring reset credit keeps expire ok", passed: true });
-  } catch (e) {
-    results.push({
-      name: "CodexReader expiring reset credit keeps expire ok",
-      passed: false,
-      error: String(e) + "\n" + e.stack,
-    });
-  }
+  });
 
-  try {
+  await test("CodexReader._parsePayload with empty data", () => {
     const codex = new CodexReader(monitorFor("codex"));
     const emptyPayload = { rate_limits: {} };
     const result = codex._parsePayload(emptyPayload, ["test"]);
     assertEqual(result.status, ReaderStatus.ERROR, "empty rate_limits returns ERROR");
-    results.push({ name: "CodexReader._parsePayload with empty data", passed: true });
-  } catch (e) {
-    results.push({
-      name: "CodexReader._parsePayload with empty data",
-      passed: false,
-      error: String(e),
-    });
-  }
+  });
 
-  // ---------- ClaudeReader._parsePayload ----------
-  try {
+  await test("ClaudeReader._parsePayload with full data", () => {
     const claude = new ClaudeReader(monitorFor("claude"));
     const validPayload = {
       five_hour: { used_percent: 25, reset_at: Date.now() + 3600 * 1000 },
@@ -203,31 +151,16 @@ export async function run() {
     assertEqual(okResult.provider, "claude", "provider set");
     assertEqual(okResult.status, ReaderStatus.OK, "valid payload returns OK");
     assert(okResult.fields.length >= 12, "has 12 fields");
-    results.push({ name: "ClaudeReader._parsePayload with full data", passed: true });
-  } catch (e) {
-    results.push({
-      name: "ClaudeReader._parsePayload with full data",
-      passed: false,
-      error: String(e),
-    });
-  }
+  });
 
-  try {
+  await test("ClaudeReader._parsePayload with empty data", () => {
     const claude = new ClaudeReader(monitorFor("claude"));
     const emptyPayload = {};
     const errResult = claude._parsePayload(emptyPayload, ["test"]);
     assertEqual(errResult.status, ReaderStatus.ERROR, "empty payload returns ERROR");
-    results.push({ name: "ClaudeReader._parsePayload with empty data", passed: true });
-  } catch (e) {
-    results.push({
-      name: "ClaudeReader._parsePayload with empty data",
-      passed: false,
-      error: String(e),
-    });
-  }
+  });
 
-  // ---------- OpenCodeReader._parseResult ----------
-  try {
+  await test("OpenCodeReader._parseResult with full data", () => {
     const oc = new OpenCodeReader(monitorFor("opencode"));
     const nowMs = Date.now();
     const usage = {
@@ -243,68 +176,31 @@ export async function run() {
     assertEqual(totalCost.value, 12.5, "total_cost value");
     const limitReached = result.fields.find((f) => f.name === "limit_reached");
     assertEqual(limitReached.value, true, "limit_reached value");
-    results.push({ name: "OpenCodeReader._parseResult with full data", passed: true });
-  } catch (e) {
-    results.push({
-      name: "OpenCodeReader._parseResult with full data",
-      passed: false,
-      error: String(e) + "\n" + e.stack,
-    });
-  }
+  });
 
-  // ---------- OpenCodeReader._parseResult without API data ----------
-  try {
+  await test("OpenCodeReader._parseResult without usage API", () => {
     const oc = new OpenCodeReader(monitorFor("opencode"));
     const result = oc._parseResult(null, { totalCost: 1.5, sessionsCount: 3 }, ["disk"]);
     assertEqual(result.status, ReaderStatus.PARTIAL, "missing usage returns PARTIAL");
     const used = result.fields.find((f) => f.name === "used_percent_rolling");
     assertEqual(used.status, FieldStatus.UNAVAILABLE, "limit field unavailable");
-    results.push({ name: "OpenCodeReader._parseResult without usage API", passed: true });
-  } catch (e) {
-    results.push({
-      name: "OpenCodeReader._parseResult without usage API",
-      passed: false,
-      error: String(e) + "\n" + e.stack,
-    });
-  }
+  });
 
-  // ---------- ReaderStatus enum values ----------
-  try {
+  await test("ReaderStatus enum values correct", () => {
     assertEqual(ReaderStatus.OK, "ok");
     assertEqual(ReaderStatus.PARTIAL, "partial");
     assertEqual(ReaderStatus.ERROR, "error");
     assertEqual(ReaderStatus.UNAVAILABLE, "unavailable");
     assertEqual(ReaderStatus.DISABLED, "disabled");
-    results.push({ name: "ReaderStatus enum values correct", passed: true });
-  } catch (e) {
-    results.push({ name: "ReaderStatus enum values correct", passed: false, error: String(e) });
-  }
+  });
 
-  // ---------- FieldStatus enum values ----------
-  try {
+  await test("FieldStatus enum values correct", () => {
     assertEqual(FieldStatus.OK, "ok");
     assertEqual(FieldStatus.UNAVAILABLE, "unavailable");
     assertEqual(FieldStatus.NOT_APPLICABLE, "not_applicable");
     assertEqual(FieldStatus.ERROR, "error");
-    results.push({ name: "FieldStatus enum values correct", passed: true });
-  } catch (e) {
-    results.push({ name: "FieldStatus enum values correct", passed: false, error: String(e) });
-  }
+  });
 
-  // ---------- BaseReader destroy() is callable ----------
-  try {
-    const r = new (class extends BaseReader {
-      async read() {
-        return this._errorResult("", []);
-      }
-    })(monitorFor("codex"));
-    r.destroy();
-    results.push({ name: "BaseReader.destroy() is callable", passed: true });
-  } catch (e) {
-    results.push({ name: "BaseReader.destroy() is callable", passed: false, error: String(e) });
-  }
-
-  // ---------- Per-provider emitted-name contract ----------
   const assertContract = (provider, fields) => {
     const declared = PROVIDER_FIELDS[provider].map((def) => def.name).toSorted();
     const emitted = fields.map((field) => field.name).toSorted();
@@ -369,31 +265,15 @@ export async function run() {
   ];
 
   for (const [provider, buildFields] of contractCases) {
-    try {
+    await test(`${String(provider)} emits exactly its declared fields`, () => {
       assertContract(provider, buildFields());
-      results.push({ name: `${String(provider)} emits exactly its declared fields`, passed: true });
-    } catch (error) {
-      results.push({
-        name: `${String(provider)} emits exactly its declared fields`,
-        passed: false,
-        error: String(error),
-      });
-    }
+    });
   }
 
-  // ---------- Real Codex fixture: parser -> fields -> renderer ----------
-  try {
+  await test("Real Codex fixture keeps its reset year through parser and renderer", async () => {
     const { formatField } = await import("../../dist/formatters.js");
     const { normalizeCodexOauthPayload } = await import("../../dist/readers/codexParser.js");
-    const fixtureUri = GLib.Uri.resolve_relative(
-      import.meta.url,
-      "../fixtures/codex-oauth-usage.json",
-      GLib.UriFlags.NONE,
-    );
-    const fixtureFile = Gio.File.new_for_uri(fixtureUri);
-    const [loaded, contents] = fixtureFile.load_contents(null);
-    assert(loaded, "codex fixture readable");
-    const raw = JSON.parse(new TextDecoder().decode(contents));
+    const raw = jsonFixture("codex-oauth-usage.json");
     const payload = normalizeCodexOauthPayload(raw);
     const codex = new CodexReader(monitorFor("codex"));
     const result = codex._parsePayload(payload, ["oauth-api"]);
@@ -410,17 +290,7 @@ export async function run() {
     });
     assert(!rendered.includes("1970"), `codex reset does not render a 1970 date: ${rendered}`);
     codex.destroy();
-    results.push({
-      name: "Real Codex fixture keeps its reset year through parser and renderer",
-      passed: true,
-    });
-  } catch (error) {
-    results.push({
-      name: "Real Codex fixture keeps its reset year through parser and renderer",
-      passed: false,
-      error: String(error) + "\n" + error.stack,
-    });
-  }
+  });
 
   return results;
 }

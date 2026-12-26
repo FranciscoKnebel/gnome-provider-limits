@@ -166,6 +166,24 @@ export class CursorReader extends ScopedReader<"cursor"> {
       }
 
       const http = this._getHttp();
+      const rpc = (url: string, token: string) =>
+        http.postJson(
+          url,
+          {},
+          {
+            headers: makeRpcHeaders(token),
+            cancellable,
+            noRedirect: true,
+          },
+        );
+      const requestFailed = (error: unknown) =>
+        this._lastGoodOrError(
+          error instanceof TokenError
+            ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
+            : _("Cursor: subscription credits unavailable. Try again later."),
+          pathsTried,
+        );
+
       let bearerToken = auth.accessToken;
       if (!bearerToken) {
         if (!auth.apiKey) {
@@ -179,12 +197,7 @@ export class CursorReader extends ScopedReader<"cursor"> {
         } catch (error) {
           this._assertActive(cancellable);
           logWarn("cursor token exchange failed", error);
-          return this._lastGoodOrError(
-            error instanceof TokenError
-              ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
-              : _("Cursor: subscription credits unavailable. Try again later."),
-            pathsTried,
-          );
+          return requestFailed(error);
         }
         if (!bearerToken) {
           return this._lastGoodOrError(
@@ -197,15 +210,7 @@ export class CursorReader extends ScopedReader<"cursor"> {
       pathsTried.push("usage-api");
       let payload: unknown;
       try {
-        payload = await http.postJson(
-          CURSOR_USAGE_URL,
-          {},
-          {
-            headers: makeRpcHeaders(bearerToken),
-            cancellable,
-            noRedirect: true,
-          },
-        );
+        payload = await rpc(CURSOR_USAGE_URL, bearerToken);
       } catch (error) {
         this._assertActive(cancellable);
         if (error instanceof TokenError && auth.accessToken && auth.apiKey) {
@@ -218,33 +223,15 @@ export class CursorReader extends ScopedReader<"cursor"> {
               );
             }
             bearerToken = exchanged;
-            payload = await http.postJson(
-              CURSOR_USAGE_URL,
-              {},
-              {
-                headers: makeRpcHeaders(bearerToken),
-                cancellable,
-                noRedirect: true,
-              },
-            );
+            payload = await rpc(CURSOR_USAGE_URL, bearerToken);
           } catch (retryError) {
             this._assertActive(cancellable);
             logWarn("cursor subscription usage request failed", retryError);
-            return this._lastGoodOrError(
-              retryError instanceof TokenError
-                ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
-                : _("Cursor: subscription credits unavailable. Try again later."),
-              pathsTried,
-            );
+            return requestFailed(retryError);
           }
         } else {
           logWarn("cursor subscription usage request failed", error);
-          return this._lastGoodOrError(
-            error instanceof TokenError
-              ? _("Cursor: login rejected. Run `cursor-agent login` to sign in again.")
-              : _("Cursor: subscription credits unavailable. Try again later."),
-            pathsTried,
-          );
+          return requestFailed(error);
         }
       }
 
@@ -261,15 +248,7 @@ export class CursorReader extends ScopedReader<"cursor"> {
       let planResetAt: number | null = null;
       pathsTried.push("plan-api");
       try {
-        const planPayload = await http.postJson(
-          CURSOR_PLAN_URL,
-          {},
-          {
-            headers: makeRpcHeaders(bearerToken),
-            cancellable,
-            noRedirect: true,
-          },
-        );
+        const planPayload = await rpc(CURSOR_PLAN_URL, bearerToken);
         this._assertActive(cancellable);
         const info = parseCursorPlanInfo(planPayload);
         plan = info.planName;

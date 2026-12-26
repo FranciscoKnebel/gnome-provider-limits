@@ -5,9 +5,7 @@ import { assert, load } from "./node-harness.mjs";
 
 function StubClass() {}
 
-test("Language override, system selection, self-heal and disable preserve shared gettext state", async () => {
-  const env = { LANGUAGE: "de:en" };
-  let domain = "gnome-shell";
+test("Language override selects the catalog, falls back to system and resets a missing selection", async () => {
   const translations = load("src/helpers/gettext.ts", {
     GLib: {
       get_language_names: () => ["de", "en"],
@@ -21,14 +19,10 @@ test("Language override, system selection, self-heal and disable preserve shared
       },
     },
   });
-  const unrelated = () => `${env.LANGUAGE}:${domain}`;
-  const before = unrelated();
   await translations.configureTranslations("dist", "pt_BR");
   assert.equal(translations.gettext("Settings"), "Configurações");
-  assert.equal(unrelated(), before);
   await translations.configureTranslations("dist", "");
   assert.equal(translations.gettext("Settings"), "Einstellungen");
-  assert.equal(unrelated(), before);
   const { default: K } = load("src/extension.ts", {
     Extension: StubClass,
     GLib: {
@@ -49,5 +43,4 @@ test("Language override, system selection, self-heal and disable preserve shared
   extension._selfHealLanguage(extension.getSettings());
   extension.disable();
   assert.equal(selected, "");
-  assert.equal(unrelated(), before);
 });

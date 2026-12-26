@@ -1,3 +1,5 @@
+import { isRecord } from "./isRecord.js";
+
 export interface CodexRateLimitWindow {
   used_percent?: number;
   window_minutes?: number;
@@ -34,10 +36,6 @@ export interface CodexRateLimitsPayload {
   plan_type?: string | undefined;
   credits?: { balance?: string; has_credits?: boolean; unlimited?: boolean } | null;
   reset_credits?: CodexResetCredits | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function asWindow(value: unknown): CodexRateLimitWindow | null {

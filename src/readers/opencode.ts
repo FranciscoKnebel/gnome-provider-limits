@@ -8,6 +8,7 @@ import { monitorDataDir, monitorSource } from "../helpers/monitor-source.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
 import { FieldStatus } from "./base.js";
+import { isRecord } from "./isRecord.js";
 import {
   type OpenCodeDbRow,
   type OpenCodeDiskTelemetry,
@@ -27,18 +28,7 @@ const OPENCODE_CREDENTIAL_SQL =
   "SELECT value FROM credential WHERE integration_id = 'opencode' AND active = 1 ORDER BY time_updated DESC LIMIT 1";
 const OPENCODE_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
 
-type OpenCodeCredentialSource = "v2-database" | "v1-auth-file" | "environment";
-
-interface OpenCodeCredential {
-  readonly source: OpenCodeCredentialSource;
-  readonly token: string;
-}
-
 Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function firstRecord(value: unknown): Record<string, unknown> | null {
   if (!Array.isArray(value)) return null;
@@ -108,20 +98,20 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
     );
   }
 
-  private async _availableCredentials(cancellable: Gio.Cancellable): Promise<OpenCodeCredential[]> {
-    const credentials: OpenCodeCredential[] = [];
+  private async _availableCredentials(cancellable: Gio.Cancellable): Promise<string[]> {
+    const credentials: string[] = [];
 
     const databaseToken = await this._readV2Credential(cancellable);
-    if (databaseToken) credentials.push({ source: "v2-database", token: databaseToken });
+    if (databaseToken) credentials.push(databaseToken);
     if (cancellable.is_cancelled()) return credentials;
 
     const authFileToken = await this._readV1Credential(cancellable);
-    if (authFileToken) credentials.push({ source: "v1-auth-file", token: authFileToken });
+    if (authFileToken) credentials.push(authFileToken);
 
     const stateDir = monitorSource(this.monitor, GLib.get_home_dir()).stateDir;
     if (!stateDir) {
       const environmentToken = GLib.getenv("OPENCODE_API_KEY")?.trim();
-      if (environmentToken) credentials.push({ source: "environment", token: environmentToken });
+      if (environmentToken) credentials.push(environmentToken);
     }
 
     return credentials;
@@ -134,15 +124,8 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
       cache: false,
       cancellable,
     });
-    if (!Array.isArray(rows)) return null;
-    for (const row of rows) {
-      if (!isRecord(row)) continue;
-      const value = row.value;
-      if (typeof value !== "string") continue;
-      const token = parseOpenCodeCredential(value);
-      if (token) return token;
-    }
-    return null;
+    const value = firstRecord(rows)?.value;
+    return typeof value === "string" ? parseOpenCodeCredential(value) : null;
   }
 
   private async _readV1Credential(cancellable: Gio.Cancellable): Promise<string | null> {
@@ -159,10 +142,10 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
     const credentials = await this._availableCredentials(cancellable);
     let firstError: unknown = null;
 
-    for (const credential of credentials) {
+    for (const token of credentials) {
       if (cancellable.is_cancelled()) break;
       try {
-        const usage = await this._fetchUsage(credential.token, cancellable);
+        const usage = await this._fetchUsage(token, cancellable);
         if (usage) return usage;
       } catch (error) {
         firstError ??= error;

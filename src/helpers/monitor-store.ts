@@ -64,7 +64,7 @@ export class MonitorStore {
 
   migrate(): void {
     if (this._settings.get_int("settings-version") >= SETTINGS_VERSION) {
-      this.normalizeOrder();
+      this._updateOrder((ids) => ids);
       return;
     }
 
@@ -78,10 +78,6 @@ export class MonitorStore {
     ) {
       throw new Error("Failed to migrate Monitor settings");
     }
-  }
-
-  normalizeOrder(): void {
-    this._updateOrder((ids) => ids);
   }
 
   private _readOrder(): { stored: string[]; ids: MonitorId[] } {

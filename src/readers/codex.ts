@@ -1,7 +1,6 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { HttpError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
 import { monitorEnv } from "../helpers/monitor-source.js";
@@ -19,6 +18,7 @@ import {
   parseCodexLogBody,
   summarizeCodexResetCredits,
 } from "./codexParser.js";
+import { handleUsageError } from "./oauth.js";
 import { epochMilliseconds } from "./providerNumbers.js";
 import { ScopedReader } from "./scoped.js";
 
@@ -106,15 +106,7 @@ export class CodexReader extends ScopedReader<"codex"> {
       return normalizeCodexOauthPayload(payload);
     } catch (error) {
       // 401 means stale token; let the upper fallback chain try disk.
-      if (error instanceof TokenError) {
-        logWarn("codex oauth token rejected", error);
-        return null;
-      }
-      if (error instanceof HttpError) {
-        logWarn(`codex oauth http ${error.statusCode}`, error);
-        return null;
-      }
-      throw error;
+      return handleUsageError("codex", error);
     }
   }
 

@@ -1,37 +1,44 @@
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
-import { assert, gio, load } from "../helpers/node-harness.mjs";
+import { assert, load } from "../helpers/node-harness.mjs";
 
-class MockTokenError extends Error {}
+async function checkDestruction(provider, phase, { authPath, grokHome, expectedPath }) {
+  const { promise, resolve } = Promise.withResolvers();
+  const grok = provider === "grok";
+  const auth = grok
+    ? { "https://accounts.x.ai/sign-in": { key: "synthetic" } }
+    : { apiKey: "synthetic" };
+  let entered = false;
+  let openedPath;
+  let requests = 0;
+  let clients = 0;
+  let destroyed = 0;
 
-function makeScopedReader(HttpClient, GioStub = gio) {
-  const BaseReader = class {
-    destroy() {}
-    _lastGoodOrError() {
-      return {};
-    }
-    _errorResult() {
-      return {};
-    }
-  };
-  const { ScopedReader } = load("src/readers/scoped.ts", {
-    Gio: GioStub,
-    BaseReader,
-    HttpClient,
-  });
-  return ScopedReader;
-}
+  async function pauseAt(stage) {
+    if (stage !== phase) return;
+    entered = true;
+    await promise;
+  }
 
-for (const phase of ["auth", "billing", "settings"])
-  test(`Grok destruction during ${phase} prevents further requests`, async () => {
-    let release;
-    const waiting = new Promise((resolve) => {
-      release = resolve;
-    });
-    let requests = 0;
-    let clients = 0;
-    let destroyed = 0;
-    const HttpClient = class {
+  const readers = load(`src/readers/${provider}.ts`, {
+    Gio: {
+      File: {
+        prototype: {},
+        new_for_path: (path) => ({
+          async load_contents_async() {
+            openedPath = path;
+            await pauseAt("auth");
+            return [new TextEncoder().encode(JSON.stringify(auth))];
+          },
+        }),
+      },
+    },
+    GLib: {
+      getenv: (key) => (key === "GROK_HOME" ? grokHome : null),
+      get_home_dir: () => "/synthetic",
+    },
+    HttpClient: class {
       constructor() {
         clients++;
       }
@@ -40,128 +47,49 @@ for (const phase of ["auth", "billing", "settings"])
       }
       async getJson(url) {
         requests++;
-        if (
-          (phase === "billing" && url.includes("billing")) ||
-          (phase === "settings" && url.includes("settings"))
-        )
-          await waiting;
-        return {};
-      }
-    };
-    const ScopedReader = makeScopedReader(HttpClient);
-    const { GrokReader: K } = load("src/readers/grok.ts", {
-      ScopedReader,
-      Gio: {
-        ...gio,
-        File: {
-          prototype: {},
-          new_for_path: () => ({
-            load_contents_async: async () => {
-              if (phase === "auth") await waiting;
-              return [new TextEncoder().encode("synthetic")];
-            },
-          }),
-        },
-      },
-      GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
-      resolveAuthFilePath: (monitor, _home, _envPath, fallback) => monitor.authPath || fallback,
-      resolveGrokAuthPath: (_env, home) => `${home}/.grok/auth.json`,
-      parseGrokAuth: () => ({ token: "synthetic" }),
-      normalizeGrokUsagePayload: () => ({ usedPercent: 1 }),
-      logWarn() {},
-      TokenError: MockTokenError,
-    });
-    const reader = new K();
-    reader.monitor = { id: "test-grok", provider: "grok", authPath: "" };
-    const pending = reader.read();
-    const settled = Promise.allSettled([pending]);
-    await new Promise((resolve) => setImmediate(resolve));
-    const before = requests;
-    reader.destroy();
-    release();
-    await settled;
-    assert.equal(requests, before);
-    assert.equal(reader._http, null);
-    assert.equal(clients, phase === "auth" ? 0 : 1);
-    assert.equal(destroyed, clients);
-    await assert.rejects(reader.read());
-  });
-
-for (const phase of ["auth", "exchange", "usage", "plan"])
-  test(`Cursor destruction during ${phase} prevents further requests`, async () => {
-    let release;
-    const waiting = new Promise((resolve) => {
-      release = resolve;
-    });
-    let requests = 0;
-    let clients = 0;
-    let destroyed = 0;
-    const HttpClient = class {
-      constructor() {
-        clients++;
-      }
-      destroy() {
-        destroyed++;
+        if (url.includes("/billing")) await pauseAt("billing");
+        if (url.endsWith("/settings")) await pauseAt("settings");
+        return { config: { creditUsagePercent: 1 } };
       }
       async postJson(url) {
         requests++;
-        if (
-          (phase === "exchange" && url.includes("exchange_user_api_key")) ||
-          (phase === "usage" && url.includes("GetCurrentPeriodUsage")) ||
-          (phase === "plan" && url.includes("GetPlanInfo"))
-        )
-          await waiting;
-        return { accessToken: "synthetic-token" };
+        if (url.endsWith("/exchange_user_api_key")) await pauseAt("exchange");
+        if (url.endsWith("/GetCurrentPeriodUsage")) await pauseAt("usage");
+        if (url.endsWith("/GetPlanInfo")) await pauseAt("plan");
+        return { accessToken: "synthetic", planUsage: { totalPercentUsed: 10 } };
       }
-    };
-    const ScopedReader = makeScopedReader(HttpClient);
-    const { CursorReader: K } = load("src/readers/cursor.ts", {
-      ScopedReader,
-      Gio: {
-        ...gio,
-        File: {
-          prototype: {},
-          new_for_path: () => ({
-            load_contents_async: async () => {
-              if (phase === "auth") await waiting;
-              return [new TextEncoder().encode("synthetic")];
-            },
-          }),
-        },
-      },
-      GLib: { getenv: () => null, get_home_dir: () => "/synthetic" },
-      monitorSource: (monitor) => ({
-        stateDir: monitor.stateDir ?? null,
-        authPath: monitor.authPath ?? null,
-      }),
-      CURSOR_BACKEND_URL: "https://api2.cursor.sh",
-      resolveCursorAuthPaths: () => ["/synthetic/auth.json"],
-      parseCursorAuth: () => ({ accessToken: null, apiKey: "synthetic-key" }),
-      parseCursorAuthFile: () => ({
-        auth: { accessToken: null, apiKey: "synthetic-key" },
-        storedInOsKeyring: false,
-      }),
-      parseCursorEnvAuth: () => null,
-      readCursorKeyringCredential: async () => null,
-      parseCursorExchangeResponse: () => "synthetic-token",
-      normalizeCursorUsagePayload: () => ({ usedPercentCredits: 10 }),
-      parseCursorPlanInfo: () => ({ planName: "Pro", resetAt: null }),
-      FieldStatus: { OK: "ok", UNAVAILABLE: "unavailable", NOT_APPLICABLE: "not_applicable" },
-      logWarn() {},
-      TokenError: MockTokenError,
-    });
-    const reader = new K();
-    reader.monitor = { id: "test-cursor", provider: "cursor", authPath: "/synthetic/auth.json" };
-    const pending = reader.read();
-    const settled = Promise.allSettled([pending]);
-    await new Promise((resolve) => setImmediate(resolve));
-    const before = requests;
-    reader.destroy();
-    release();
-    await settled;
-    assert.equal(requests, before);
-    assert.equal(reader._http, null);
-    assert.equal(clients, phase === "auth" ? 0 : 1);
-    assert.equal(destroyed, clients);
-    await assert.rejects(reader.read());
+    },
   });
+  const Reader = grok ? readers.GrokReader : readers.CursorReader;
+  const reader = new Reader({ provider, authPath, stateDir: "" });
+  const pending = reader.read();
+  await setImmediate();
+  const before = requests;
+  reader.destroy();
+  resolve();
+  assert.equal(openedPath, expectedPath);
+  assert.ok(entered, `expected to reach ${phase} before destruction`);
+  await assert.rejects(pending, /Reader destroyed/);
+  assert.equal(requests, before);
+  assert.equal(reader._http, null);
+  assert.equal(clients, phase === "auth" ? 0 : 1);
+  assert.equal(destroyed, clients);
+  await assert.rejects(reader.read(), /Reader destroyed/);
+}
+
+for (const [phase, authPath, grokHome, expectedPath] of [
+  ["auth", "~/custom.json", "~/env", "/synthetic/custom.json"],
+  ["billing", "", "~/env", "/synthetic/env/auth.json"],
+  ["settings", "", null, "/synthetic/.grok/auth.json"],
+]) {
+  test(`Grok destruction during ${phase} prevents further requests`, () =>
+    checkDestruction("grok", phase, { authPath, grokHome, expectedPath }));
+}
+
+for (const phase of ["auth", "exchange", "usage", "plan"]) {
+  test(`Cursor destruction during ${phase} prevents further requests`, () =>
+    checkDestruction("cursor", phase, {
+      authPath: "/synthetic/auth.json",
+      expectedPath: "/synthetic/auth.json",
+    }));
+}

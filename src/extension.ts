@@ -105,8 +105,7 @@ export const MonitorSession =
         }
         if (this._readers.has(config.id)) continue;
 
-        const created = this._createReader(config);
-        if (created) this._readers.set(config.id, created);
+        this._readers.set(config.id, this._createReader(config));
       }
 
       for (const id of this._monitors.keys()) {

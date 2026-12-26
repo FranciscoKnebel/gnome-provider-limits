@@ -2,6 +2,7 @@ import Gio from "gi://Gio";
 
 import { assertEqual } from "../helpers/assert.js";
 import { monitorFor } from "../mocks/monitor-config.js";
+import { authFileTests, checkHttpReleased, checkSanitizedFailures } from "./gjs-reader-tests.js";
 
 function mockAuth(token = "test-token", expires_at = "2099-01-01T00:00:00Z") {
   Gio.File.prototype.load_contents_async = async function () {
@@ -16,10 +17,9 @@ function mockAuth(token = "test-token", expires_at = "2099-01-01T00:00:00Z") {
 
 export async function run() {
   const { GrokReader } = await import("../../dist/readers/grok.js");
-  const { TokenError, RateLimitError, NetworkError } = await import("../../dist/helpers/http.js");
-  const results = [];
-  const originalLoad = Gio.File.prototype.load_contents_async;
-  try {
+  const { TokenError } = await import("../../dist/helpers/http.js");
+  const { results, test } = authFileTests();
+  await test("GrokReader reads subscription credits with local login", async () => {
     Gio.File.prototype.load_contents_async = async function () {
       return [
         new TextEncoder().encode(
@@ -60,27 +60,7 @@ export async function run() {
     assertEqual(value("prepaid_balance"), 5);
     assertEqual(value("plan_type"), "SuperGrok Heavy");
     reader.destroy();
-    results.push({ name: "GrokReader reads subscription credits with local login", passed: true });
-  } catch (error) {
-    results.push({
-      name: "GrokReader reads subscription credits with local login",
-      passed: false,
-      error: String(error),
-    });
-  } finally {
-    Gio.File.prototype.load_contents_async = originalLoad;
-  }
-
-  const test = async (name, body) => {
-    try {
-      await body();
-      results.push({ name, passed: true });
-    } catch (error) {
-      results.push({ name, passed: false, error: String(error) });
-    } finally {
-      Gio.File.prototype.load_contents_async = originalLoad;
-    }
-  };
+  });
   const newReader = (getJson) => {
     const reader = new GrokReader(monitorFor("grok", { authPath: "/mock/auth.json" }));
     reader._http = { getJson, destroy() {} };
@@ -181,19 +161,7 @@ export async function run() {
 
   await test("GrokReader sanitizes authentication, rate-limit and network failures", async () => {
     mockAuth();
-    for (const error of [
-      new TokenError("private-token"),
-      new RateLimitError("private-token"),
-      new NetworkError("private-token"),
-    ]) {
-      const reader = newReader(async () => {
-        throw error;
-      });
-      const result = await reader.read();
-      assertEqual(result.status, "error");
-      assertEqual(result.lastError.includes("private-token"), false);
-      reader.destroy();
-    }
+    await checkSanitizedFailures(newReader);
   });
 
   await test("GrokReader serves recent last-known-good across transient billing failures", async () => {
@@ -236,13 +204,7 @@ export async function run() {
     mockAuth("second");
     await reader.read();
     assertEqual(tokens.join(","), "Bearer first,Bearer first,Bearer second,Bearer second");
-    let destroyed = false;
-    reader._http.destroy = () => {
-      destroyed = true;
-    };
-    reader.destroy();
-    assertEqual(destroyed, true);
-    assertEqual(reader._http, null);
+    checkHttpReleased(reader);
   });
 
   await test("GrokReader cancels overlapping reads and sets noRedirect on requests", async () => {

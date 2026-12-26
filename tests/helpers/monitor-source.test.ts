@@ -3,8 +3,7 @@ import {
   monitorDataDir,
   monitorEnv,
   monitorSource,
-  resolveAuthFilePath,
-  usesAuthPath,
+  PROVIDER_META,
 } from "../../src/helpers/monitor-source.js";
 import { defaultValuesFor } from "../../src/readers/fields.js";
 
@@ -17,10 +16,10 @@ const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
 describe("provider source metadata", () => {
   it("classifies auth-file and state-dir providers", () => {
     for (const provider of ["grok", "cursor"] as const) {
-      expect(usesAuthPath(provider)).toBeTrue();
+      expect(PROVIDER_META[provider].authPath).toBeTrue();
     }
     for (const provider of ["codex", "claude", "opencode", "google"] as const) {
-      expect(usesAuthPath(provider)).toBeFalse();
+      expect(PROVIDER_META[provider].authPath).toBeFalse();
     }
   });
 });
@@ -83,27 +82,5 @@ describe("per-monitor environment", () => {
 
   it("reports no explicit source when both paths are empty", () => {
     expect(monitorSource(config(), "/home/user")).toEqual({ stateDir: null, authPath: null });
-  });
-});
-
-describe("auth file resolution", () => {
-  it("prefers the explicit monitor path", () => {
-    expect(
-      resolveAuthFilePath(
-        config({ authPath: "~/creds.json" }),
-        "/home/user",
-        "~/env.json",
-        "~/fallback.json",
-      ),
-    ).toBe("/home/user/creds.json");
-  });
-
-  it("expands the environment override, then falls back", () => {
-    expect(resolveAuthFilePath(config(), "/home/user", "~/env.json", "~/fallback.json")).toBe(
-      "/home/user/env.json",
-    );
-    expect(resolveAuthFilePath(config(), "/home/user", null, "~/fallback.json")).toBe(
-      "/home/user/fallback.json",
-    );
   });
 });

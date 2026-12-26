@@ -25,6 +25,38 @@ function unexpectedHttpClient() {
   assert.fail("Google usage must not create an HTTP client");
 }
 
+function delayedLookup(alias) {
+  const { promise, resolve } = Promise.withResolvers();
+  let entered = false;
+  return {
+    beforeResolve: (path) => {
+      if (path !== alias) return undefined;
+      entered = true;
+      return promise;
+    },
+    release() {
+      assert.ok(entered, "the alias lookup must have started");
+      resolve();
+    },
+  };
+}
+
+function delayedProbe() {
+  const { promise, resolve } = Promise.withResolvers();
+  let started = false;
+  return {
+    run: () => {
+      if (started) return { stdout: usageJson };
+      started = true;
+      return promise;
+    },
+    release() {
+      assert.ok(started, "the quota probe must have started");
+      resolve({ stdout: usageJson });
+    },
+  };
+}
+
 function setup({
   find = (program) => (program === "agy" ? defaultExecutable : program),
   link = () => null,
@@ -143,12 +175,9 @@ test("Google reuses recent readings for five minutes and honors manual refresh",
 });
 
 test("concurrent refreshes share a CLI process and destruction cancels it", async () => {
-  let release;
+  const probe = delayedProbe();
   const { reader, calls } = setup({
-    run: () =>
-      new Promise((resolve) => {
-        release = resolve;
-      }),
+    run: probe.run,
   });
   const first = reader.read();
   const second = reader.read();
@@ -159,7 +188,7 @@ test("concurrent refreshes share a CLI process and destruction cancels it", asyn
   reader.destroy();
   await Promise.resolve();
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
-  release({ stdout: usageJson });
+  probe.release();
   for (const outcome of await settled) {
     assert.equal(outcome.status, "rejected");
     assert.match(outcome.reason.message, /destroyed/);
@@ -204,14 +233,11 @@ test("manual Refresh replaces a background quota probe that may represent the pr
 test("two Monitors share a quota probe and cooldown for executable aliases", async () => {
   const executable = "/opt/bin/agy";
   const alias = "/opt/link/agy";
-  let release;
+  const probe = delayedProbe();
   const { reader, createReader, calls } = setup({
     find: (program) => (program === "agy" ? executable : program),
     link: (program) => (program === alias ? executable : null),
-    run: () =>
-      new Promise((resolve) => {
-        release = resolve;
-      }),
+    run: probe.run,
   });
   const secondReader = createReader({ id: "google-other", cliPath: alias });
   const first = reader.read({ force: true });
@@ -222,7 +248,7 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
 
   reader.destroy();
   assert.equal(calls[0].options.cancellable.is_cancelled(), false);
-  release({ stdout: usageJson });
+  probe.release();
   const [detached, current] = await both;
   assert.equal(detached.status, "rejected");
   assert.equal(current.status, "fulfilled");
@@ -233,15 +259,10 @@ test("two Monitors share a quota probe and cooldown for executable aliases", asy
 
 test("a slow alias shares a quota probe that already completed within the same Force Refresh", async () => {
   const alias = "/opt/link/agy";
-  let resumeLookup;
+  const lookup = delayedLookup(alias);
   const { reader, createReader, calls, setTime } = setup({
     link: (path) => (path === alias ? defaultExecutable : null),
-    beforeResolve: (path) =>
-      path === alias
-        ? new Promise((resolve) => {
-            resumeLookup = resolve;
-          })
-        : undefined,
+    beforeResolve: lookup.beforeResolve,
   });
   const other = createReader({ id: "slow-alias", cliPath: alias });
   const options = { force: true, refreshCycle: {} };
@@ -249,7 +270,7 @@ test("a slow alias shares a quota probe that already completed within the same F
   const fast = reader.read(options);
   setTime(1000);
   const result = await fast;
-  resumeLookup();
+  lookup.release();
   assert.deepEqual(await delayed, result);
   assert.equal(calls.length, 1);
   await reader.read({ force: true });
@@ -260,16 +281,11 @@ test("a slow alias shares a quota probe that already completed within the same F
 
 test("one Refresh shares a quota reading when a slow alias resolves after cooldown", async () => {
   const alias = "/opt/link/agy";
-  let resumeLookup;
+  const lookup = delayedLookup(alias);
   let stdout = usageJson;
   const { reader, createReader, calls, setTime } = setup({
     link: (path) => (path === alias ? defaultExecutable : null),
-    beforeResolve: (path) =>
-      path === alias
-        ? new Promise((resolve) => {
-            resumeLookup = resolve;
-          })
-        : undefined,
+    beforeResolve: lookup.beforeResolve,
     run: () => ({ stdout }),
   });
   const previous = await reader.read();
@@ -281,7 +297,7 @@ test("one Refresh shares a quota reading when a slow alias resolves after cooldo
 
   setTime(300_010_000);
   stdout = usageJson.replace('"remaining_fraction": 0,', '"remaining_fraction": 0.5,');
-  resumeLookup();
+  lookup.release();
   assert.deepEqual(await delayed, previous);
   assert.equal(calls.length, 1);
 
@@ -294,20 +310,12 @@ test("one Refresh shares a quota reading when a slow alias resolves after cooldo
 
 test("a slow alias uses its own deadline when joining a shared quota probe", async () => {
   const alias = "/opt/link/agy";
-  let resumeLookup;
-  let finishUsage;
+  const lookup = delayedLookup(alias);
+  const probe = delayedProbe();
   const { reader, createReader, calls, clockTimers, setTime } = setup({
     link: (path) => (path === alias ? defaultExecutable : null),
-    beforeResolve: (path) =>
-      path === alias
-        ? new Promise((resolve) => {
-            resumeLookup = resolve;
-          })
-        : undefined,
-    run: () =>
-      new Promise((resolve) => {
-        finishUsage = resolve;
-      }),
+    beforeResolve: lookup.beforeResolve,
+    run: probe.run,
   });
   const aliased = createReader({ id: "slow-alias", cliPath: alias });
   const first = aliased.read();
@@ -316,7 +324,7 @@ test("a slow alias uses its own deadline when joining a shared quota probe", asy
   await setImmediate();
 
   setTime(29_000_000);
-  resumeLookup();
+  lookup.release();
   await setImmediate();
   const callerTimer = [...clockTimers.sources.keys()].at(-1);
   setTime(30_000_000);
@@ -326,7 +334,7 @@ test("a slow alias uses its own deadline when joining a shared quota probe", asy
   assert.equal(calls[0].options.cancellable.is_cancelled(), false);
 
   setTime(31_000_000);
-  finishUsage({ stdout: usageJson });
+  probe.release();
   assert.equal((await second).status, "partial");
   assert.equal(clockTimers.sources.size, 0);
   reader.destroy();
@@ -376,19 +384,10 @@ test("an executable replaced in place shares a new probe with existing Monitors"
 
 test("replacing a running executable waits for cancellation before dispatching the new binary", async () => {
   let fileIdentity = "original";
-  let finishFirst;
-  let started = 0;
+  const probe = delayedProbe();
   const { reader, createReader, calls } = setup({
     identify: () => fileIdentity,
-    run: () => {
-      started++;
-      if (started === 1) {
-        return new Promise((resolve) => {
-          finishFirst = resolve;
-        });
-      }
-      return { stdout: usageJson };
-    },
+    run: probe.run,
   });
   const before = Promise.allSettled([reader.read()]);
   await setImmediate();
@@ -400,7 +399,7 @@ test("replacing a running executable waits for cancellation before dispatching t
   assert.equal(calls[0].options.cancellable.is_cancelled(), true);
   assert.equal(calls.length, 1);
 
-  finishFirst({ stdout: usageJson });
+  probe.release();
   assert.equal((await before)[0].status, "rejected");
   assert.deepEqual(await replacement, await reading);
   assert.equal(calls.length, 2);
@@ -476,22 +475,17 @@ test("a recovered Monitor waits for a fresh quota probe even after its Reader is
 
 test("an executable changed during launch cannot publish quota under its old identity", async () => {
   let generation = "first";
-  let finishFirst;
+  const probe = delayedProbe();
   const { reader, createReader, calls, setTime } = setup({
     version: () => generation,
-    run: () =>
-      generation === "first"
-        ? new Promise((resolve) => {
-            finishFirst = resolve;
-          })
-        : { stdout: usageJson },
+    run: () => (generation === "first" ? probe.run() : { stdout: usageJson }),
   });
   const first = reader.read();
   const other = createReader({ id: "google-original", cliPath: defaultExecutable });
   const joined = other.read();
   await setImmediate();
   generation = "replacement";
-  finishFirst({ stdout: usageJson });
+  probe.release();
   assert.equal((await first).status, "error");
   assert.equal((await joined).fields.length, 0);
   assert.equal(calls.length, 1);
@@ -532,18 +526,9 @@ test("distinct hard-link invocation paths keep their own quotas", async () => {
 });
 
 test("queued probes expire before starting and subprocess timeouts use the remaining budget", async () => {
-  let finishFirst;
-  let started = 0;
+  const probe = delayedProbe();
   const { reader, createReader, calls, clockTimers, setTime } = setup({
-    run: () => {
-      started++;
-      if (started === 1) {
-        return new Promise((resolve) => {
-          finishFirst = resolve;
-        });
-      }
-      return { stdout: usageJson };
-    },
+    run: probe.run,
   });
   const first = reader.read();
   await setImmediate();
@@ -561,7 +546,7 @@ test("queued probes expire before starting and subprocess timeouts use the remai
   assert.equal((await expired).status, "error");
   assert.equal(calls.length, 1);
 
-  finishFirst({ stdout: usageJson });
+  probe.release();
   await first;
   assert.equal((await next).status, "partial");
   assert.equal(calls.length, 2);
@@ -627,18 +612,9 @@ test("distinct executables keep separate probes and idle sources expire after co
 });
 
 test("a replacement waits for CLI cancellation even if another waiting Monitor was removed", async () => {
-  let finishFirst;
-  let started = 0;
+  const probe = delayedProbe();
   const { reader, createReader, calls } = setup({
-    run: () => {
-      started++;
-      if (started === 1) {
-        return new Promise((resolve) => {
-          finishFirst = resolve;
-        });
-      }
-      return { stdout: usageJson };
-    },
+    run: probe.run,
   });
   const first = reader.read();
   await setImmediate();
@@ -656,7 +632,7 @@ test("a replacement waits for CLI cancellation even if another waiting Monitor w
   await setImmediate();
   assert.equal(calls.length, 1);
 
-  finishFirst({ stdout: usageJson });
+  probe.release();
   assert.equal((await active).status, "partial");
   assert.equal(calls.length, 2);
   assert.deepEqual(
@@ -671,8 +647,7 @@ for (const targetRemains of [true, false]) {
     const alias = "/opt/link/agy";
     let aliasAvailable = true;
     let targetAvailable = true;
-    let finishFirst;
-    let started = 0;
+    const probe = delayedProbe();
     const { reader, createReader, calls } = setup({
       find: (program) => {
         const path = program === "agy" ? defaultExecutable : program;
@@ -681,15 +656,7 @@ for (const targetRemains of [true, false]) {
         return path;
       },
       link: (program) => (program === alias && aliasAvailable ? defaultExecutable : null),
-      run: () => {
-        started++;
-        if (started === 1) {
-          return new Promise((resolve) => {
-            finishFirst = resolve;
-          });
-        }
-        return { stdout: usageJson };
-      },
+      run: probe.run,
     });
     const retiring = Promise.allSettled([reader.read()]);
     await setImmediate();
@@ -701,7 +668,7 @@ for (const targetRemains of [true, false]) {
     assert.equal(calls.length, 1);
     aliasAvailable = false;
     targetAvailable = targetRemains;
-    finishFirst({ stdout: usageJson });
+    probe.release();
     await retiring;
 
     const result = await waiting;

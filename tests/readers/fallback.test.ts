@@ -1,6 +1,5 @@
 import {
   CLI_PROBE_BACKOFF_MS,
-  credentialExpiresAt,
   isCredentialExpired,
   nextCliFailureAt,
   shouldProbeCli,
@@ -20,7 +19,9 @@ describe("shouldProbeCli", () => {
   });
 
   it("skips while the backoff window is open", () => {
-    expect(shouldProbeCli({ now, lastFailureAt: now - 1000, force: false })).toBeFalse();
+    for (const elapsed of [1000, 2000]) {
+      expect(shouldProbeCli({ now, lastFailureAt: now - elapsed, force: false })).toBeFalse();
+    }
   });
 
   it("probes again once the backoff has elapsed", () => {
@@ -48,7 +49,9 @@ describe("nextCliFailureAt", () => {
   const now = 1_000_000;
 
   it("records the failure timestamp when the probe returns nothing", () => {
-    expect(nextCliFailureAt({ payload: null, cancelled: false, now, previous: 500 })).toBe(now);
+    for (const previous of [null, 500]) {
+      expect(nextCliFailureAt({ payload: null, cancelled: false, now, previous })).toBe(now);
+    }
   });
 
   it("clears the backoff when the probe succeeds", () => {
@@ -60,62 +63,6 @@ describe("nextCliFailureAt", () => {
   it("does not poison the backoff when the read was cancelled", () => {
     expect(nextCliFailureAt({ payload: null, cancelled: true, now, previous: 500 })).toBe(500);
     expect(nextCliFailureAt({ payload: null, cancelled: true, now, previous: null })).toBeNull();
-  });
-
-  it("a success after a failure makes the next scheduled probe run again", () => {
-    const failureAt = nextCliFailureAt({ payload: null, cancelled: false, now, previous: null });
-    expect(shouldProbeCli({ now: now + 1000, lastFailureAt: failureAt, force: false })).toBeFalse();
-
-    const cleared = nextCliFailureAt({
-      payload: { five_hour: {} },
-      cancelled: false,
-      now: now + 1000,
-      previous: failureAt,
-    });
-    expect(cleared).toBeNull();
-    expect(shouldProbeCli({ now: now + 2000, lastFailureAt: cleared, force: false })).toBeTrue();
-  });
-
-  it("a cancelled probe leaves the previous backoff decision intact", () => {
-    const failureAt = nextCliFailureAt({ payload: null, cancelled: false, now, previous: null });
-    const afterCancel = nextCliFailureAt({
-      payload: null,
-      cancelled: true,
-      now: now + 1000,
-      previous: failureAt,
-    });
-
-    expect(afterCancel).toBe(failureAt);
-    expect(
-      shouldProbeCli({ now: now + 2000, lastFailureAt: afterCancel, force: false }),
-    ).toBeFalse();
-  });
-});
-
-describe("credentialExpiresAt", () => {
-  it("reads top-level millisecond expiry", () => {
-    expect(credentialExpiresAt({ expiresAt: 1_700_000_000_000 })).toBe(1_700_000_000_000);
-  });
-
-  it("converts top-level second expiry to milliseconds", () => {
-    expect(credentialExpiresAt({ expires_at: 1_700_000_000 })).toBe(1_700_000_000_000);
-  });
-
-  it("reads nested claudeAiOauth expiry", () => {
-    expect(credentialExpiresAt({ claudeAiOauth: { expiresAt: 1_700_000_000_000 } })).toBe(
-      1_700_000_000_000,
-    );
-  });
-
-  it("parses ISO strings", () => {
-    expect(credentialExpiresAt({ expiresAt: "2023-11-14T22:13:20.000Z" })).toBe(1_700_000_000_000);
-  });
-
-  it("returns null when absent or malformed", () => {
-    expect(credentialExpiresAt({})).toBeNull();
-    expect(credentialExpiresAt(null)).toBeNull();
-    expect(credentialExpiresAt({ expiresAt: "not-a-date" })).toBeNull();
-    expect(credentialExpiresAt({ expiresAt: -5 })).toBeNull();
   });
 });
 

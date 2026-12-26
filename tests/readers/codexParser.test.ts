@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import {
   codexWindowMinutes,
   normalizeCodexOauthPayload,
@@ -8,13 +5,7 @@ import {
   parseCodexLogBody,
   summarizeCodexResetCredits,
 } from "../../src/readers/codexParser.js";
-
-const here = __dirname;
-const fixtures = join(here, "..", "..", "..", "tests", "fixtures");
-
-function fixture(name: string): string {
-  return readFileSync(join(fixtures, name), "utf8");
-}
+import { fixture, providerFixture } from "../helpers/fixtures.js";
 
 const RATE_LIMITS_EVENT = JSON.stringify({
   type: "codex.rate_limits",
@@ -29,7 +20,7 @@ const RATE_LIMITS_EVENT = JSON.stringify({
 describe("codexParser", () => {
   describe("normalizeCodexOauthPayload", () => {
     it("converts rate_limit + primary_window / secondary_window into rate_limits shape", () => {
-      const raw = JSON.parse(fixture("codex-oauth-usage.json"));
+      const raw = providerFixture("codex-oauth-usage");
       const payload = normalizeCodexOauthPayload(raw);
 
       expect(payload).not.toBeNull();
@@ -141,7 +132,7 @@ describe("codexParser", () => {
 
   describe("normalizeCodexResetCredits", () => {
     it("normalizes the rate-limit-reset-credits details payload", () => {
-      const raw = JSON.parse(fixture("codex-reset-credits.json"));
+      const raw = providerFixture("codex-reset-credits");
       const resetCredits = normalizeCodexResetCredits(raw);
 
       expect(resetCredits).not.toBeNull();
@@ -178,7 +169,7 @@ describe("codexParser", () => {
     });
 
     it("prefers available_count and picks the earliest expiration", () => {
-      const raw = JSON.parse(fixture("codex-reset-credits.json"));
+      const raw = providerFixture("codex-reset-credits");
       const summary = summarizeCodexResetCredits(normalizeCodexResetCredits(raw));
 
       expect(summary.available).toBe(2);

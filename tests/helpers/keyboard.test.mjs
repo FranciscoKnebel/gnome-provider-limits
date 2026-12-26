@@ -15,20 +15,20 @@ class Button {
   }
 }
 
-test("keyboard activation is shared across buttons and key-press fallbacks", () => {
-  const Clutter = {
-    KEY_Return: 1,
-    KEY_KP_Enter: 2,
-    KEY_space: 3,
-    KEY_Left: 4,
-    EVENT_STOP: 1,
-    EVENT_PROPAGATE: 0,
-  };
-  const { isActivationKey, bindActivation } = load("src/helpers/keyboard.ts", {
-    Clutter,
-    St: { Button },
-  });
+const Clutter = {
+  KEY_Return: 1,
+  KEY_KP_Enter: 2,
+  KEY_space: 3,
+  KEY_Left: 4,
+  EVENT_STOP: 1,
+  EVENT_PROPAGATE: 0,
+};
+const { isActivationKey, bindActivation } = load("src/helpers/keyboard.ts", {
+  Clutter,
+  St: { Button },
+});
 
+test("keyboard activation is shared across buttons and key-press fallbacks", () => {
   assert.equal(isActivationKey(Clutter.KEY_Return), true);
   assert.equal(isActivationKey(Clutter.KEY_KP_Enter), true);
   assert.equal(isActivationKey(Clutter.KEY_space), true);
@@ -59,18 +59,6 @@ test("keyboard activation is shared across buttons and key-press fallbacks", () 
 });
 
 test("keyboard binding activates exactly once per click with the shipped default", () => {
-  const Clutter = {
-    KEY_Return: 1,
-    KEY_KP_Enter: 2,
-    KEY_space: 3,
-    EVENT_STOP: 1,
-    EVENT_PROPAGATE: 0,
-  };
-  const { bindActivation } = load("src/helpers/keyboard.ts", {
-    Clutter,
-    St: { Button },
-  });
-
   let activations = 0;
   const actor = new Button();
   bindActivation(actor, () => activations++);

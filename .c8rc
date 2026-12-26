@@ -5,7 +5,7 @@
     "dist-test/src/constants.js",
     "dist-test/src/formatters.js",
     "dist-test/src/helpers/{children,keyboard,locale,log,monitor-identity,monitor-source,paths,provider-settings,reader,refresh-coordinator,reorder,retry,scroll}.js",
-    "dist-test/src/readers/{base,claudeProbe,fields,fieldValues,providerNumbers,scoped}.js",
+    "dist-test/src/readers/{base,claudeProbe,fields,fieldValues,isRecord,providerNumbers,scoped}.js",
     "dist-test/src/readers/*Parser.js",
     "dist-test/src/ui/{cairoDrawing,cockpitModel,displayModel,fieldRows,fieldViews,matrixPlan,panel,panelCards,panelFooter,providerHealth,resetModel,tone,viewContext,viewMessages}.js",
     "dist-test/src/helpers/mobile-addresses.js",

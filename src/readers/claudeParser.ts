@@ -1,4 +1,5 @@
 import { coercePercent } from "./fieldValues.js";
+import { isRecord } from "./isRecord.js";
 
 export interface ClaudeUsageWindow {
   used_percent?: number | undefined;
@@ -11,10 +12,6 @@ export interface ClaudeUsagePayload {
   seven_day_sonnet?: ClaudeUsageWindow | null;
   seven_day_opus?: ClaudeUsageWindow | null;
   extra_usage?: { enabled?: boolean | undefined; disabled_reason?: string | undefined } | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function normalizeWindow(value: unknown): ClaudeUsageWindow | null {
@@ -66,11 +63,6 @@ export function findPercent(text: string, header: string): number | null {
   return percentMatch ? Number(percentMatch[1]) : null;
 }
 
-export function findResetAt(_text: string, _header: string): number | null {
-  // Best-effort: return null until absolute timestamp parsing is wired in v1.x.
-  return null;
-}
-
 export function parseClaudeCliOutput(stdout: string): ClaudeUsagePayload | null {
   const clean = stripAnsi(stdout);
   const sessionPercent = findPercent(clean, "Current session");
@@ -83,14 +75,14 @@ export function parseClaudeCliOutput(stdout: string): ClaudeUsagePayload | null 
       sessionPercent !== null
         ? {
             used_percent: sessionPercent,
-            reset_at: findResetAt(clean, "Current session") ?? undefined,
+            reset_at: undefined,
           }
         : null,
     seven_day:
       weekPercent !== null
         ? {
             used_percent: weekPercent,
-            reset_at: findResetAt(clean, "Current week") ?? undefined,
+            reset_at: undefined,
           }
         : null,
   };
