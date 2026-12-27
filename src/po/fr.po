@@ -1400,3 +1400,81 @@ msgstr "API Enterprise"
 
 msgid "CSV / JSON import"
 msgstr "Import CSV / JSON"
+
+msgid "Automatic collection"
+msgstr "Collecte automatique"
+
+msgid "Set up"
+msgstr "Configurer"
+
+msgid "Remove setup"
+msgstr "Supprimer la configuration"
+
+msgid "CSV or JSON file"
+msgstr "Fichier CSV ou JSON"
+
+msgid "Trusted project with @cursor/sdk"
+msgstr "Projet de confiance avec @cursor/sdk"
+
+msgid "Node.js executable"
+msgstr "Exécutable Node.js"
+
+msgid "Agent ID"
+msgstr "Identifiant de l’agent"
+
+msgid "Team member email"
+msgstr "Adresse e-mail du membre de l’équipe"
+
+msgid "API key"
+msgstr "Clé d’API"
+
+msgid "Save and enable"
+msgstr "Enregistrer et activer"
+
+msgid "Replace"
+msgstr "Remplacer"
+
+msgid "Configured. Collection runs while this Monitor and the extension are enabled."
+msgstr "Configuration enregistrée. La collecte fonctionne tant que ce moniteur et l’extension sont actifs."
+
+msgid "Set up automatic collection or use a separately started collector."
+msgstr "Configurez la collecte automatique ou lancez le collecteur séparément."
+
+msgid "Only this local file will be watched."
+msgstr "Seul ce fichier local sera surveillé."
+
+msgid "Requires systemd 256 or later. Only use trusted software. The configuration is encrypted for this user."
+msgstr "Nécessite systemd 256 ou une version ultérieure. Utilisez uniquement des logiciels de confiance. La configuration est chiffrée pour cet utilisateur."
+
+msgid "Check every 10 seconds"
+msgstr "Vérifier toutes les 10 secondes"
+
+msgid "Check every 5 minutes"
+msgstr "Vérifier toutes les 5 minutes"
+
+msgid "Choose a local CSV or JSON file."
+msgstr "Choisissez un fichier CSV ou JSON local."
+
+msgid "Check the account details and API key."
+msgstr "Vérifiez les informations du compte et la clé d’API."
+
+msgid "Check the SDK project and Node.js executable."
+msgstr "Vérifiez le projet du SDK et l’exécutable Node.js."
+
+msgid "Could not delete the previous encrypted configuration."
+msgstr "Impossible de supprimer la configuration chiffrée précédente."
+
+msgid "Could not save the configuration. Check systemd user credentials."
+msgstr "Impossible d’enregistrer la configuration. Vérifiez les identifiants utilisateur de systemd."
+
+msgid "Automatic collection stopped. Check the configuration and re-enable the Monitor."
+msgstr "La collecte automatique s’est arrêtée. Vérifiez la configuration et réactivez le moniteur."
+
+msgid "Starting automatic collection…"
+msgstr "Démarrage de la collecte automatique…"
+
+msgid "Waiting for a valid, recent export."
+msgstr "En attente d’une exportation valide et récente."
+
+msgid "No recent reading from the automatic collector."
+msgstr "Aucune donnée récente du collecteur automatique."

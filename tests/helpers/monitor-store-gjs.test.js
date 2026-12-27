@@ -254,8 +254,20 @@ export async function run() {
     assertEqual(store.get(first).usageMode, "enterprise");
     assertEqual(store.get(second).usageMode, "manual");
     assertEqual(changes[0][1], "usage-mode");
+    assertEqual(store.get(first).collector, "");
+    values.set_string("collector-enterprise", "opaque");
+    values.set_string("collector-export", "/tmp/example.csv");
+    assertEqual(store.get(first).collector, "opaque");
+    assertEqual(store.get(second).collector, "");
+    assertEqual(changes[1][1], "collector-enterprise");
+    values.set_string("usage-mode", "export");
+    assertEqual(store.get(first).collector, "/tmp/example.csv");
+    values.set_string("usage-mode", "manual");
+    assertEqual(store.get(first).collector, "");
     store.remove(first);
     assertEqual(values.get_string("usage-mode"), "manual");
+    assertEqual(values.get_string("collector-enterprise"), "");
+    assertEqual(values.get_string("collector-export"), "");
     store.destroy();
   });
 

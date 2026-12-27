@@ -1400,3 +1400,81 @@ msgstr "Enterprise API"
 
 msgid "CSV / JSON import"
 msgstr "CSV / JSON import"
+
+msgid "Automatic collection"
+msgstr "Automatic collection"
+
+msgid "Set up"
+msgstr "Set up"
+
+msgid "Remove setup"
+msgstr "Remove setup"
+
+msgid "CSV or JSON file"
+msgstr "CSV or JSON file"
+
+msgid "Trusted project with @cursor/sdk"
+msgstr "Trusted project with @cursor/sdk"
+
+msgid "Node.js executable"
+msgstr "Node.js executable"
+
+msgid "Agent ID"
+msgstr "Agent ID"
+
+msgid "Team member email"
+msgstr "Team member email"
+
+msgid "API key"
+msgstr "API key"
+
+msgid "Save and enable"
+msgstr "Save and enable"
+
+msgid "Replace"
+msgstr "Replace"
+
+msgid "Configured. Collection runs while this Monitor and the extension are enabled."
+msgstr "Configured. Collection runs while this Monitor and the extension are enabled."
+
+msgid "Set up automatic collection or use a separately started collector."
+msgstr "Set up automatic collection or use a separately started collector."
+
+msgid "Only this local file will be watched."
+msgstr "Only this local file will be watched."
+
+msgid "Requires systemd 256 or later. Only use trusted software. The configuration is encrypted for this user."
+msgstr "Requires systemd 256 or later. Only use trusted software. The configuration is encrypted for this user."
+
+msgid "Check every 10 seconds"
+msgstr "Check every 10 seconds"
+
+msgid "Check every 5 minutes"
+msgstr "Check every 5 minutes"
+
+msgid "Choose a local CSV or JSON file."
+msgstr "Choose a local CSV or JSON file."
+
+msgid "Check the account details and API key."
+msgstr "Check the account details and API key."
+
+msgid "Check the SDK project and Node.js executable."
+msgstr "Check the SDK project and Node.js executable."
+
+msgid "Could not delete the previous encrypted configuration."
+msgstr "Could not delete the previous encrypted configuration."
+
+msgid "Could not save the configuration. Check systemd user credentials."
+msgstr "Could not save the configuration. Check systemd user credentials."
+
+msgid "Automatic collection stopped. Check the configuration and re-enable the Monitor."
+msgstr "Automatic collection stopped. Check the configuration and re-enable the Monitor."
+
+msgid "Starting automatic collection…"
+msgstr "Starting automatic collection…"
+
+msgid "Waiting for a valid, recent export."
+msgstr "Waiting for a valid, recent export."
+
+msgid "No recent reading from the automatic collector."
+msgstr "No recent reading from the automatic collector."

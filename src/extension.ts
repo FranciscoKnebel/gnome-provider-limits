@@ -31,6 +31,9 @@ const READER_REBUILD_KEYS = new Set([
   "cli-path",
   "state-dir",
   "usage-mode",
+  "collector-export",
+  "collector-sdk",
+  "collector-enterprise",
   "enabled",
 ]);
 
@@ -128,6 +131,9 @@ export const MonitorSession =
       const onRender = () => this._scheduleRender();
 
       this._store.onChange((id, key) => {
+        const current = this._monitors.get(id);
+        if (key.startsWith("collector-") && key !== "collector-" + current?.usageMode) return;
+        if (key === "state-dir" && current?.collector) return;
         if (READER_REBUILD_KEYS.has(key)) {
           this._dropMonitor(id);
           this._reconcileMonitors();
@@ -190,9 +196,9 @@ export const MonitorSession =
         case "opencode":
           return new OpenCodeReader(monitor);
         case "grok":
-          return new GrokReader(monitor);
+          return new GrokReader(monitor, this._extension.path);
         case "cursor":
-          return new CursorReader(monitor);
+          return new CursorReader(monitor, this._extension.path);
         case "google":
           return new GoogleReader(monitor, this._googleQuotaSources);
         default:

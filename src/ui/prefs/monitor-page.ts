@@ -14,6 +14,7 @@ import { moveAdjacentValue, reorderValue } from "../../helpers/reorder.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../readers/fields.js";
 import type { FieldDef, FieldType } from "../../readers/fieldTypes.js";
 import type { FieldValue } from "../../readers/fieldValues.js";
+import { addCollectorSetup } from "./collector-setup.js";
 import { gettext as _ } from "./gettext.js";
 import {
   bindSetting,
@@ -161,6 +162,7 @@ function buildFieldMatrixGroup(
 
   for (const def of available) {
     const row = new Adw.ActionRow({
+      use_markup: false,
       title: _(def.label),
       subtitle: formatPreview(def, "panel", locale),
       activatable: false,
@@ -232,6 +234,7 @@ function buildFieldOrderGroup(
     (def, { index, visibleValues }) => {
       const { name } = def;
       const row = new Adw.ActionRow({
+        use_markup: false,
         title: _(def.label),
         subtitle: formatPreview(def, zone, locale),
         activatable: false,
@@ -355,7 +358,7 @@ export const MonitorExpanderRow = GObject.registerClass(
         this.add_suffix(removeButton);
       }
 
-      this._buildContent();
+      this._buildContent(monitor);
       this.connect("destroy", () => this.cleanup());
     }
 
@@ -367,7 +370,7 @@ export const MonitorExpanderRow = GObject.registerClass(
       unbindSettings(this._bindings);
     }
 
-    private _buildContent(): void {
+    private _buildContent(monitor: MonitorConfig): void {
       const locale = resolveLocale(this._language, GLib.getenv("LC_MESSAGES"), GLib.getenv("LANG"));
       const available = PROVIDER_FIELDS[this._provider];
 
@@ -397,6 +400,8 @@ export const MonitorExpanderRow = GObject.registerClass(
           new Gtk.Label({ label: stateDirectoryHint(this._provider), wrap: true }),
         );
         bindSetting(this._settings, "state-dir", stateRow, "text", this._bindings);
+        if (this._provider === "grok" || this._provider === "cursor")
+          this._destroyCallbacks.push(addCollectorSetup(this, this._settings, monitor, stateRow));
         this.add_row(stateRow);
       }
 

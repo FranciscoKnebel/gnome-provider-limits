@@ -289,3 +289,54 @@ test("refresh interval settings changes reschedule the active timer", () => {
   }
   i.destroy();
 });
+
+test("Automatic collection restarts only for the active source and stops on disable", () => {
+  const { i } = indicator();
+  let config = {
+    id: "cursor",
+    provider: "cursor",
+    enabled: true,
+    usageMode: "sdk",
+    collector: "one",
+  };
+  let change;
+  const stopped = [];
+  const started = [];
+  i._monitors.clear();
+  i._store = {
+    onChange(fn) {
+      change = fn;
+    },
+    list: () => [config],
+    watch() {},
+    destroy() {},
+  };
+  i._settings.connect = () => 1;
+  i._settings.disconnect = () => {};
+  i._createReader = ({ collector }) => {
+    started.push(collector);
+    return {
+      read: async () => ({ status: "ok", fields: [] }),
+      destroy: () => stopped.push(collector),
+    };
+  };
+  i._connectSettingsSignals();
+  i._reconcileMonitors();
+  change("cursor", "collector-export");
+  change("cursor", "state-dir");
+  assert.deepEqual(started, ["one"]);
+  assert.deepEqual(stopped, []);
+  config = { ...config, collector: "two" };
+  change("cursor", "collector-sdk");
+  config = { ...config, usageMode: "export", collector: "file" };
+  change("cursor", "usage-mode");
+  assert.deepEqual(stopped, ["one", "two"]);
+  config = { ...config, enabled: false };
+  change("cursor", "enabled");
+  assert.deepEqual(stopped, ["one", "two", "file"]);
+  config = { ...config, enabled: true };
+  change("cursor", "enabled");
+  assert.deepEqual(started, ["one", "two", "file", "file"]);
+  i.destroy();
+  assert.deepEqual(stopped, started);
+});

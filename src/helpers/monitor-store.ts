@@ -2,6 +2,7 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
 import { providerRecord, type ProviderName } from "../constants.js";
+import { removeProfile } from "./collector-profile.js";
 import {
   MONITOR_KEYS,
   usageMode,
@@ -27,6 +28,7 @@ function readValues(settings: Gio.Settings): MonitorValues | null {
   if (!isProviderName(provider)) return null;
   const visibility = settings.get_string("visibility");
   if (visibility !== "both" && visibility !== "panel-only") return null;
+  const mode = usageMode(settings.get_string("usage-mode"));
   return {
     provider,
     enabled: settings.get_boolean("enabled"),
@@ -37,7 +39,8 @@ function readValues(settings: Gio.Settings): MonitorValues | null {
     authPath: settings.get_string("auth-path"),
     cliPath: settings.get_string("cli-path"),
     stateDir: settings.get_string("state-dir"),
-    usageMode: usageMode(settings.get_string("usage-mode")),
+    usageMode: mode,
+    collector: mode === "manual" ? "" : settings.get_string("collector-" + mode),
     statusFields: settings.get_strv("status-fields"),
     panelFields: settings.get_strv("panel-fields"),
   };
@@ -54,6 +57,8 @@ function writeValues(settings: Gio.Settings, values: MonitorValues): void {
   settings.set_string("cli-path", values.cliPath);
   settings.set_string("state-dir", values.stateDir);
   settings.set_string("usage-mode", values.usageMode);
+  if (values.usageMode !== "manual")
+    settings.set_string("collector-" + values.usageMode, values.collector);
   settings.set_strv("status-fields", [...values.statusFields]);
   settings.set_strv("panel-fields", [...values.panelFields]);
 }
@@ -151,6 +156,8 @@ export class MonitorStore {
     this.unwatch(id);
     if (!isValidMonitorId(id)) return;
     const instance = this._open(id);
+    for (const mode of ["sdk", "enterprise"] as const)
+      removeProfile(id, mode, instance.get_string("collector-" + mode));
     for (const key of MONITOR_KEYS) instance.reset(key);
     this._instances.delete(id);
   }

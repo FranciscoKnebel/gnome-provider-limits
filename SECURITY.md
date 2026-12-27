@@ -44,20 +44,40 @@ backoff; a destroyed Reader cannot initiate subsequent requests.
 
 ## Grok and Cursor collector
 
-[Usage sources](USAGE-SOURCES.md) documents an optional user-run process.
-The extension never starts this process. Keep its environment separate from
-GNOME Shell. SDK mode loads the official SDK from a project you select and
-passes the agent ID and SDK key to Node. Only use a trusted installation.
-Enterprise mode sends a Basic API key and the selected member email over
-HTTPS only to `api.cursor.com/teams/spend`. Redirects, retries and ambiguous
-member matches are rejected. Import mode only reads a user-supplied file.
+[Automatic collection](USAGE-SOURCES.md#automatic-collection) is opt-in per
+Monitor and Usage source. For the SDK and Enterprise API, Preferences sends
+the configuration on standard input to
+[systemd-creds](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html)
+with user-scoped encryption. Preferences stores the encrypted output in a
+mode 0600 file under `$XDG_CONFIG_HOME/gnome-provider-limits/collectors`
+(default `~/.config/gnome-provider-limits/collectors`). GSettings stores a
+random identifier for that setup or the local file path for CSV / JSON import.
+It never stores the key, agent ID, project path or member email.
 
-The collector retains only numeric usage, Provider, source and recording
-time in a mode 0600 file. It excludes raw rows, keys, email addresses,
-agent IDs and SDK error output. The source export may contain private
-information. Protect it separately. Do not share a State directory across
-accounts. Review Mobile Visibility before sharing spend or token counts.
-Stopping a Monitor does not stop a separately running collector.
+GNOME Shell launches a [transient user service](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)
+with [LoadCredentialEncrypted](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredentialEncrypted=).
+The collector reads the service credential for each request. Shell receives
+numeric usage, Provider, source and recording time over a pipe. Closing the
+pipe ends collection. File import runs the local helper directly and needs
+no service or credentials. Automatic readings stay in memory.
+
+Protect the user account and host. Other software running as the same user
+may be able to decrypt user credentials. To rotate a key, replace the setup
+and revoke the old key with the Provider. Remove saved setups before uninstalling.
+Account backups may retain encrypted files.
+
+SDK mode runs the selected Node.js executable and loads the SDK from the
+chosen project. Both must be trusted with the key. The collector passes
+the agent ID and key to Node through standard input. Enterprise mode sends
+the API key and member email over HTTPS to `api.cursor.com/teams/spend`.
+The collector rejects redirects and ambiguous matches and stops on API
+failure. Protect the original export and check Mobile Visibility before
+sharing token counts or spending.
+
+A collector launched separately uses the environment variables listed in
+[the setup guide](USAGE-SOURCES.md#starting-the-collector-yourself) and
+publishes a mode 0600 local reading. Disabling a Monitor leaves that process
+running. Stop it separately and keep its environment out of GNOME Shell.
 
 ## Mobile Remote API
 

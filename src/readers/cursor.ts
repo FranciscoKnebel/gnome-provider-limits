@@ -5,8 +5,8 @@ import { LocalUsageReader } from "./localUsage.js";
 import { parseUsageReading } from "./telemetryParser.js";
 
 export class CursorReader extends LocalUsageReader<"cursor"> {
-  constructor(monitor: MonitorConfig<"cursor">) {
-    super(monitor, "Cursor");
+  constructor(monitor: MonitorConfig<"cursor">, extensionPath?: string) {
+    super(monitor, "Cursor", extensionPath);
   }
 
   protected unavailable(): string {

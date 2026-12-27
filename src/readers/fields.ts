@@ -614,6 +614,7 @@ export function defaultValuesFor<P extends ProviderName>(
     cliPath: "",
     stateDir: "",
     usageMode: mode,
+    collector: "",
     statusFields: [...fields.statusFields],
     panelFields: [...fields.panelFields],
   };

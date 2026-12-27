@@ -1395,3 +1395,81 @@ msgstr ""
 
 msgid "CSV / JSON import"
 msgstr ""
+
+msgid "Automatic collection"
+msgstr ""
+
+msgid "Set up"
+msgstr ""
+
+msgid "Remove setup"
+msgstr ""
+
+msgid "CSV or JSON file"
+msgstr ""
+
+msgid "Trusted project with @cursor/sdk"
+msgstr ""
+
+msgid "Node.js executable"
+msgstr ""
+
+msgid "Agent ID"
+msgstr ""
+
+msgid "Team member email"
+msgstr ""
+
+msgid "API key"
+msgstr ""
+
+msgid "Save and enable"
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "Configured. Collection runs while this Monitor and the extension are enabled."
+msgstr ""
+
+msgid "Set up automatic collection or use a separately started collector."
+msgstr ""
+
+msgid "Only this local file will be watched."
+msgstr ""
+
+msgid "Requires systemd 256 or later. Only use trusted software. The configuration is encrypted for this user."
+msgstr ""
+
+msgid "Check every 10 seconds"
+msgstr ""
+
+msgid "Check every 5 minutes"
+msgstr ""
+
+msgid "Choose a local CSV or JSON file."
+msgstr ""
+
+msgid "Check the account details and API key."
+msgstr ""
+
+msgid "Check the SDK project and Node.js executable."
+msgstr ""
+
+msgid "Could not delete the previous encrypted configuration."
+msgstr ""
+
+msgid "Could not save the configuration. Check systemd user credentials."
+msgstr ""
+
+msgid "Automatic collection stopped. Check the configuration and re-enable the Monitor."
+msgstr ""
+
+msgid "Starting automatic collection…"
+msgstr ""
+
+msgid "Waiting for a valid, recent export."
+msgstr ""
+
+msgid "No recent reading from the automatic collector."
+msgstr ""

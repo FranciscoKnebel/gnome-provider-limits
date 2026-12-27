@@ -214,10 +214,15 @@ _Avoid_: Console scraping, Codex usage API, local spend estimate.
 
 **Usage source**:
 The local reading selected per Grok or Cursor Monitor. Manual is the default.
-Agent SDK and Enterprise API use a separate user-run collector. CSV / JSON
-import watches a user-selected export. The Reader opens only the matching
-file and never starts collection or falls back to another source.
+With Automatic collection configured, the Reader consumes only the output
+of its own collector. Otherwise it reads the selected local file.
 _Avoid_: Login method, authentication file.
+
+**Automatic collection**:
+Opt-in setup for one Monitor and Usage source. Its Reader starts and stops
+the collector. Agent SDK and Enterprise API use a transient systemd user
+service. CSV / JSON import watches one selected export directly.
+_Avoid_: Background login, dashboard polling.
 
 **Grok Subscription Credits**:
 Subscription credit usage supplied manually from Grok Build or explicitly
