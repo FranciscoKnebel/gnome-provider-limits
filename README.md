@@ -11,6 +11,7 @@ Google (Gemini / Antigravity) in the GNOME top bar. The optional, experimental
 Android Client shows the same readings on your phone and home screen.
 
 [Install for GNOME](#installation) ·
+[Provider terms and account restrictions](PROVIDER-TERMS.md) ·
 [Website](https://gnome-provider-limits.franciscoknebel.com/) ·
 [Pair an Android phone](api/remote-monitoring.md) ·
 [Remote API](api/README.md)
@@ -22,9 +23,8 @@ Android Client shows the same readings on your phone and home screen.
   Compact for the Panel.
 - Create multiple Monitors for a Provider. Give each one its own name,
   data source where supported, Field order and Visibility.
-- Reuse existing sign-ins. Depending on the Provider, the extension reads
-  local state, queries first-party endpoints or runs the official CLI.
-  Readers discard Provider tokens and cookies after each Refresh.
+- Use the official Codex and Antigravity CLIs, Claude Code status line data,
+  the OpenCode Go Usage API or local Grok and Cursor readings.
 - Follow changing usage with a 10-second Refresh interval by default.
   Once readings stabilize, the default interval rises to 120 seconds.
 - Follow the system language or choose another language in Preferences.
@@ -54,30 +54,38 @@ tracks the remaining validation and release work.
 
 ## Provider support
 
-| Provider         | Limit fields                                                                                       | Telemetry fields                                                | Data source                                                                                                                          |
-| ---------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Codex            | Used % (5h), Used % (weekly), Reset at, Limit reached, Reset Credits and expiry                    | Plan type                                                       | OAuth API (`chatgpt.com`), SQLite disk fallback (`~/.codex/logs_2.sqlite`)                                                           |
-| Claude           | Used % (session 5h), Used % (weekly), Used % (Sonnet), Used % (Opus), Reset at                     | Extra usage status                                              | OAuth API (`api.anthropic.com`), CLI PTY fallback                                                                                    |
-| OpenCode Go      | Used % (rolling 5h), Used % (weekly), Used % (monthly), Reset at, Limit reached                    | Total cost, Sessions count                                      | Usage API (`opencode.ai/zen/go/v1/usage`), SQLite telemetry (`~/.local/share/opencode/opencode.db`)                                  |
-| Grok / SuperGrok | Used % (credits), Remaining % (credits), Reset at (credits)                                        | Purchased credits (USD), Shared subscription credits, Plan type | Grok subscription credits API (`cli-chat-proxy.grok.com`), login from `~/.grok/auth.json`                                            |
-| Cursor           | Used % (credits), Remaining % (credits), Reset at (credits), Used % (Auto + Composer / API), Limit | Remaining credits (USD), On-demand spend (USD), Plan type       | Cursor SDK `DashboardService` (`api2.cursor.sh`), login from `~/.cursor/sdk/auth.json`, `~/.cursor/auth.json`, or `~/.config/cursor` |
-| Google           | Used % (session 5h), Used % (weekly), Used % (Claude & GPT 5h / weekly), Reset at, Limit reached   | Usage source                                                    | Official Antigravity CLI (`agy usage --json`)                                                                                        |
+These instructions describe the current source. The published v0.5.0 ZIP still
+uses saved logins. **Keep that build disabled and upgrade before enabling
+Monitors.** See [Provider terms and account restrictions](PROVIDER-TERMS.md)
+for the differences, including the Google restriction on v0.4.0 through v0.5.0.
 
-Each provider needs its own CLI login or local credential file. See
-[Provider dependencies](#provider-dependencies) for the required dependency and
-the files or environment variables the extension reads.
+| Provider         | What you can see                                                    | How to supply readings                         |
+| ---------------- | ------------------------------------------------------------------- | ---------------------------------------------- |
+| Codex            | Primary and secondary windows, plan and Reset Credits when reported | [Codex App Server](#codex)                     |
+| Claude           | Five-hour and weekly usage and reset times                          | [Claude Code status line](#claude)             |
+| OpenCode Go      | Rolling, weekly and monthly limits, local cost and session count    | [Go API key and local telemetry](#opencode-go) |
+| Grok / SuperGrok | Credits, agent tokens, reported costs and team spending             | [Grok usage sources](#grok--supergrok)         |
+| Cursor           | Credits, agent tokens, reported costs and team spending             | [Cursor usage sources](#cursor)                |
+| Google           | Gemini and Claude & GPT five-hour and weekly windows                | [Antigravity CLI](#google-gemini--antigravity) |
 
 ## Requirements
 
-The extension supports GNOME Shell 45 to 51. The SQLite Helper uses
-Python 3 and its standard library.
+The extension supports GNOME Shell 45 to 51. The CLI bridge, local usage helper
+and SQLite Helper use Python 3 and its standard library. Automatic Agent SDK
+and Enterprise API collection additionally require systemd 256 or later with
+user credentials. CSV / JSON import works without systemd.
 
 To build the extension, install Node.js 22 or newer, `glib-compile-schemas`,
 GNU `msgfmt` (gettext) and `zip`. Local installation uses `gnome-extensions`.
 
 ## Installation
 
-[Install the released extension](#from-a-release) for desktop use.
+[Build from source](#from-source) for the access methods above. Review
+[Provider dependencies](#provider-dependencies) before enabling the extension.
+Codex, Claude and OpenCode Go start enabled on a fresh configuration. Codex
+can start its CLI on the first Refresh. Claude needs a local file and OpenCode
+Go needs an explicit key for network access.
+
 To test Mobile, [build the extension](#from-source) and the
 [Android Client](android/README.md#build-and-test) from the same checkout
 with the **Mobile** tab. If you already have that checkout, start at `npm ci` in its root.
@@ -89,49 +97,59 @@ git clone https://github.com/FranciscoKnebel/gnome-provider-limits.git
 cd gnome-provider-limits
 ```
 
-For experimental Mobile access, check that the clone includes `android/gradlew`
-and `src/ui/prefs/mobile-page.ts`. If either is missing, select the
-[Mobile preview](https://github.com/FranciscoKnebel/gnome-provider-limits/tree/22a2153b268f1fe79dad4b7bf8fadc01d805013f)
-in the fresh clone before building both components.
-
-```bash
-git fetch origin 22a2153b268f1fe79dad4b7bf8fadc01d805013f
-git switch --detach FETCH_HEAD
-```
+Check that the checkout contains `src/provider-usage.py` and that the
+[Codex Reader](src/readers/codex.ts) uses App Server. For Mobile, also check
+for `android/gradlew` and `src/ui/prefs/mobile-page.ts`. Earlier Mobile preview
+commits predate these Provider changes.
 
 Install the extension from the repository root.
 
 ```bash
 npm ci
 npm run install:local
-gnome-extensions enable gnome-provider-limits@franciscoknebel.com
 ```
 
-If GNOME Shell has not picked up the installation, log out and back in,
-then enable Provider Limits in the Extensions app.
+Continue to [Configuration](#configuration). If GNOME Shell has not picked
+up the installation, log out and back in first.
 
 ### From a release
 
-Download the `.shell-extension.zip` file from the [latest GNOME release](https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest). Run these commands from the download directory.
+Use a [GNOME release](https://github.com/FranciscoKnebel/gnome-provider-limits/releases)
+that includes `provider-usage.py` and the updated Readers. The v0.5.0 release
+predates this change. For a compatible release, download its extension ZIP
+and run the following command from the download directory.
 
 ```bash
 gnome-extensions install --force gnome-provider-limits@franciscoknebel.com.shell-extension.zip
-gnome-extensions enable gnome-provider-limits@franciscoknebel.com
 ```
+
+Continue to [Configuration](#configuration).
 
 ## Configuration
 
-Open the extension preferences using the Extensions app or the command line:
+Before enabling Provider Limits, open Preferences in the Extensions app or
+run the following command.
 
 ```bash
 gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
 ```
 
+In **Monitors**, turn off every Monitor you want to exclude from Refresh.
+Panel-only Monitors still refresh. Once you have reviewed the list, enable
+Provider Limits in the Extensions app or run the following command.
+
+```bash
+gnome-extensions enable gnome-provider-limits@franciscoknebel.com
+```
+
+You can also customize the extension in Preferences.
+
 - Enable, disable and reorder Monitors. Choose whether each appears in both
   the Status Bar and Panel or only in the Panel. Reordering takes effect
   immediately and reuses existing results without starting a Refresh.
 - Select and order Fields for each surface, then customize the full and short names.
-- Set the executable path for Claude or Google, or the authentication file for Grok or Cursor.
+- Set the CLI path for Codex or Google. Use **State directory** to select
+  a separate local usage directory for Claude, Grok or Cursor.
 - Move the Status Bar to the left or right in **General**. Moving it keeps
   current readings and lets any Running Refresh finish.
 - Set the interface language and the short and long Refresh intervals.
@@ -166,124 +184,116 @@ for tested devices and networks.
 
 ### Provider dependencies
 
-The extension reads credentials and usage state that the official provider tools
-already store locally. Install the provider tool and sign in once before enabling
-the provider. The Google Reader launches Antigravity CLI for quota reads, and
-Claude Code can launch as a usage fallback.
-
-| Provider         | Required dependency                               | Sign-in                                       | What the extension reads                                                                                                                |
-| ---------------- | ------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex            | Codex CLI (`codex`)                               | `codex login`                                 | `$CODEX_HOME/auth.json` or `~/.codex/auth.json`; `logs_2.sqlite` for disk fallback                                                      |
-| Claude           | Claude Code CLI (`claude`)                        | Sign in by running `claude`                   | `$CLAUDE_CONFIG_DIR/.credentials.json` or `~/.claude/.credentials.json`; CLI fallback for `/usage`                                      |
-| OpenCode Go      | OpenCode CLI (`opencode`) with OpenCode Go access | `opencode auth login`, then start OpenCode Go | `$XDG_DATA_HOME/opencode/opencode.db` or `~/.local/share/opencode/opencode.db`; `auth.json`; `OPENCODE_API_KEY`                         |
-| Grok / SuperGrok | Grok Build CLI (`grok`)                           | `grok login`                                  | `$GROK_HOME/auth.json` or `~/.grok/auth.json`                                                                                           |
-| Cursor           | Cursor CLI (`cursor-agent`)                       | `cursor-agent login`                          | `$CURSOR_HOME/sdk/auth.json`, `$XDG_CONFIG_HOME/cursor/auth.json`, or `$CURSOR_HOME/auth.json`; `CURSOR_AUTH_TOKEN` or `CURSOR_API_KEY` |
-| Google           | Antigravity CLI 1.5.22+ (`agy`)                   | Sign in with Google in Antigravity CLI        | Antigravity CLI session                                                                                                                 |
-
-The Codex and OpenCode Go disk sources use the Python 3 SQLite helper listed in
-[Requirements](#requirements). `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `XDG_DATA_HOME`,
-`GROK_HOME`, `CURSOR_HOME`, and `XDG_CONFIG_HOME` are read from the GNOME Shell
-environment when set.
+Only enable Monitors you are authorized to use. The extension ignores old
+authentication file settings. It never opens a saved Provider login. Codex
+and OpenCode Go reuse a reading for five minutes between background checks
+per Monitor. Force Refresh can request a new reading sooner, subject to
+OpenCode's error handling. Force Refresh uses the latest local or automatically
+collected reading for Grok and Cursor.
 
 #### Codex
 
-Install the Codex CLI and run `codex login`. The reader reads
-`$CODEX_HOME/auth.json` or `~/.codex/auth.json` and queries the ChatGPT usage API.
-When the API is unavailable, it reads the latest `codex.rate_limits` entry from
-`$CODEX_HOME/logs_2.sqlite` or `~/.codex/logs_2.sqlite`, so run the CLI at least
-once after signing in. The extension does not launch the Codex CLI.
+Install the official Codex CLI with [App Server support](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt)
+and run `codex login`. Leave **CLI path** empty to use `codex` in the GNOME
+session's `PATH`, or set the path to the official executable. **State directory**
+overrides `CODEX_HOME` (normally `~/.codex`). The Reader requests
+`account/rateLimits/read` over standard input and output. It never redeems
+Reset Credits. After switching accounts, use Force Refresh.
 
 #### Claude
 
-Install the Claude Code CLI and sign in by running `claude`. The reader reads
-`$CLAUDE_CONFIG_DIR/.credentials.json` or `~/.claude/.credentials.json` and
-queries the Anthropic usage API. When OAuth credentials are unavailable or
-expired, it launches `claude --allowed-tools ""` in a temporary directory, sends
-`/usage` and `/exit`, and parses the output. Set **Claude CLI path** in preferences
-if `claude` is not in `PATH`.
+The [Claude Code status line](https://code.claude.com/docs/en/statusline)
+can send limits to a local command after the first response on supported plans.
+Merge this setting into your Claude Code settings file, usually
+`~/.claude/settings.json`. The example assumes a per-user extension installation.
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "python3 -I \"$HOME/.local/share/gnome-shell/extensions/gnome-provider-limits@franciscoknebel.com/provider-usage.py\" claude"
+  }
+}
+```
+
+If you already use a status line, keep your command and pass a copy of its
+standard input to the helper from that script. Discard the helper's standard
+output to keep your existing display. The helper prints a short usage summary
+and writes only the five-hour and seven-day percentages and reset times,
+the Provider name and the recording time. Missing limits clear the reading.
+After 30 minutes without an update the Reader reports unavailable. The status
+line does not supply the previous Sonnet, Opus or extra usage Fields.
 
 #### OpenCode Go
 
-Install the OpenCode CLI, run `opencode auth login`, and start OpenCode Go at least
-once. The reader reads the active OpenCode credential from
-`$XDG_DATA_HOME/opencode/opencode.db` or `~/.local/share/opencode/opencode.db`
-(v2), or from `auth.json` in the same directory (v1), and queries the Zen Go usage
-API. `OPENCODE_API_KEY` is also accepted. Disk telemetry, including total cost and
-session count, comes from `opencode.db`. The extension does not launch the
-OpenCode CLI.
+To see limits, supply a [Go API key valid for your plan](https://opencode.ai/docs/console/go/#usage)
+as `PROVIDER_LIMITS_GO_API_KEY` in the **GNOME Shell process environment**
+and leave **State directory** empty. A variable set in a terminal after login
+will not reach GNOME Shell. Use your session's approved secret injection
+mechanism. Other processes in the session may inherit environment variables.
+Keep the key out of shell history, dotfiles and GSettings. Leave it unset
+if your environment cannot supply it safely.
+
+The Reader ignores `OPENCODE_API_KEY`, account tokens and saved logins.
+A rejected key stops requests for every Monitor using the same Go API key. Correct the key in the
+session environment and restart the session. HTTP 429 pauses API requests across those Monitors
+for at least five minutes and respects a longer Retry-After. Local cost and
+session count come from `opencode.db` under `$XDG_DATA_HOME/opencode`
+(default `~/.local/share/opencode`). A custom directory enables only local
+telemetry. Cost never substitutes for a limit.
 
 ### Grok / SuperGrok
 
-Grok is disabled by default. Install the official [Grok Build CLI](https://x.ai/cli),
-run `grok login` with your personal SuperGrok or SuperGrok Heavy account, then enable
-Grok in the extension preferences. No xAI API key or Management API key is needed.
-The CLI is used only to sign in, not launched by the extension during refreshes.
+In **Preferences → Monitors**, choose the Usage source and select
+**Automatic collection → Set up**. The extension starts and stops the collector
+with the Monitor. [Setup and access requirements](USAGE-SOURCES.md#automatic-collection)
+also apply to Cursor.
 
-The reader loads `~/.grok/auth.json` on every refresh. It also respects `GROK_HOME`
-when set in the GNOME Shell environment. Use **Authentication file** in the Grok
-preferences to select an existing `auth.json` in another location; `~/` is supported.
-Only this path is saved in GSettings, never tokens. Expired or rejected credentials
-require signing in again with `grok login`; the extension never refreshes tokens,
-reads browser cookies, writes authentication files, or makes billable inference requests.
-Grok Build logins with Team principals are supported. xAI API-key logins are not.
+Manual entry remains the default.
 
-Subscription usage comes from
-`https://cli-chat-proxy.grok.com/v1/billing?format=credits`, the endpoint used by
-the official CLI. The plan name is optional enrichment from `/v1/settings`.
-The current weekly or monthly reset comes from the response, not an assumed schedule.
-**Shared subscription credits** reflects `isUnifiedBillingUser`: only accounts with
-unified billing share this allowance across Grok products. Otherwise the endpoint
-reports Grok Build credits, not every Grok chat model's message allowance.
-Per-model message limits, image/video limits, xAI API billing, and reset coupons
-are not monitored. Purchased credits are a separate USD balance, never a percentage
-of subscription usage. An omitted percentage stays unavailable, even if the server
-returns a reset or purchased balance.
+For **Manual**, check Grok Build with `/usage`. Enter the
+**percentage used**, from 0 to 100. This example records 42.5% used.
 
-These are first-party CLI endpoints, not a versioned public usage API, and can change.
-The implementation was researched against the official
-[billing contract](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-shell/src/extensions/billing.rs),
-[authentication guide](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/02-authentication.md),
-and the independent [CodexBar Grok investigation](https://github.com/steipete/CodexBar/blob/main/docs/grok.md).
-A live authenticated Team-principal login was verified against the billing endpoint.
-No live account payload or credential is stored in this repository.
+```bash
+python3 -I "$HOME/.local/share/gnome-shell/extensions/gnome-provider-limits@franciscoknebel.com/provider-usage.py" grok 42.5
+```
 
 ### Cursor
 
-Cursor is disabled by default. Install the Cursor CLI and sign in:
+Choose [Agent SDK, Enterprise API or CSV / JSON import](USAGE-SOURCES.md#automatic-collection)
+and select **Automatic collection → Set up**. SDK costs do not measure credit balances.
+
+For **Manual**, check Cursor and enter the percentage of subscription credits
+used. This example records 25% used.
 
 ```bash
-curl https://cursor.com/install -fsS | bash
-cursor-agent login
+python3 -I "$HOME/.local/share/gnome-shell/extensions/gnome-provider-limits@franciscoknebel.com/provider-usage.py" cursor 25
 ```
 
-The installer also creates an `agent` alias. Use `cursor-agent` if another tool
-already provides `agent`. Installing the Cursor IDE alone is not enough. Cursor SDK
-auth files are also accepted.
+Both manual commands support `--reset` followed by a future Unix timestamp
+in seconds. Readings expire at that reset or after 24 hours, whichever comes
+first. The Reader never contacts Grok or Cursor. Enter a new reading when
+your usage changes. Supply optional values with each reading. Run the command
+with `grok --help` or `cursor --help` in place of the Provider and percentage
+to list the available flags for credit balances, plan and billing. Only enter
+a public plan name in `--plan`.
 
-Then enable Cursor in the extension preferences. The reader checks
-`$CURSOR_HOME/sdk/auth.json` (`~/.cursor/sdk/auth.json`), `~/.config/cursor/auth.json`,
-and `~/.cursor/auth.json` on every refresh (falling back to `CURSOR_AUTH_TOKEN` or
-`CURSOR_API_KEY` when no custom file is configured). You can also specify an explicit
-authentication file in the Cursor preferences (`~/` is supported).
+#### Local usage files
 
-Recent `cursor-agent` versions keep the session token in the GNOME keyring and leave only
-`{"storedIn": "os-secret-store"}` in `~/.config/cursor/auth.json`. For that marker the reader
-runs a read-only `secret-tool search --all service cursor-credentials account cursor-user` on
-every refresh with the same validation as a disk credential and without caching or storing
-anything.
-The search only returns already unlocked entries, so a locked keyring never triggers an unlock
-prompt. The encrypted desktop IDE keyring state (`state.vscdb`) is intentionally not read.
-
-When an SDK `apiKey` is present without a session token, the reader exchanges it for a
-short-lived bearer token via `https://api2.cursor.sh/auth/exchange_user_api_key` and
-queries `DashboardService/GetCurrentPeriodUsage` (plus optional `DashboardService/GetPlanInfo`
-for the plan name) using the `@cursor/sdk` ConnectRPC JSON contract. Credentials with
-custom `backendUrl` values are rejected so tokens are never sent outside `api2.cursor.sh`.
-The implementation and test fixture (`tests/fixtures/cursor-period-usage.json`) are derived
-from the official `@cursor/sdk` and `DashboardService` contracts; live authenticated account
-behavior was not captured in this repository.
+The helper writes `claude-usage.json`, `grok-usage.json` or `cursor-usage.json`
+in `$XDG_RUNTIME_DIR/gnome-provider-limits`. By default the session manages
+the directory's lifetime. For separate Monitors, use `--directory /absolute/path`
+before the Provider name and set **State directory** to that private directory.
+If the Claude Monitor still points to a previous configuration directory,
+leave its **State directory** field blank to use the default location.
+Files in a custom directory can persist across logouts. Each file holds the latest reading.
+Monitors sharing a file show the same data.
 
 ### Google (Gemini / Antigravity)
+
+These instructions apply to builds with the **CLI path** setting for Google.
+If your Google Monitor shows **Authentication file**, keep it disabled and
+[check the version guidance and Google's terms](PROVIDER-TERMS.md#google-gemini--antigravity).
 
 Google is disabled by default. Install [Antigravity CLI](https://antigravity.google/docs/cli/tutorial/)
 1.5.22 or newer and sign in with a Google account in the CLI. Enable the Google
@@ -381,6 +391,8 @@ src/
 ├── prefs.ts             # Preferences window (libadwaita)
 ├── constants.ts         # Defaults, provider names, and the GSettings schema ID
 ├── formatters.ts        # Helper functions to format limit fields
+├── provider-usage.py    # Claude status line and manual credit readings
+├── provider-telemetry.py # Grok and Cursor collector
 ├── readers/             # Provider-specific readers implementing BaseReader
 │   ├── base.ts
 │   ├── codex.ts
@@ -413,10 +425,10 @@ This project is licensed under the GPL-3.0 license. See [LICENSE](LICENSE) for t
 
 ### Authenticated data flow and local SQLite access
 
-Existing credentials used for direct API reads go only to their respective
-first-party endpoints (chatgpt.com, api.anthropic.com, opencode.ai,
-cli-chat-proxy.grok.com, and api2.cursor.sh). Antigravity CLI handles Google's
-sign-in and quota requests. See [Security and data flow](SECURITY.md).
+The only direct Provider API request from a Reader is the OpenCode Go usage check.
+The optional [Grok and Cursor collector](USAGE-SOURCES.md) runs separately.
+The official CLIs manage their own sign-ins. See
+[Security and data flow](SECURITY.md) for local file handling and Mobile access.
 
 The SQLite Helper always opens databases with `mode=ro`, behind a Linux seccomp
 filter that denies writable file opens and filesystem mutation before SQLite runs.
