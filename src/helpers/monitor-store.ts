@@ -151,15 +151,22 @@ export class MonitorStore {
     return this._updateOrder((ids) => reorderValue(ids, source, target));
   }
 
-  remove(id: MonitorId): void {
-    this._updateOrder((ids) => ids.filter((value) => value !== id));
-    this.unwatch(id);
-    if (!isValidMonitorId(id)) return;
+  remove(id: MonitorId): boolean {
+    if (!isValidMonitorId(id)) return false;
     const instance = this._open(id);
-    for (const mode of ["sdk", "enterprise"] as const)
-      removeProfile(id, mode, instance.get_string("collector-" + mode));
+    for (const mode of ["sdk", "enterprise"] as const) {
+      const key = "collector-" + mode;
+      const profile = instance.get_string(key);
+      if (!profile) continue;
+      if (instance.get_boolean("enabled") && !instance.set_boolean("enabled", false)) return false;
+      if (!removeProfile(id, mode, profile)) return false;
+      instance.reset(key);
+    }
+    if (!this._updateOrder((ids) => ids.filter((value) => value !== id))) return false;
+    this.unwatch(id);
     for (const key of MONITOR_KEYS) instance.reset(key);
     this._instances.delete(id);
+    return true;
   }
 
   onChange(handler: MonitorChangeHandler | null): void {

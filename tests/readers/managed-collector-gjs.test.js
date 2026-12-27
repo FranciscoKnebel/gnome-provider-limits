@@ -201,6 +201,28 @@ Path(__file__).with_name('done').touch()
       GLib.unlink(helper);
     }
   });
+  await test("Only fixed rejection codes become Panel diagnostics", async (dir) => {
+    const helper = dir + "/provider-telemetry.py";
+    for (const code of [429, 401, 403]) {
+      GLib.file_set_contents(
+        helper,
+        "import sys\nprint('private', file=sys.stderr)\nprint(" + code + ",flush=True)\n",
+      );
+      const reader = new GrokReader(
+        monitorFor("grok", { usageMode: "export", collector: dir + "/file.csv" }),
+        dir,
+      );
+      try {
+        const result = await reader.read();
+        assertEqual(result.status, "unavailable");
+        assert(result.lastError.includes(code === 429 ? "Wait" : "access denied"));
+        assert(!result.lastError.includes("private"));
+      } finally {
+        reader.destroy();
+        GLib.unlink(helper);
+      }
+    }
+  });
   if (GLib.getenv("PROVIDER_LIMITS_TEST_SYSTEMD") === "1")
     await test("systemd user credentials and transient service with an offline SDK", checkSystemd);
   return results;

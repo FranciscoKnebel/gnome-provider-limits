@@ -1488,3 +1488,18 @@ msgstr "Warten auf einen gültigen, aktuellen Export."
 
 msgid "No recent reading from the automatic collector."
 msgstr "Keine aktuellen Daten aus der automatischen Erfassung."
+
+msgid "Enable monitor"
+msgstr "Monitor aktivieren"
+
+msgid "Save setup"
+msgstr "Konfiguration speichern"
+
+msgid "Could not remove this Monitor. Check permissions and try again."
+msgstr "Monitor konnte nicht entfernt werden. Prüfen Sie die Berechtigungen und versuchen Sie es erneut."
+
+msgid "Enterprise API rate limit reached. Wait before restarting collection."
+msgstr "Anfragelimit der Enterprise-API erreicht. Warten Sie vor dem Neustart der Erfassung."
+
+msgid "Enterprise API access denied. Check the Admin API key and permissions."
+msgstr "Zugriff auf die Enterprise-API verweigert. Prüfen Sie den Admin-API-Schlüssel und die Berechtigungen."

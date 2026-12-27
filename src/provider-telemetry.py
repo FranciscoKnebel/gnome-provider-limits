@@ -39,6 +39,16 @@ class Unavailable(Exception):
     """Only fixed diagnostics may reach the terminal."""
 
 
+class AdminRejection(Unavailable):
+    def __init__(self, status):
+        self.status = status
+        super().__init__(
+            "Admin API rate limit reached. Stop until the provider permits retry."
+            if status == 429
+            else "Admin API request rejected. Check Enterprise access."
+        )
+
+
 def required(name, config=None):
     value = (os.environ if config is None else config).get(name, "").strip()
     if not value or any(c.isspace() for c in value):
@@ -136,10 +146,8 @@ def enterprise_usage(config=None):
             {"Authorization": "Basic " + auth, "Content-Type": "application/json"},
         )
         response = connection.getresponse()
-        if response.status == 429:
-            raise Unavailable(
-                "Admin API rate limit reached. Stop until the provider permits retry."
-            )
+        if response.status in (401, 403, 429):
+            raise AdminRejection(response.status)
         if response.status != 200:
             raise Unavailable("Admin API request rejected. Check Enterprise access.")
         data = response.read(MAX_RESPONSE_BYTES + 1)
@@ -286,7 +294,9 @@ def collect(args, target):
                 else:
                     reading = sdk_usage(args.project) if args.mode == "sdk" else enterprise_usage()
                 publish(target, args.provider, args.mode, reading, time.time_ns() // 1_000_000)
-        except Exception:
+        except Exception as error:
+            if target is None and isinstance(error, AdminRejection):
+                print(error.status, flush=True)
             if target is not None:
                 target.unlink(missing_ok=True)
             if args.mode != "export" or not args.watch:

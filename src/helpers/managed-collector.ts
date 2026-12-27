@@ -45,6 +45,7 @@ export class ManagedCollector {
   private readonly cancel = new Gio.Cancellable();
   private reading: unknown = null;
   private failed = false;
+  private rejection: 401 | 403 | 429 | null = null;
   private started = false;
   private ready: (() => void) | null = null;
   private readonly first = new Promise<void>((resolve) => {
@@ -91,7 +92,13 @@ export class ManagedCollector {
         const [line] = await stream.read_line_async(GLib.PRIORITY_DEFAULT, this.cancel);
         if (this.cancel.is_cancelled()) return;
         if (!line || line.length > 8192) throw new Error("Invalid collector response");
-        this.reading = JSON.parse(new TextDecoder().decode(line)) as unknown;
+        const message: unknown = JSON.parse(new TextDecoder().decode(line));
+        if (message === 401 || message === 403 || message === 429) {
+          this.rejection = message;
+          this.destroy();
+          return;
+        }
+        this.reading = message;
         this.started = true;
         this.resolveFirst();
       }
@@ -106,6 +113,10 @@ export class ManagedCollector {
   }
 
   diagnostic(): string {
+    if (this.rejection === 429)
+      return _("Enterprise API rate limit reached. Wait before restarting collection.");
+    if (this.rejection)
+      return _("Enterprise API access denied. Check the Admin API key and permissions.");
     if (this.failed)
       return _("Automatic collection stopped. Check the configuration and re-enable the Monitor.");
     if (!this.started) return _("Starting automatic collection…");

@@ -1488,3 +1488,18 @@ msgstr "Waiting for a valid, recent export."
 
 msgid "No recent reading from the automatic collector."
 msgstr "No recent reading from the automatic collector."
+
+msgid "Enable monitor"
+msgstr "Enable monitor"
+
+msgid "Save setup"
+msgstr "Save setup"
+
+msgid "Could not remove this Monitor. Check permissions and try again."
+msgstr "Could not remove this Monitor. Check permissions and try again."
+
+msgid "Enterprise API rate limit reached. Wait before restarting collection."
+msgstr "Enterprise API rate limit reached. Wait before restarting collection."
+
+msgid "Enterprise API access denied. Check the Admin API key and permissions."
+msgstr "Enterprise API access denied. Check the Admin API key and permissions."

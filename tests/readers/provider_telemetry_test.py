@@ -136,6 +136,33 @@ class CollectorTest(unittest.TestCase):
             "Basic " + base64.b64encode(b"synthetic:").decode(),
         )
 
+    def test_managed_rejections_emit_only_fixed_status_codes(self):
+        os.environ["CREDENTIALS_DIRECTORY"] = str(self.home)
+        config = self.home / "member.cred"
+        config.write_text(
+            json.dumps(
+                {
+                    "provider": "cursor",
+                    "source": "enterprise",
+                    "PROVIDER_LIMITS_ADMIN_KEY": "synthetic",
+                    "PROVIDER_LIMITS_MEMBER_EMAIL": "member@example.invalid",
+                }
+            )
+        )
+        for code in (401, 403, 429, 500):
+            self.response.status = code
+            self.client.request.reset_mock()
+            output = io.StringIO()
+            with (
+                patch.object(collector.threading, "Thread"),
+                redirect_stdout(output),
+                self.assertRaises(collector.Unavailable),
+            ):
+                self.invoke("--managed", "--credential", config.name, "cursor", "enterprise")
+            self.assertEqual(output.getvalue(), "" if code == 500 else f"{code}\n")
+            self.client.request.assert_called_once()
+        self.response.read.assert_not_called()
+
     def test_managed_collection_never_uses_the_cli_environment_or_another_profile(self):
         os.environ.update(
             CREDENTIALS_DIRECTORY=str(self.home),

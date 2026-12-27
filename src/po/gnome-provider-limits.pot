@@ -1483,3 +1483,18 @@ msgstr ""
 
 msgid "No recent reading from the automatic collector."
 msgstr ""
+
+msgid "Enable monitor"
+msgstr ""
+
+msgid "Save setup"
+msgstr ""
+
+msgid "Could not remove this Monitor. Check permissions and try again."
+msgstr ""
+
+msgid "Enterprise API rate limit reached. Wait before restarting collection."
+msgstr ""
+
+msgid "Enterprise API access denied. Check the Admin API key and permissions."
+msgstr ""

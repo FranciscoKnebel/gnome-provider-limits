@@ -57,7 +57,9 @@ It never stores the key, agent ID, project path or member email.
 GNOME Shell launches a [transient user service](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)
 with [LoadCredentialEncrypted](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredentialEncrypted=).
 The collector reads the service credential for each request. Shell receives
-numeric usage, Provider, source and recording time over a pipe. Closing the
+numeric usage, Provider, source and recording time over a pipe. Failed
+Admin API calls can send the fixed codes 401, 403 or 429 on that pipe.
+No response text or service error output is displayed. Closing the
 pipe ends collection. File import runs the local helper directly and needs
 no service or credentials. Automatic readings stay in memory.
 

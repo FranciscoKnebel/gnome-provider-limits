@@ -84,6 +84,7 @@ export function addCollectorSetup(
     remove.visible = !!value && !edit;
     action.visible = edit;
     apply.sensitive = true;
+    apply.label = settings.get_boolean("enabled") ? _("Save and enable") : _("Save setup");
     for (const entry of entries) entry.text = "";
     file.visible = edit && source === "export";
     project.visible = node.visible = agent.visible = edit && source === "sdk";
@@ -195,6 +196,11 @@ export function addCollectorSetup(
   });
   const signals = ["usage-mode", "collector-export", "collector-sdk", "collector-enterprise"].map(
     (name) => settings.connect(`changed::${name}`, () => render()),
+  );
+  signals.push(
+    settings.connect("changed::enabled", () => {
+      apply.label = settings.get_boolean("enabled") ? _("Save and enable") : _("Save setup");
+    }),
   );
   render();
   return () => {

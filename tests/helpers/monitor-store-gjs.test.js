@@ -60,6 +60,27 @@ export async function run() {
     if (!child.get_successful()) throw new Error(`isolated GJS failed: ${stdout} ${stderr}`);
   });
 
+  await test("a failed credential deletion keeps a disabled Monitor for retry", () => {
+    const home = GLib.dir_make_tmp("monitor-credentials-XXXXXX");
+    const launcher = Gio.SubprocessLauncher.new(
+      Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+    );
+    launcher.setenv("XDG_CONFIG_HOME", home, true);
+    launcher.setenv("GSETTINGS_BACKEND", "memory", true);
+    try {
+      const child = launcher.spawnv([
+        "gjs",
+        "-m",
+        ROOT + "/tests/fixtures/monitor-profile-removal.mjs",
+        home,
+      ]);
+      const [, stdout, stderr] = child.communicate_utf8(null, null);
+      if (!child.get_successful()) throw new Error(`isolated GJS failed: ${stdout} ${stderr}`);
+    } finally {
+      GLib.rmdir(home);
+    }
+  });
+
   await test("migration creates one monitor per enabled provider", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);

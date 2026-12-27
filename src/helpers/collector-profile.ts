@@ -19,7 +19,13 @@ export function collectorProfile(id: MonitorId, source: Source, uuid: string) {
 export function removeProfile(id: MonitorId, source: Source, uuid: string): boolean {
   if (!uuid || !GLib.uuid_string_is_valid(uuid)) return true;
   const { path } = collectorProfile(id, source, uuid);
-  return GLib.unlink(path) === 0 || !GLib.file_test(path, GLib.FileTest.EXISTS);
+  try {
+    return Gio.File.new_for_path(path).delete(null);
+  } catch (error) {
+    return (
+      error instanceof GLib.Error && error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND)
+    );
+  }
 }
 
 Gio._promisify(Gio.Subprocess.prototype, "communicate_utf8_async", "communicate_utf8_finish");

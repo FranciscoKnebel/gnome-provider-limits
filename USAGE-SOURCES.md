@@ -33,8 +33,15 @@ and your Monitor's Mobile Visibility before enabling it.
    **Usage source** other than **Manual**.
 2. Under **Automatic collection**, select **Set up**. Use the row for your
    source in the table below.
-3. Select **Save and enable**. Collection starts when both the Monitor and
-   the extension are enabled. No terminal command or login script is needed.
+3. Select **Save and enable**. If the Monitor is disabled, **Save setup**
+   keeps it disabled. Collection starts when both the Monitor and the extension
+   are enabled. No terminal command or login script is needed.
+
+To change settings without starting a collector, turn off the Monitor with
+its switch before expanding it. You can select, replace or remove a saved
+setup with the switch off. If deleting an encrypted configuration fails
+during Monitor removal, the Monitor stays disabled so you can check file
+permissions and retry removal.
 
 | Source            | Enter in Preferences                                                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -55,8 +62,9 @@ API every five minutes. The Panel displays the latest result on Refresh.
 Force Refresh does not issue an extra API request. If a file is missing
 or invalid, the Panel reports that collection is waiting. Replace the file
 to resume. If an API call fails, collection stops. Check your access and
-the configuration before re-enabling the Monitor. Observe any rate limit
-before restarting.
+the configuration before re-enabling the Monitor. The Enterprise API
+reports a distinct message for a rejected key or a rate limit. Wait until
+the Provider permits another request before restarting.
 
 Each Monitor runs its own collector. Switching sources stops the previous
 collector and preserves its setup for later. Disabling the Monitor or the
