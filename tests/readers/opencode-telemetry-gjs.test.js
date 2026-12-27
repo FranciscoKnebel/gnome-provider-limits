@@ -18,7 +18,7 @@ export async function run() {
       GLib.UriFlags.NONE,
     ),
   )[0];
-  const reader = new OpenCodeReader(monitorFor("opencode"));
+  const reader = new OpenCodeReader(monitorFor("opencode", { stateDir: dir }));
   reader._dataDir = () => dir;
   try {
     await runSubprocess([

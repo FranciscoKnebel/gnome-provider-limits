@@ -9,12 +9,11 @@ import {
   type FieldResult,
   type ReaderResult,
 } from "../../src/readers/base.js";
-import { normalizeClaudeUsagePayload } from "../../src/readers/claudeParser.js";
-import { normalizeCodexOauthPayload } from "../../src/readers/codexParser.js";
-import { normalizeCursorUsagePayload } from "../../src/readers/cursorParser.js";
+import { parseClaudeStatusLine } from "../../src/readers/claudeParser.js";
+import { parseCodexLimits } from "../../src/readers/codexParser.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../src/readers/fields.js";
 import { parseGoogleUsage } from "../../src/readers/googleParser.js";
-import { normalizeGrokUsagePayload } from "../../src/readers/grokParser.js";
+import { parseManualUsage } from "../../src/readers/manualParser.js";
 import { normalizeOpenCodeUsagePayload } from "../../src/readers/opencodeParser.js";
 import {
   snapshotInfo,
@@ -434,14 +433,16 @@ describe("Remote API snapshot", () => {
   });
 
   it("projects normalized fixture data from all six Providers", () => {
-    const codex = normalizeCodexOauthPayload(providerFixture("codex-oauth-usage"))?.rate_limits
-      ?.primary;
-    const claude = normalizeClaudeUsagePayload(providerFixture("claude-oauth-usage"))?.five_hour;
+    const codex = parseCodexLimits(providerFixture("codex-app-server"))?.primary;
+    const claude = parseClaudeStatusLine(providerFixture("claude-status-line"), 0)?.session;
     const opencode = normalizeOpenCodeUsagePayload(
       providerFixture("server/opencode-usage"),
     )?.rolling;
-    const grok = normalizeGrokUsagePayload(providerFixture("grok-subscription-credits"));
-    const cursor = normalizeCursorUsagePayload(providerFixture("cursor-period-usage"));
+    const grok = parseManualUsage(
+      { usedPercent: 42.5, resetAt: Date.parse("2026-06-08T00:00:00Z") },
+      0,
+    );
+    const cursor = parseManualUsage({ usedPercent: 42.5, resetAt: 1751328000000 }, 0);
     const google = parseGoogleUsage(
       readFileSync("tests/fixtures/google-agy-usage.json", "utf8"),
     )?.session;
@@ -450,8 +451,8 @@ describe("Remote API snapshot", () => {
       [
         monitor("codex"),
         result("codex", [
-          field("used_percent_primary", codex?.used_percent),
-          field("reset_at_primary", (codex?.reset_at ?? 0) * 1000),
+          field("used_percent_primary", codex?.usedPercent),
+          field("reset_at_primary", codex?.resetsAt),
         ]),
       ],
       [
@@ -478,8 +479,8 @@ describe("Remote API snapshot", () => {
       [
         monitor("cursor"),
         result("cursor", [
-          field("used_percent_credits", cursor?.usedPercentCredits),
-          field("reset_at_credits", cursor?.resetAtCredits),
+          field("used_percent_credits", cursor?.usedPercent),
+          field("reset_at_credits", cursor?.resetAt),
         ]),
       ],
       [

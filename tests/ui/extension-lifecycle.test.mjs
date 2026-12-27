@@ -44,7 +44,7 @@ function indicator(onChangeCapture) {
     _: (message) => message,
   });
   const settings = { get_strv: () => ["codex"], get_int: () => 10, get_string: () => "" };
-  const i = new MonitorSession({ path: "/tmp/ext" }, settings);
+  const i = new MonitorSession({ path: "/tmp/ext", metadata: {} }, settings);
   i._monitors.set("codex", { id: "codex", provider: "codex", enabled: true });
   i._indicator = {
     destroy() {

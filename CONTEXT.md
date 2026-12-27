@@ -1,17 +1,17 @@
 # gnome-provider-limits
 
 GNOME extension that shows session limits of multiple AI coding providers,
-reading existing local credentials and usage state and querying provider endpoints.
+using official CLI interfaces, the OpenCode Go Usage API and local readings.
 
 ## Language
 
 **Provider**:
-An AI provider, i.e., a coding CLI that will share usage state locally.
+An AI coding service whose usage a Monitor displays.
 _Avoid_: Service, API, vendor.
 
 **Monitor**:
 One configured instance of a Provider, with its own identity, display names,
-credential or state path, field selection and reader. A Provider can have many
+source configuration, field selection and Reader. A Provider can have many
 Monitors, e.g. one per account. The Provider type is a property of a Monitor,
 not its identity.
 _Avoid_: Account, profile, subscription (when referring to the configured instance).
@@ -74,17 +74,14 @@ snapshot cache and update queue. The list widget's Update action re-fetches
 the snapshot through that queue.
 
 **Reader**:
-Component of the extension that knows where and how to read a specific
-provider's local state, and normalize it to the common shape displayed in the
-UI. Tries disk first; if the field doesn't exist, invokes the provider's CLI
-(configurable path) to obtain it. When every path fails but a recent
-Last-Known-Good exists, returns it instead of an empty error.
+Component that obtains usage from the configured Provider source and normalizes
+it into Fields. Each Reader supports only the access methods described in
+[Provider terms and account restrictions](PROVIDER-TERMS.md).
 _Avoid_: Parser, scraper, client.
 
 **SQLite Helper**:
 `python3` invocation via `Gio.Subprocess` with `sqlite3` from the stdlib, used
-by readers that need to read provider SQLite databases (Codex, OpenCode Go).
-Returns JSON on stdout. Not a daemon; spawned per refresh.
+for OpenCode Go telemetry. Returns JSON on stdout.
 _Avoid_: Driver, connector, ORM.
 
 **Field**:
@@ -190,19 +187,16 @@ _Avoid_: Profile, preset, provider configuration.
 
 **Limit Field**:
 A field that expresses an active provider restriction on usage, e.g.
-`used_percent`, `remaining_percent`, `reset_at`, `limit_reached`. Codex and
-Claude expose limits via provider APIs using disk tokens/cookies; Codex also via
-disk (`logs_2.sqlite`). OpenCode Go must not reuse Codex-compatible account limits
-as OpenCode Go limits.
+`used_percent`, `remaining_percent`, `reset_at`, `limit_reached`. Codex uses
+App Server, Claude uses its status line and OpenCode Go uses its own Usage API.
 _Avoid_: Quota (when referring to telemetry).
 
 **Reset Credit**:
 A banked rate-limit reset granted by OpenAI for Codex, redeemable to reset the
-weekly and 5-hour rate-limit windows. Reported by the Codex usage API as
-`rate_limit_reset_credits` (summary) and the rate-limit-reset-credits endpoint
-(details with per-credit `status` and `expires_at`), and exposed as the
-`reset_credits_available` and `reset_credits_expire_at` fields. The extension
-only reports Reset Credits; it never redeems one.
+weekly and 5-hour rate-limit windows. App Server reports
+`rateLimitResetCredits` with an available count and optional credit details.
+The extension displays the count and earliest available expiry. It never
+redeems a Reset Credit.
 _Avoid_: Reset token, voucher.
 
 **OpenCode Go State**:
@@ -213,47 +207,20 @@ account limits, even when OpenCode Go uses an OpenAI account under the hood.
 _Avoid_: Codex limits, OpenAI usage limits.
 
 **OpenCode Go Usage API**:
-The provider-reported usage endpoint at
-`https://opencode.ai/zen/go/v1/usage`, authenticated with the `opencode-go` API
-key stored in `~/.local/share/opencode/auth.json` (fallback: the
-`OPENCODE_API_KEY` environment variable). Returns `rolling`, `weekly`, and
-`monthly` windows with `status` (`ok` or `rate-limited`), `percent`, and
-`resetsAt`. It is the authoritative source for OpenCode Go Limit Fields; local
-spend observed in `opencode.db` is telemetry only and must not be presented as
-usage against a limit.
+The documented `https://opencode.ai/inference/go/v1/usage` endpoint, accessed
+with a Go API key supplied in `PROVIDER_LIMITS_GO_API_KEY`. It reports rolling,
+weekly and monthly limits. A custom State directory supplies only telemetry.
 _Avoid_: Console scraping, Codex usage API, local spend estimate.
 
 **Grok Subscription Credits**:
-The subscription credit usage for the authenticated Grok Build account, including
-personal and Team principals, reported by
-`https://cli-chat-proxy.grok.com/v1/billing?format=credits`, authenticated with
-the existing Grok Build login in `~/.grok/auth.json` (or `GROK_HOME`).
-`creditUsagePercent` and `currentPeriod.end` describe the provider's current
-weekly or monthly credit pool. `isUnifiedBillingUser` indicates whether this
-pool is shared across Grok products; otherwise it represents Grok Build credits.
-Missing usage stays unavailable, not zero. This is not organization-wide Team
-spending, xAI API billing, or a per-model chat message limit. Purchased credits
-(`prepaidBalance`, USD cents) are a separate balance, never a subscription usage
-percentage.
-_Avoid_: xAI API balance, organization-wide Team spending limit, messages remaining.
+Subscription credit usage entered manually from Grok Build. The Monitor
+displays the used and remaining percentages and an optional reset.
+_Avoid_: Chat message quota, xAI API balance.
 
 **Cursor Subscription Credits**:
-The subscription credit usage for the authenticated Cursor account in the current
-billing cycle, reported by the ConnectRPC `DashboardService/GetCurrentPeriodUsage`
-endpoint on `https://api2.cursor.sh` (as defined in `@cursor/sdk`), with optional
-plan enrichment from `DashboardService/GetPlanInfo`. Authenticated with an existing
-Cursor SDK credential (`~/.cursor/sdk/auth.json`, exchanged via
-`/auth/exchange_user_api_key`) or Cursor CLI session (`~/.config/cursor/auth.json`
-or `~/.cursor/auth.json`). When that file only carries the `os-secret-store`
-marker, the session token is read just in time from the GNOME keyring via a
-read-only `secret-tool search` (service `cursor-credentials`, account
-`cursor-user`) that skips locked items, validated as a disk credential and never
-cached. Exposes combined credit usage (`used_percent_credits`,
-`remaining_percent_credits`, `reset_at_credits`) alongside Cursor's separate
-Auto + Composer (`used_percent_auto`) and API (`used_percent_api`) pools,
-remaining included credits in USD (`remaining_credits`), and on-demand spend in
-USD (`spend_limit_used`). Missing usage stays unavailable, not zero.
-_Avoid_: Grok CLI limits, IDE keyring tokens, third-party API spend.
+Subscription credit usage entered manually from Cursor. The Monitor displays
+the used and remaining percentages and an optional reset.
+_Avoid_: Chat message quota, completion count.
 
 **Google Subscription Quota**:
 The subscription quota usage for the active Google account in Antigravity CLI,
@@ -417,7 +384,8 @@ _Avoid_: Update, sync, poll.
 
 **Force Refresh**:
 A manual `Refresh` triggered by the "Force refresh" button in the panel.
-Semantically identical to any other Refresh; only the trigger differs.
+Can bypass normal CLI and API check intervals. It respects OpenCode access
+errors and never contacts a Provider for local readings.
 _Avoid_: Manual update, re-fetch.
 
 **Last Refresh At**:
@@ -430,19 +398,16 @@ _Avoid_: Last update, refresh time (ambiguous with per-provider).
 **Last Updated**:
 Per-provider timestamp of when that provider's state was actually read,
 already carried by `ReaderResult.lastUpdated`. Shown inside each provider
-section in the panel. Can differ from `Last Refresh At` if a stale result is
+section in the panel. Local files use their recording time. Can differ from `Last Refresh At` if a stale result is
 carried over from a previous cycle (see `Refresh` generation) or when a
 failed cycle returns the Last-Known-Good.
 _Avoid_: Last update, refresh time (ambiguous with global).
 
 **Last-Known-Good**:
-The most recent `ReaderResult` that contained at least one usable field,
-kept in memory per `Reader` (never persisted). When every path of a
-`Refresh` fails and the Last-Known-Good is younger than 30 minutes, the
-reader returns it as a `PARTIAL` result with the original `lastUpdated` and
-the failure in `lastError`, so a transient outage shows stale-but-usable
-data instead of emptying the provider. Older results are discarded and the
-read reports `ERROR`.
+An in-memory result used by OpenCode Go for transient failures for up to
+30 minutes, with the original timestamp and a partial status. Authentication
+and rate-limit errors suppress this fallback. The CLI and local file Readers
+do not restore previous values when a new read fails.
 _Avoid_: Cache, snapshot, stale copy.
 
 **Running Refresh**:

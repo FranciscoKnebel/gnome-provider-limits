@@ -48,10 +48,10 @@
           <div class="actions">
             <a
               class="button"
-              href="https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest"
+              href="https://github.com/FranciscoKnebel/gnome-provider-limits#from-source"
             >
               <img src="assets/icons/gnome.svg" width="21" height="21" alt="" />
-              Get for GNOME
+              Build for GNOME
             </a>
             <a class="secondary" href="#android">
               <img src="assets/icons/android.svg" width="23" height="23" alt="" />
@@ -142,8 +142,8 @@
             desktop goes offline, the widgets flag saved readings with their timestamps.
           </p>
           <p>
-            The Android Client reads snapshots from GNOME. Your desktop keeps the Provider
-            credentials, runs each Refresh and controls which Monitors you share.
+            The Android Client reads snapshots from GNOME. Your desktop runs each Refresh and
+            controls which Monitors you share.
           </p>
           <a class="link" href="#pair">Pair a phone <span aria-hidden="true">↓</span></a>
         </div>
@@ -187,20 +187,17 @@
           <details>
             <summary>Install the GNOME extension</summary>
             <p>
-              Download the extension ZIP from the
-              <a href="https://github.com/FranciscoKnebel/gnome-provider-limits/releases/latest"
-                >latest GNOME release</a
+              <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#from-source"
+                >Build from source</a
               >
-              and follow the
-              <a href="https://github.com/FranciscoKnebel/gnome-provider-limits#from-a-release"
-                >installation instructions</a
-              >. You’ll need GNOME Shell 45 to 51 and Python 3 for SQLite reads.
+              with the updated Readers. The v0.5.0 ZIP still uses saved logins. Keep that build
+              disabled. You’ll need GNOME Shell 45 to 51 and Python 3.
             </p>
             <p>
-              Sign in with your
+              Follow the
               <a
                 href="https://github.com/FranciscoKnebel/gnome-provider-limits#provider-dependencies"
-                >Provider’s tools</a
+                >setup instructions for each Provider</a
               >, then open Preferences to add Monitors. Pick Pills, Gauges or Compact for the Status
               Bar and Gauges, Cards or Compact for the Panel.
             </p>
@@ -208,8 +205,8 @@
           <details>
             <summary>Check what each Provider reports</summary>
             <p>
-              Codex and Claude show session and weekly limits. OpenCode Go adds a monthly window.
-              Grok/SuperGrok and Cursor report subscription credits.
+              Codex uses its official CLI and Claude reads a local status line export. OpenCode Go
+              needs a Go API key for limits. Enter Grok/SuperGrok and Cursor credit usage manually.
             </p>
             <p>
               Keep Google off on releases v0.4.0 through v0.5.0. For Google quotas, use a build with
@@ -217,8 +214,8 @@
               in the Google Monitor settings.
             </p>
             <p>
-              The extension reuses your existing sign-ins. By default it checks every 10 seconds
-              while usage changes and every 120 seconds once readings stabilize.
+              The desktop refreshes every 10 to 120 seconds by default. Scheduled Codex, OpenCode Go
+              and Google checks run at most once every five minutes per source.
             </p>
           </details>
           <details id="pair" open>

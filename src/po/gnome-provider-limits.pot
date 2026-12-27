@@ -32,15 +32,6 @@ msgstr ""
 msgid "Shared subscription credits"
 msgstr ""
 
-msgid "Grok: no valid login. Run `grok login` to sign in."
-msgstr ""
-
-msgid "Grok: login rejected. Run `grok login` to sign in again."
-msgstr ""
-
-msgid "Grok: subscription credits unavailable. Try again later."
-msgstr ""
-
 #: src/readers/cursor.ts
 msgid "Used % (Auto + Composer)"
 msgstr ""
@@ -58,31 +49,6 @@ msgid "Remaining credits"
 msgstr ""
 
 msgid "On-demand spend"
-msgstr ""
-
-msgid "Cursor: no valid login. Run `cursor-agent login` to sign in."
-msgstr ""
-
-msgid "Cursor: login rejected. Run `cursor-agent login` to sign in again."
-msgstr ""
-
-msgid "Cursor: subscription credits unavailable. Try again later."
-msgstr ""
-
-#: src/ui/prefs/provider-page.ts
-msgid "Authentication file"
-msgstr ""
-
-msgid "Sign in with `grok login`."
-msgstr ""
-
-msgid "Leave the authentication file empty to use $GROK_HOME/auth.json or ~/.grok/auth.json."
-msgstr ""
-
-msgid "Sign in with `cursor-agent login`."
-msgstr ""
-
-msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
 msgstr ""
 
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
@@ -311,30 +277,6 @@ msgstr ""
 
 #: src/readers/claude.ts
 msgid "Reset at (session)"
-msgstr ""
-
-#: src/readers/claude.ts
-msgid "Used % (Sonnet weekly)"
-msgstr ""
-
-#: src/readers/claude.ts
-msgid "Remaining % (Sonnet weekly)"
-msgstr ""
-
-#: src/readers/claude.ts
-msgid "Used % (Opus weekly)"
-msgstr ""
-
-#: src/readers/claude.ts
-msgid "Remaining % (Opus weekly)"
-msgstr ""
-
-#: src/readers/claude.ts
-msgid "Extra usage enabled"
-msgstr ""
-
-#: src/readers/claude.ts
-msgid "Extra usage disabled reason"
 msgstr ""
 
 #: src/readers/opencode.ts
@@ -637,9 +579,6 @@ msgstr ""
 msgid "Active Providers"
 msgstr ""
 
-msgid "Enable, configure, and reorder AI coding providers. Expand any provider to edit credentials and the field matrix."
-msgstr ""
-
 msgid "Toggle which fields appear in the status bar and panel."
 msgstr ""
 
@@ -649,16 +588,6 @@ msgstr ""
 msgid "No fields selected."
 msgstr ""
 
-#: src/ui/prefs/monitor-page.ts
-msgid "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login."
-msgstr ""
-
-msgid "Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login."
-msgstr ""
-
-msgid "Directory with opencode.db and auth.json for this account."
-msgstr ""
-
 msgid "Move monitor up"
 msgstr ""
 
@@ -666,9 +595,6 @@ msgid "Move monitor down"
 msgstr ""
 
 msgid "Remove monitor"
-msgstr ""
-
-msgid "Use a different file for each monitor of the same provider."
 msgstr ""
 
 msgid "State directory"
@@ -1420,4 +1346,28 @@ msgstr ""
 
 #: android/app/src/main/res/values/strings.xml:145
 msgid "Server error"
+msgstr ""
+
+msgid "No recent Claude limits. Configure the Claude Code status line."
+msgstr ""
+
+msgid "Codex limits unavailable. Check the CLI and sign in with Codex."
+msgstr ""
+
+msgid "No recent manual reading. Update the local usage file."
+msgstr ""
+
+msgid "OpenCode Go limits require a Go API key in PROVIDER_LIMITS_GO_API_KEY and the default state directory."
+msgstr ""
+
+msgid "Codex home directory for the official Codex CLI."
+msgstr ""
+
+msgid "Directory for claude-usage.json from the Claude Code status line."
+msgstr ""
+
+msgid "Leave empty to use PROVIDER_LIMITS_GO_API_KEY. Custom directories provide local telemetry only."
+msgstr ""
+
+msgid "Manual readings only. Select the directory used by provider-usage.py."
 msgstr ""

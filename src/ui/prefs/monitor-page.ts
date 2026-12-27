@@ -52,15 +52,16 @@ function formatPreview(def: FieldDef, zone: "status" | "panel", locale: string):
 function stateDirectoryHint(provider: ProviderName): string {
   switch (provider) {
     case "codex":
-      return _(
-        "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login.",
-      );
+      return _("Codex home directory for the official Codex CLI.");
     case "claude":
-      return _("Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login.");
+      return _("Directory for claude-usage.json from the Claude Code status line.");
     case "opencode":
-      return _("Directory with opencode.db and auth.json for this account.");
+      return _(
+        "Leave empty to use PROVIDER_LIMITS_GO_API_KEY. Custom directories provide local telemetry only.",
+      );
     case "grok":
     case "cursor":
+      return _("Manual readings only. Select the directory used by provider-usage.py.");
     case "google":
       return "";
     default:
@@ -341,20 +342,6 @@ export const MonitorExpanderRow = GObject.registerClass(
       this.add_row(shortNameRow);
 
       const meta = PROVIDER_META[this._provider];
-      if (meta.authPath) {
-        const authRow = new Adw.EntryRow({
-          title: _("Authentication file"),
-          text: this._settings.get_string("auth-path") ?? "",
-        });
-        authRow.add_suffix(
-          new Gtk.Label({
-            label: _("Use a different file for each monitor of the same provider."),
-            wrap: true,
-          }),
-        );
-        bindSetting(this._settings, "auth-path", authRow, "text", this._bindings);
-        this.add_row(authRow);
-      }
       if (meta.stateDir) {
         const stateRow = new Adw.EntryRow({
           title: _("State directory"),

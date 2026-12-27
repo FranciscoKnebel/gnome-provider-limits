@@ -51,6 +51,15 @@ def check_mobile_schema(bundle):
 path = Path('dist/gnome-provider-limits@franciscoknebel.com.shell-extension.zip')
 with ZipFile(path) as bundle:
     entries = set(bundle.namelist())
+    assert bundle.read('provider-usage.py') == Path('src/provider-usage.py').read_bytes()
+    assert 'helpers/keyring.js' not in entries and 'readers/claudeProbe.js' not in entries
+    for entry in entries:
+        if entry.endswith('.js') and entry.startswith(('readers/', 'helpers/')):
+            source = bundle.read(entry)
+            for retired in (b'/backend-api/wham/', b'/api/oauth/usage', b'/zen/go/',
+                            b'cli-chat-proxy.grok.com', b'api2.cursor.sh', b'secret-tool',
+                            b'auth.json', b'.credentials.json', b'FROM credential'):
+                assert retired not in source, f'Retired Provider access in {entry}: {retired!r}'
     description = json.loads(bundle.read('metadata.json'))['description']
     for disclosure in ('off by default', 'IPv4 loopback', 'unencrypted HTTP', 'token digest'):
         assert disclosure in description, f'Missing Mobile disclosure: {disclosure}'

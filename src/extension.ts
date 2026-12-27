@@ -177,7 +177,7 @@ export const MonitorSession =
     private _createReader(monitor: AnyMonitorConfig): BaseReader {
       switch (monitor.provider) {
         case "codex":
-          return new CodexReader(monitor);
+          return new CodexReader(monitor, this._extension.metadata["version-name"]);
         case "claude":
           return new ClaudeReader(monitor);
         case "opencode":

@@ -3,6 +3,10 @@
   "createDirectories": ["dist/schemas"],
   "copy": [
     {
+      "source": "src/provider-usage.py",
+      "destination": "dist/provider-usage.py"
+    },
+    {
       "source": "src/metadata.json",
       "destination": "dist/metadata.json"
     },

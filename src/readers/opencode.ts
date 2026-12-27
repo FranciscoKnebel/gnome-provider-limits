@@ -1,10 +1,11 @@
-import Gio from "gi://Gio";
+import type Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { TokenError } from "../helpers/http.js";
+import { gettext as _ } from "../helpers/gettext.js";
+import { RateLimitError, TokenError } from "../helpers/http.js";
 import { logWarn } from "../helpers/log.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
-import { monitorDataDir, monitorSource } from "../helpers/monitor-source.js";
+import { monitorDataDir, monitorStateDir } from "../helpers/monitor-source.js";
 import { querySqlite } from "../helpers/sqlite.js";
 import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
 import { FieldStatus } from "./base.js";
@@ -16,25 +17,10 @@ import {
   normalizeOpenCodeDbRow,
   normalizeOpenCodeUsagePayload,
   openCodePartialError,
-  parseOpenCodeAuthKey,
-  parseOpenCodeCredential,
 } from "./opencodeParser.js";
 import { ScopedReader } from "./scoped.js";
 
-const OPENCODE_ALL_PATHS_FAILED =
-  "OpenCode: no usage data. Run `opencode auth login` and start OpenCode Go.";
-const OPENCODE_CREDENTIAL_SQL =
-  "SELECT value FROM credential WHERE integration_id = 'opencode' AND active = 1 ORDER BY time_updated DESC LIMIT 1";
-const OPENCODE_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
-
-type OpenCodeCredentialSource = "v2-database" | "v1-auth-file" | "environment";
-
-interface OpenCodeCredential {
-  readonly source: OpenCodeCredentialSource;
-  readonly token: string;
-}
-
-Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
+const OPENCODE_USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -55,16 +41,27 @@ function asDbRow(row: Record<string, unknown> | null): OpenCodeDbRow | null {
 }
 
 export class OpenCodeReader extends ScopedReader<"opencode"> {
+  private _recent: ReaderResult | null = null;
+  private _nextRead = 0;
+  private _retryAfter = 0;
+  private _blockedStatus: number | null = null;
+
   constructor(monitor: MonitorConfig<"opencode">) {
     super(monitor, "OpenCode");
   }
 
-  async read(_options?: ReadOptions): Promise<ReaderResult> {
+  async read(options?: ReadOptions): Promise<ReaderResult> {
     const pathsTried = ["usage-api", "disk"];
+    const unavailable = _(
+      "OpenCode Go limits require a Go API key in PROVIDER_LIMITS_GO_API_KEY and the default state directory.",
+    );
 
     return this._runRead(pathsTried, async (cancellable) => {
+      const now = GLib.get_monotonic_time();
+      if (this._recent && !options?.force && now < this._nextRead) return this._recent;
+      if (now >= this._retryAfter) this._blockedStatus = null;
       const [usageOutcome, telemetryOutcome] = await Promise.allSettled([
-        this._readUsage(cancellable),
+        this._blockedStatus ? Promise.resolve(null) : this._readUsage(cancellable),
         this._readDiskTelemetry(cancellable),
       ]);
       this._assertActive(cancellable);
@@ -76,7 +73,14 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
       if (usageOutcome.status === "fulfilled") {
         usage = usageOutcome.value;
       } else {
-        failures.push({ source: "usage-api", reason: usageOutcome.reason });
+        const error: unknown = usageOutcome.reason;
+        if (error instanceof TokenError || error instanceof RateLimitError)
+          this._blockedStatus = error.statusCode;
+        if (error instanceof TokenError) this._retryAfter = Infinity;
+        if (error instanceof RateLimitError)
+          this._retryAfter =
+            GLib.get_monotonic_time() + Math.max(300, error.retryAfterSeconds ?? 0) * 1_000_000;
+        failures.push({ source: "usage-api", reason: error });
         logWarn("opencode usage-api failed", usageOutcome.reason);
       }
 
@@ -87,16 +91,23 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
         logWarn("opencode disk read failed", telemetryOutcome.reason);
       }
 
-      if (!usage && !telemetry) {
-        return this._lastGoodOrError(OPENCODE_ALL_PATHS_FAILED, pathsTried);
-      }
-
-      const lastError = openCodePartialError(usage !== null, telemetry !== null, failures);
-      return this._finalizeResult(
-        this._parseResult(usage, telemetry, pathsTried, lastError ?? undefined),
-        pathsTried,
-        OPENCODE_ALL_PATHS_FAILED,
-      );
+      const lastError = this._blockedStatus
+        ? `usage-api: HTTP ${this._blockedStatus}`
+        : !usage && !failures.length
+          ? unavailable
+          : openCodePartialError(usage !== null, telemetry !== null, failures);
+      this._nextRead = GLib.get_monotonic_time() + 300 * 1_000_000;
+      this._recent =
+        usage || telemetry
+          ? this._finalizeResult(
+              this._parseResult(usage, telemetry, pathsTried, lastError ?? undefined),
+              pathsTried,
+              unavailable,
+            )
+          : this._blockedStatus
+            ? this._errorResult(lastError ?? unavailable, pathsTried)
+            : this._lastGoodOrError(lastError ?? unavailable, pathsTried);
+      return this._recent;
     });
   }
 
@@ -108,82 +119,16 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
     );
   }
 
-  private async _availableCredentials(cancellable: Gio.Cancellable): Promise<OpenCodeCredential[]> {
-    const credentials: OpenCodeCredential[] = [];
-
-    const databaseToken = await this._readV2Credential(cancellable);
-    if (databaseToken) credentials.push({ source: "v2-database", token: databaseToken });
-    if (cancellable.is_cancelled()) return credentials;
-
-    const authFileToken = await this._readV1Credential(cancellable);
-    if (authFileToken) credentials.push({ source: "v1-auth-file", token: authFileToken });
-
-    const stateDir = monitorSource(this.monitor, GLib.get_home_dir()).stateDir;
-    if (!stateDir) {
-      const environmentToken = GLib.getenv("OPENCODE_API_KEY")?.trim();
-      if (environmentToken) credentials.push({ source: "environment", token: environmentToken });
-    }
-
-    return credentials;
-  }
-
-  private async _readV2Credential(cancellable: Gio.Cancellable): Promise<string | null> {
-    const dbPath = GLib.build_filenamev([this._dataDir(), "opencode.db"]);
-    const rows = await querySqlite(dbPath, OPENCODE_CREDENTIAL_SQL, {
-      timeoutSeconds: 5,
-      cache: false,
-      cancellable,
-    });
-    if (!Array.isArray(rows)) return null;
-    for (const row of rows) {
-      if (!isRecord(row)) continue;
-      const value = row.value;
-      if (typeof value !== "string") continue;
-      const token = parseOpenCodeCredential(value);
-      if (token) return token;
-    }
-    return null;
-  }
-
-  private async _readV1Credential(cancellable: Gio.Cancellable): Promise<string | null> {
-    try {
-      const file = Gio.File.new_for_path(GLib.build_filenamev([this._dataDir(), "auth.json"]));
-      const [contents] = await file.load_contents_async(cancellable);
-      return parseOpenCodeAuthKey(new TextDecoder().decode(contents));
-    } catch {
-      return null;
-    }
-  }
-
   private async _readUsage(cancellable: Gio.Cancellable): Promise<OpenCodeUsage | null> {
-    const credentials = await this._availableCredentials(cancellable);
-    let firstError: unknown = null;
-
-    for (const credential of credentials) {
-      if (cancellable.is_cancelled()) break;
-      try {
-        const usage = await this._fetchUsage(credential.token, cancellable);
-        if (usage) return usage;
-      } catch (error) {
-        firstError ??= error;
-        if (!(error instanceof TokenError)) throw error;
-      }
-    }
-
-    if (firstError) throw firstError;
-    return null;
-  }
-
-  private async _fetchUsage(
-    key: string,
-    cancellable: Gio.Cancellable,
-  ): Promise<OpenCodeUsage | null> {
-    const http = this._getHttp();
-
-    const payload = await http.getJson(OPENCODE_USAGE_URL, {
+    if (monitorStateDir(this.monitor, GLib.get_home_dir())) return null;
+    const key = GLib.getenv("PROVIDER_LIMITS_GO_API_KEY")?.trim();
+    if (!key || /\s/.test(key)) return null;
+    this._assertActive(cancellable);
+    const payload = await this._getHttp().getJson(OPENCODE_USAGE_URL, {
       headers: { Authorization: `Bearer ${key}` },
       cancellable,
       noRedirect: true,
+      retries: 0,
     });
     return normalizeOpenCodeUsagePayload(payload);
   }

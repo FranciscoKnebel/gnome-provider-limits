@@ -2,9 +2,8 @@ import { asMonitorId, type MonitorConfig } from "../../src/helpers/monitor-ident
 import {
   monitorDataDir,
   monitorEnv,
-  monitorSource,
-  resolveAuthFilePath,
-  usesAuthPath,
+  monitorStateDir,
+  PROVIDER_META,
 } from "../../src/helpers/monitor-source.js";
 import { defaultValuesFor } from "../../src/readers/fields.js";
 
@@ -15,12 +14,15 @@ const config = (overrides: Partial<MonitorConfig> = {}): MonitorConfig => ({
 });
 
 describe("provider source metadata", () => {
-  it("classifies auth-file and state-dir providers", () => {
-    for (const provider of ["grok", "cursor"] as const) {
-      expect(usesAuthPath(provider)).toBeTrue();
-    }
-    for (const provider of ["codex", "claude", "opencode", "google"] as const) {
-      expect(usesAuthPath(provider)).toBeFalse();
+  it("offers only supported commands and local directories", () => {
+    expect(
+      Object.entries(PROVIDER_META)
+        .filter(([, meta]) => meta.cliPath)
+        .map(([name]) => name),
+    ).toEqual(["codex", "google"]);
+    for (const provider of ["claude", "grok", "cursor", "opencode"] as const) {
+      expect(PROVIDER_META[provider].stateDir).toBeTrue();
+      expect(PROVIDER_META[provider].envKey).toBeNull();
     }
   });
 });
@@ -38,15 +40,6 @@ describe("per-monitor environment", () => {
   it("keeps the default when no state directory is set", () => {
     const env = monitorEnv(config({ provider: "codex" }), { CODEX_HOME: "/default" }, "/home/user");
     expect(env.CODEX_HOME).toBe("/default");
-  });
-
-  it("overrides CLAUDE_CONFIG_DIR for a claude monitor", () => {
-    const env = monitorEnv(
-      config({ provider: "claude", stateDir: "/claude-two" }),
-      { CLAUDE_CONFIG_DIR: "/default" },
-      "/home/user",
-    );
-    expect(env.CLAUDE_CONFIG_DIR).toBe("/claude-two");
   });
 
   it("does not override unrelated providers", () => {
@@ -67,36 +60,10 @@ describe("per-monitor environment", () => {
     );
   });
 
-  it("expands an explicit auth file path", () => {
-    expect(monitorSource(config({ authPath: "~/creds.json" }), "/home/user").authPath).toBe(
-      "/home/user/creds.json",
-    );
-    expect(monitorSource(config(), "/home/user").authPath).toBeNull();
-  });
-
-  it("reports no explicit source when both paths are empty", () => {
-    expect(monitorSource(config(), "/home/user")).toEqual({ stateDir: null, authPath: null });
-  });
-});
-
-describe("auth file resolution", () => {
-  it("prefers the explicit monitor path", () => {
-    expect(
-      resolveAuthFilePath(
-        config({ authPath: "~/creds.json" }),
-        "/home/user",
-        "~/env.json",
-        "~/fallback.json",
-      ),
-    ).toBe("/home/user/creds.json");
-  });
-
-  it("expands the environment override, then falls back", () => {
-    expect(resolveAuthFilePath(config(), "/home/user", "~/env.json", "~/fallback.json")).toBe(
-      "/home/user/env.json",
-    );
-    expect(resolveAuthFilePath(config(), "/home/user", null, "~/fallback.json")).toBe(
-      "/home/user/fallback.json",
+  it("ignores legacy credential paths", () => {
+    expect(monitorStateDir(config({ authPath: "~/creds.json" }), "/home/user")).toBeNull();
+    expect(monitorStateDir(config({ stateDir: "~/manual" }), "/home/user")).toBe(
+      "/home/user/manual",
     );
   });
 });

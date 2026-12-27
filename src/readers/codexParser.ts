@@ -1,175 +1,63 @@
-export interface CodexRateLimitWindow {
-  used_percent?: number;
-  window_minutes?: number;
-  limit_window_seconds?: number;
-  reset_after_seconds?: number;
-  reset_at?: number;
+import { coercePercent, coerceText, coerceTimestamp } from "./fieldValues.js";
+
+interface CodexWindow {
+  usedPercent: number | null;
+  windowDurationMins: number | null;
+  resetsAt: number | null;
 }
 
-export interface CodexRateLimits {
-  allowed?: boolean | undefined;
-  limit_reached?: boolean | undefined;
-  primary?: CodexRateLimitWindow | null;
-  secondary?: CodexRateLimitWindow | null;
-}
-
-export interface CodexResetCreditDetail {
-  status?: string;
-  expires_at?: string | null;
-}
-
-export interface CodexResetCredits {
-  available_count?: number | undefined;
-  applicable_available_count?: number | undefined;
-  credits?: CodexResetCreditDetail[] | undefined;
-}
-
-export interface CodexResetCreditsSummary {
+export interface CodexLimits {
+  primary: CodexWindow | null;
+  secondary: CodexWindow | null;
+  planType: string | null;
+  limitReached: boolean | null;
   available: number | null;
   expiresAt: number | null;
 }
 
-export interface CodexRateLimitsPayload {
-  rate_limits?: CodexRateLimits;
-  plan_type?: string | undefined;
-  credits?: { balance?: string; has_credits?: boolean; unlimited?: boolean } | null;
-  reset_credits?: CodexResetCredits | null;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function asWindow(value: unknown): CodexRateLimitWindow | null {
-  return isRecord(value) ? value : null;
+function millis(seconds: unknown): number | null {
+  return typeof seconds === "number" ? coerceTimestamp(seconds * 1000) : null;
 }
 
-export function normalizeCodexResetCredits(value: unknown): CodexResetCredits | null {
-  if (!isRecord(value)) return null;
-  const credits = Array.isArray(value.credits)
-    ? value.credits.filter(isRecord).map((credit) => credit as CodexResetCreditDetail)
-    : undefined;
+function parseWindow(raw: unknown): CodexWindow | null {
+  if (!isRecord(raw)) return null;
+  const minutes = raw.windowDurationMins;
   return {
-    available_count: typeof value.available_count === "number" ? value.available_count : undefined,
-    applicable_available_count:
-      typeof value.applicable_available_count === "number"
-        ? value.applicable_available_count
-        : undefined,
-    credits,
+    usedPercent: coercePercent(raw.usedPercent),
+    windowDurationMins:
+      typeof minutes === "number" && Number.isSafeInteger(minutes) && minutes > 0 ? minutes : null,
+    resetsAt: millis(raw.resetsAt),
   };
 }
 
-export function mergeResetCredits(
-  payload: CodexRateLimitsPayload,
-  details: CodexResetCredits | null,
-): CodexRateLimitsPayload {
-  if (!details) return payload;
-  return { ...payload, reset_credits: { ...payload.reset_credits, ...details } };
-}
-
-export function summarizeCodexResetCredits(
-  resetCredits: CodexResetCredits | null | undefined,
-): CodexResetCreditsSummary {
-  const credits = Array.isArray(resetCredits?.credits) ? resetCredits.credits : [];
-
-  let available: number | null = null;
-  const count = resetCredits?.available_count;
-  if (typeof count === "number" && Number.isFinite(count)) {
-    available = Math.max(0, Math.round(count));
-  } else if (credits.length > 0) {
-    available = credits.filter((credit) => (credit.status ?? "available") === "available").length;
-  }
-
+export function parseCodexLimits(result: unknown): CodexLimits | null {
+  if (!isRecord(result)) return null;
+  const buckets = result.rateLimitsByLimitId;
+  const limits = isRecord(buckets) && "codex" in buckets ? buckets.codex : result.rateLimits;
+  if (!isRecord(limits) || (limits.limitId != null && limits.limitId !== "codex")) return null;
+  const credits = result.rateLimitResetCredits;
+  const count = isRecord(credits) ? credits.availableCount : null;
+  const available =
+    typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
   let expiresAt: number | null = null;
-  for (const credit of credits) {
-    if (credit.status && credit.status !== "available") continue;
-    if (typeof credit.expires_at !== "string") continue;
-    const parsedMs = Date.parse(credit.expires_at);
-    if (!Number.isFinite(parsedMs) || parsedMs <= 0) continue;
-    if (expiresAt === null || parsedMs < expiresAt) expiresAt = parsedMs;
-  }
-
-  return { available, expiresAt };
-}
-
-export function normalizeCodexOauthPayload(raw: unknown): CodexRateLimitsPayload | null {
-  if (!isRecord(raw) || !isRecord(raw.rate_limit)) return null;
-  const rl = raw.rate_limit;
-  return {
-    rate_limits: {
-      allowed: typeof rl.allowed === "boolean" ? rl.allowed : undefined,
-      limit_reached: typeof rl.limit_reached === "boolean" ? rl.limit_reached : undefined,
-      primary: asWindow(rl.primary_window),
-      secondary: asWindow(rl.secondary_window),
-    },
-    plan_type: typeof raw.plan_type === "string" ? raw.plan_type : undefined,
-    credits: isRecord(raw.credits) ? raw.credits : null,
-    reset_credits: normalizeCodexResetCredits(raw.rate_limit_reset_credits),
-  };
-}
-
-function balancedJsonEnd(text: string, start: number): number | null {
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = start; i < text.length; i++) {
-    const char = text[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
-    if (char === '"') inString = true;
-    else if (char === "{") depth++;
-    else if (char === "}") {
-      depth--;
-      if (depth === 0) return i;
-      if (depth < 0) return null;
+  if (available && isRecord(credits) && Array.isArray(credits.credits)) {
+    for (const credit of credits.credits) {
+      if (!isRecord(credit) || credit.status !== "available") continue;
+      const expiry = millis(credit.expiresAt);
+      if (expiry && (!expiresAt || expiry < expiresAt)) expiresAt = expiry;
     }
   }
-  return null;
-}
-
-function parseRateLimitsEvent(slice: string): CodexRateLimitsPayload | null {
-  let event: {
-    type?: string;
-    plan_type?: string;
-    rate_limits?: CodexRateLimits;
-    rate_limit_reset_credits?: unknown;
-    reset_credits?: unknown;
-  } | null = null;
-  try {
-    event = JSON.parse(slice);
-  } catch {
-    return null;
-  }
-  if (!event || event.type !== "codex.rate_limits" || !event.rate_limits) return null;
-
+  const reached = limits.rateLimitReachedType;
   return {
-    rate_limits: event.rate_limits,
-    plan_type: event.plan_type,
-    reset_credits: normalizeCodexResetCredits(
-      event.rate_limit_reset_credits ?? event.reset_credits,
-    ),
+    primary: parseWindow(limits.primary),
+    secondary: parseWindow(limits.secondary),
+    planType: coerceText(limits.planType),
+    limitReached: reached === null ? false : coerceText(reached) ? true : null,
+    available,
+    expiresAt,
   };
-}
-
-export function parseCodexLogBody(body: string): CodexRateLimitsPayload | null {
-  for (let start = body.indexOf("{"); start !== -1; start = body.indexOf("{", start + 1)) {
-    const end = balancedJsonEnd(body, start);
-    if (end === null) continue;
-    const payload = parseRateLimitsEvent(body.slice(start, end + 1));
-    if (payload) return payload;
-  }
-  return null;
-}
-
-export function codexWindowMinutes(window: CodexRateLimitWindow | null | undefined): number | null {
-  if (!window) return null;
-  if (typeof window.window_minutes === "number") return window.window_minutes;
-  if (typeof window.limit_window_seconds === "number") {
-    return Math.round(window.limit_window_seconds / 60);
-  }
-  return null;
 }

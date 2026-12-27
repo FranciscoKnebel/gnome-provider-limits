@@ -33,15 +33,6 @@ msgstr "Gekauftes Guthaben"
 msgid "Shared subscription credits"
 msgstr "Gemeinsames Abonnementguthaben"
 
-msgid "Grok: no valid login. Run `grok login` to sign in."
-msgstr "Grok: keine gültige Anmeldung. Führen Sie `grok login` aus, um sich anzumelden."
-
-msgid "Grok: login rejected. Run `grok login` to sign in again."
-msgstr "Grok: Anmeldung abgelehnt. Führen Sie `grok login` aus, um sich erneut anzumelden."
-
-msgid "Grok: subscription credits unavailable. Try again later."
-msgstr "Grok: Abonnementguthaben nicht verfügbar. Versuchen Sie es später erneut."
-
 #: src/readers/cursor.ts
 msgid "Used % (Auto + Composer)"
 msgstr "Verbraucht % (Auto + Composer)"
@@ -60,31 +51,6 @@ msgstr "Verbleibendes Guthaben"
 
 msgid "On-demand spend"
 msgstr "On-Demand-Ausgaben"
-
-msgid "Cursor: no valid login. Run `cursor-agent login` to sign in."
-msgstr "Cursor: keine gültige Anmeldung. Führen Sie `cursor-agent login` aus, um sich anzumelden."
-
-msgid "Cursor: login rejected. Run `cursor-agent login` to sign in again."
-msgstr "Cursor: Anmeldung abgelehnt. Führen Sie `cursor-agent login` aus, um sich erneut anzumelden."
-
-msgid "Cursor: subscription credits unavailable. Try again later."
-msgstr "Cursor: Abonnementguthaben nicht verfügbar. Versuchen Sie es später erneut."
-
-#: src/ui/prefs/provider-page.ts
-msgid "Authentication file"
-msgstr "Authentifizierungsdatei"
-
-msgid "Sign in with `grok login`."
-msgstr "Melden Sie sich mit `grok login` an."
-
-msgid "Leave the authentication file empty to use $GROK_HOME/auth.json or ~/.grok/auth.json."
-msgstr "Lassen Sie die Authentifizierungsdatei leer, um $GROK_HOME/auth.json oder ~/.grok/auth.json zu verwenden."
-
-msgid "Sign in with `cursor-agent login`."
-msgstr "Melden Sie sich mit `cursor-agent login` an."
-
-msgid "Leave the authentication file empty to use ~/.cursor/sdk/auth.json or ~/.config/cursor/auth.json."
-msgstr "Lassen Sie die Authentifizierungsdatei leer, um ~/.cursor/sdk/auth.json oder ~/.config/cursor/auth.json zu verwenden."
 
 #: src/extension.ts src/prefs.ts src/ui/panel.ts src/ui/statusBar.ts android/app/src/main/res/values/strings.xml:3
 msgid "Provider Limits"
@@ -317,30 +283,6 @@ msgstr "% verbleibend (Sitzung 5h)"
 #: src/readers/claude.ts
 msgid "Reset at (session)"
 msgstr "Zurücksetzung um (Sitzung)"
-
-#: src/readers/claude.ts
-msgid "Used % (Sonnet weekly)"
-msgstr "% verwendet Sonnet (wöchentlich)"
-
-#: src/readers/claude.ts
-msgid "Remaining % (Sonnet weekly)"
-msgstr "% verbleibend Sonnet (wöchentlich)"
-
-#: src/readers/claude.ts
-msgid "Used % (Opus weekly)"
-msgstr "% verwendet Opus (wöchentlich)"
-
-#: src/readers/claude.ts
-msgid "Remaining % (Opus weekly)"
-msgstr "% verbleibend Opus (wöchentlich)"
-
-#: src/readers/claude.ts
-msgid "Extra usage enabled"
-msgstr "Zusatznutzung aktiviert"
-
-#: src/readers/claude.ts
-msgid "Extra usage disabled reason"
-msgstr "Grund für deaktivierte Zusatznutzung"
 
 #: src/readers/opencode.ts
 msgid "Used % (rolling 5h)"
@@ -642,9 +584,6 @@ msgstr "Anbieter nach unten verschieben"
 msgid "Active Providers"
 msgstr "Aktive Anbieter"
 
-msgid "Enable, configure, and reorder AI coding providers. Expand any provider to edit credentials and the field matrix."
-msgstr "Aktivieren, konfigurieren und ordnen Sie KI-Programmieranbieter neu. Klappen Sie einen Anbieter auf, um Anmeldedaten und die Feldmatrix zu bearbeiten."
-
 msgid "Toggle which fields appear in the status bar and panel."
 msgstr "Legt fest, welche Felder in der Statusleiste und im Panel angezeigt werden."
 
@@ -654,16 +593,6 @@ msgstr "Aktive Felder mit den Pfeilschaltflächen oder durch Ziehen neu anordnen
 msgid "No fields selected."
 msgstr "Keine Felder ausgewählt."
 
-#: src/ui/prefs/monitor-page.ts
-msgid "Directory with auth.json and logs_2.sqlite. Log in with CODEX_HOME=DIR codex login."
-msgstr "Verzeichnis mit auth.json und logs_2.sqlite. Anmelden mit CODEX_HOME=DIR codex login."
-
-msgid "Directory with .credentials.json. Log in with CLAUDE_CONFIG_DIR=DIR claude login."
-msgstr "Verzeichnis mit .credentials.json. Anmelden mit CLAUDE_CONFIG_DIR=DIR claude login."
-
-msgid "Directory with opencode.db and auth.json for this account."
-msgstr "Verzeichnis mit opencode.db und auth.json für dieses Konto."
-
 msgid "Move monitor up"
 msgstr "Monitor nach oben verschieben"
 
@@ -672,9 +601,6 @@ msgstr "Monitor nach unten verschieben"
 
 msgid "Remove monitor"
 msgstr "Monitor entfernen"
-
-msgid "Use a different file for each monitor of the same provider."
-msgstr "Für jeden Monitor desselben Anbieters eine andere Datei verwenden."
 
 msgid "State directory"
 msgstr "Statusverzeichnis"
@@ -1426,3 +1352,27 @@ msgstr "Ungültige Daten"
 #: android/app/src/main/res/values/strings.xml:145
 msgid "Server error"
 msgstr "Serverfehler"
+
+msgid "No recent Claude limits. Configure the Claude Code status line."
+msgstr "Keine aktuellen Claude-Limits. Richten Sie die Statuszeile von Claude Code ein."
+
+msgid "Codex limits unavailable. Check the CLI and sign in with Codex."
+msgstr "Codex-Limits nicht verfügbar. Prüfen Sie die CLI und melden Sie sich bei Codex an."
+
+msgid "No recent manual reading. Update the local usage file."
+msgstr "Keine aktuelle manuelle Eingabe. Aktualisieren Sie die lokale Nutzungsdatei."
+
+msgid "OpenCode Go limits require a Go API key in PROVIDER_LIMITS_GO_API_KEY and the default state directory."
+msgstr "OpenCode Go erfordert für Limits einen Go-API-Schlüssel in PROVIDER_LIMITS_GO_API_KEY und das Standardverzeichnis für Statusdaten."
+
+msgid "Codex home directory for the official Codex CLI."
+msgstr "Codex-Stammverzeichnis für die offizielle Codex-CLI."
+
+msgid "Directory for claude-usage.json from the Claude Code status line."
+msgstr "Verzeichnis für claude-usage.json aus der Statuszeile von Claude Code."
+
+msgid "Leave empty to use PROVIDER_LIMITS_GO_API_KEY. Custom directories provide local telemetry only."
+msgstr "Leer lassen, um PROVIDER_LIMITS_GO_API_KEY zu nutzen. Eigene Verzeichnisse liefern nur lokale Telemetriedaten."
+
+msgid "Manual readings only. Select the directory used by provider-usage.py."
+msgstr "Nur manuelle Eingaben. Wählen Sie das von provider-usage.py verwendete Verzeichnis."

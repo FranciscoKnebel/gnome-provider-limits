@@ -125,8 +125,8 @@ src/
 ├── formatters.ts          # field formatting by type
 ├── readers/
 │   ├── base.ts            # BaseReader, ReaderResult, FieldDef interfaces
-│   ├── codex.ts           # OAuth API + disk fallback
-│   ├── claude.ts          # OAuth API + CLI PTY fallback
+│   ├── codex.ts           # Official Codex App Server
+│   ├── claude.ts          # Local Claude Code status line export
 │   └── opencode.ts        # usage API + disk telemetry
 ├── helpers/
 │   ├── http.ts            # Soup.Session wrapper (promisified)
@@ -159,9 +159,8 @@ pages/                     # GitHub Pages site (kept separate from app code)
    `src/schemas/org.gnome.shell.extensions.gnome-provider-limits.gschema.xml`:
    `<provider>-enabled` (b), `<provider>-cli-path` (s),
    `<provider>-status-fields` (as), `<provider>-panel-fields` (as).
-   Readers that never invoke a CLI should reuse that key for another
-   non-secret path instead: Grok stores an existing CLI login file
-   (auth.json) in `grok-cli-path`.
+   Grok, Cursor and Claude use the Monitor state directory for local readings.
+   Historical authentication file paths are ignored.
 4. Add provider name to `PROVIDER_NAMES` and `PROVIDER_LABELS` in
    `src/constants.ts`.
 5. Wire up in `extension.ts` (`_createReader` switch).
@@ -218,17 +217,15 @@ The suite is split between two runners:
       `helpers/log.ts` when logging objects.
 - [ ] No credentials cached beyond the `read()` call scope.
 - [ ] Keep extension settings in GSettings and quota caches in memory.
-      The official Antigravity CLI manages its own provider state, including
-      during quota reads.
+      Official CLIs manage their own state. The user-run local helper writes
+      only quota fields and freshness metadata.
 - [ ] `reader.destroy()` clears local variables (tokens, cookies).
 - [ ] No new dependencies that handle credentials. Never store credentials in
-      the keyring or add a keyring library. A read-only `secret-tool search`
-      that skips locked items is allowed only for credentials the provider
-      itself stored there (ADR-0022); never cache the result, never call
-      `secret-tool lookup` and never prompt the user.
-- [ ] Direct network calls go only to provider APIs: chatgpt.com,
-      api.anthropic.com, opencode.ai, cli-chat-proxy.grok.com, and api2.cursor.sh.
-      Google quota reads use the official Antigravity CLI.
+      the keyring or add a keyring library. Readers do not access login files
+      or the keyring.
+- [ ] Only the OpenCode Go Reader calls a Provider over HTTP directly, using
+      the documented usage endpoint and a dedicated Go API key. Codex and
+      Google use the official CLIs. See [Provider terms](PROVIDER-TERMS.md).
 
 ## i18n
 

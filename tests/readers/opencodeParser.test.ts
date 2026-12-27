@@ -2,8 +2,6 @@ import {
   normalizeOpenCodeDbRow,
   normalizeOpenCodeUsagePayload,
   openCodePartialError,
-  parseOpenCodeAuthKey,
-  parseOpenCodeCredential,
 } from "../../src/readers/opencodeParser.js";
 
 describe("opencodeParser", () => {
@@ -42,72 +40,6 @@ describe("opencodeParser", () => {
         totalCost: 3.14,
         sessionsCount: 109,
       });
-    });
-  });
-
-  describe("parseOpenCodeAuthKey", () => {
-    it("reads the opencode-go API key from auth.json", () => {
-      expect(
-        parseOpenCodeAuthKey(
-          JSON.stringify({ "opencode-go": { type: "api", key: "sk-opencode-abc123" } }),
-        ),
-      ).toBe("sk-opencode-abc123");
-    });
-
-    it("accepts an access token stored for the opencode-go integration", () => {
-      expect(parseOpenCodeAuthKey(JSON.stringify({ "opencode-go": { access: "token-123" } }))).toBe(
-        "token-123",
-      );
-    });
-
-    it("ignores credentials for other providers", () => {
-      expect(
-        parseOpenCodeAuthKey(JSON.stringify({ openai: { access: "codex-token" } })),
-      ).toBeNull();
-    });
-
-    it("returns null on malformed input", () => {
-      expect(parseOpenCodeAuthKey("not json")).toBeNull();
-      expect(parseOpenCodeAuthKey("{}")).toBeNull();
-      expect(parseOpenCodeAuthKey(JSON.stringify({ "opencode-go": null }))).toBeNull();
-      expect(parseOpenCodeAuthKey(JSON.stringify({ "opencode-go": { key: "   " } }))).toBeNull();
-    });
-  });
-
-  describe("parseOpenCodeCredential", () => {
-    it("reads the OAuth access token from a v2 credential row", () => {
-      expect(
-        parseOpenCodeCredential(
-          JSON.stringify({
-            type: "oauth",
-            methodID: "device",
-            access: "st-access-token",
-            refresh: "rt-refresh-token",
-            expires: 1798071074143,
-            metadata: { server: "https://opencode.ai" },
-          }),
-        ),
-      ).toBe("st-access-token");
-    });
-
-    it("reads the API key from a v2 key credential row", () => {
-      expect(parseOpenCodeCredential(JSON.stringify({ type: "key", key: "sk-opencode-abc" }))).toBe(
-        "sk-opencode-abc",
-      );
-    });
-
-    it("prefers the access token over a key", () => {
-      expect(
-        parseOpenCodeCredential(JSON.stringify({ access: "st-access-token", key: "sk-legacy" })),
-      ).toBe("st-access-token");
-    });
-
-    it("returns null on malformed or empty input", () => {
-      expect(parseOpenCodeCredential("not json")).toBeNull();
-      expect(parseOpenCodeCredential("null")).toBeNull();
-      expect(parseOpenCodeCredential("[]")).toBeNull();
-      expect(parseOpenCodeCredential(JSON.stringify({ type: "oauth", access: "  " }))).toBeNull();
-      expect(parseOpenCodeCredential(JSON.stringify({ type: "oauth" }))).toBeNull();
     });
   });
 

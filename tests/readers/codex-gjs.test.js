@@ -10,28 +10,44 @@ const { deriveDisplayModel } = await import("../../dist/ui/displayModel.js");
 
 export async function run() {
   const name = "Codex displays a weekly-only response in the configured weekly fields";
+  const dir = GLib.dir_make_tmp("limits-codex-XXXXXX");
+  const cli = dir + "/mock codex";
+  const marker = dir + "/called";
   const monitor = monitorFor("codex", {
+    cliPath: cli,
+    stateDir: dir,
+    authPath: dir + "/ignored.json",
     statusFields: ["used_percent_secondary", "reset_at_secondary"],
     panelFields: ["used_percent_primary", "window_minutes_primary", "window_minutes_secondary"],
   });
   const reader = new CodexReader(monitor);
-  // The window layout comes from a live Pro response. Usage and reset values are illustrative.
-  const path = GLib.filename_from_uri(
-    GLib.Uri.resolve_relative(
-      import.meta.url,
-      "../fixtures/codex-pro-weekly-usage.json",
-      GLib.UriFlags.NONE,
-    ),
-  )[0];
-  reader._readAuth = async () => ({ token: "synthetic", accountId: null });
-  reader._http = {
-    async getJson(url) {
-      if (!url.endsWith("/usage")) return null;
-      return JSON.parse(new TextDecoder().decode(GLib.file_get_contents(path)[1]));
-    },
-    destroy() {},
-  };
   try {
+    GLib.file_set_contents(
+      cli,
+      `#!/usr/bin/env python3
+import json, os, sys
+assert sys.argv[1:] == ["app-server","--listen","stdio://"]
+assert os.environ["CODEX_HOME"] == os.path.dirname(sys.argv[0])
+init = json.loads(input())
+assert init["method"] == "initialize"
+assert init["params"]["clientInfo"]["name"] == "gnome_provider_limits"
+print(json.dumps({"id":init["id"],"result":{}}),flush=True)
+assert json.loads(input())["method"] == "initialized"
+read = json.loads(input())
+assert read["method"] == "account/rateLimits/read"
+print(json.dumps({"method":"notice","params":{}}),flush=True)
+marker=os.path.join(os.environ["CODEX_HOME"],"called")
+if os.path.exists(marker):
+    print(json.dumps({"id":read["id"],"error":{"message":"private details"}}),flush=True)
+else:
+    open(marker,"w").close()
+    window={"usedPercent":25,"resetsAt":4070908800,"windowDurationMins":10080}
+    print(json.dumps({"id":read["id"],"result":{"rateLimits":{"primary":window,"secondary":None}}}),flush=True)
+assert not sys.stdin.read()
+`,
+    );
+    const { runSubprocess } = await import("../../dist/helpers/subprocess.js");
+    await runSubprocess(["chmod", "700", cli]);
     const result = await reader.read();
     const fields = new Map(result.fields.map((field) => [field.name, field]));
     assertEqual(fields.get("used_percent_secondary")?.value, 25);
@@ -55,10 +71,18 @@ export async function run() {
     assertEqual(model?.statusViews[0]?.hasValue, true);
     assertEqual(model?.statusViews[1]?.hasValue, true);
     assertEqual(model?.facts.diagnostic.kind, null);
+    assertEqual((await reader.read()).lastUpdated, result.lastUpdated);
+    const failure = await reader.read({ force: true });
+    assertEqual(failure.status, "error");
+    assertEqual(failure.lastError.includes("private details"), false);
+    assertEqual(failure.fields.length, 0);
     return [{ name, passed: true }];
   } catch (error) {
     return [{ name, passed: false, error: String(error) }];
   } finally {
     reader.destroy();
+    GLib.unlink(marker);
+    GLib.unlink(cli);
+    GLib.rmdir(dir);
   }
 }

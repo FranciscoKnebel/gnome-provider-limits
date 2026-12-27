@@ -110,6 +110,17 @@ export abstract class BaseReader<P extends ProviderName = ProviderName> {
     };
   }
 
+  protected _makeOptionalField<Name extends FieldName<P>>(
+    name: Name,
+    value: unknown,
+  ): FieldResult<Name> {
+    return this._makeField(
+      name,
+      value,
+      value == null ? FieldStatus.NOT_APPLICABLE : FieldStatus.OK,
+    );
+  }
+
   protected _makePercentFieldPair(
     names: PercentFieldNames<P>,
     usedPct: number | null | undefined,

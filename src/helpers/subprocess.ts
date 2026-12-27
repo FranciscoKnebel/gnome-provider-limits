@@ -152,6 +152,7 @@ export async function runSubprocess(
       Gio.SubprocessFlags.STDOUT_PIPE |
       Gio.SubprocessFlags.STDERR_PIPE,
   );
+  launcher.unsetenv("PROVIDER_LIMITS_GO_API_KEY");
   if (options?.cwd) launcher.set_cwd(options.cwd);
   if (options?.env) {
     for (const [key, value] of Object.entries(options.env)) {
