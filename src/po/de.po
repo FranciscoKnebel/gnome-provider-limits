@@ -224,17 +224,35 @@ msgstr "Anzeigename"
 msgid "Short display name"
 msgstr "Kurzer Anzeigename"
 
-#: src/readers/codex.ts
-msgid "Used % (5h window)"
-msgstr "% verwendet (5h-Fenster)"
+msgid "Used % (primary)"
+msgstr "Verbraucht in % (primär)"
 
-#: src/readers/codex.ts
-msgid "Remaining % (5h window)"
-msgstr "% verbleibend (5h-Fenster)"
+msgid "Remaining % (primary)"
+msgstr "Verbleibend in % (primär)"
 
-#: src/readers/codex.ts
-msgid "Reset at (5h window)"
-msgstr "Zurücksetzung um (5h-Fenster)"
+msgid "Reset at (primary)"
+msgstr "Zurücksetzung (primär)"
+
+msgid "Used % (secondary)"
+msgstr "Verbraucht in % (sekundär)"
+
+msgid "Remaining % (secondary)"
+msgstr "Verbleibend in % (sekundär)"
+
+msgid "Reset at (secondary)"
+msgstr "Zurücksetzung (sekundär)"
+
+msgid "Primary window (min)"
+msgstr "Primäres Zeitfenster (Min.)"
+
+msgid "Secondary window (min)"
+msgstr "Sekundäres Zeitfenster (Min.)"
+
+msgid "OpenCode Go request limit reached (HTTP 429). Waiting before retrying."
+msgstr "Anfragelimit für OpenCode Go erreicht (HTTP 429). Warte auf nächsten Versuch."
+
+msgid "OpenCode Go rejected the API key (HTTP %s)."
+msgstr "OpenCode Go hat den API-Schlüssel abgelehnt (HTTP %s)."
 
 #: src/readers/codex.ts src/readers/claude.ts src/readers/opencode.ts
 msgid "Used % (weekly)"
@@ -247,14 +265,6 @@ msgstr "% verbleibend (wöchentlich)"
 #: src/readers/codex.ts src/readers/claude.ts src/readers/opencode.ts
 msgid "Reset at (weekly)"
 msgstr "Zurücksetzung um (wöchentlich)"
-
-#: src/readers/codex.ts
-msgid "Window (5h)"
-msgstr "Fenster (5h)"
-
-#: src/readers/codex.ts
-msgid "Window (weekly)"
-msgstr "Fenster (wöchentlich)"
 
 #: src/readers/codex.ts
 msgid "Limit reached"

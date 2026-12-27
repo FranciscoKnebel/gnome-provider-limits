@@ -133,7 +133,7 @@ function testMonitorMoves(Gtk, MonitorsPage, MonitorExpanderRow) {
       "used_percent_primary",
     ]);
     const panel = findWidget(rows()[2], (widget) => widget.title === "Panel fields");
-    const target = findWidget(panel, (widget) => widget.title === "Used % (5h window)");
+    const target = findWidget(panel, (widget) => widget.title === "Used % (primary)");
     assertEqual(dropOn(target, Gtk, "reset_at_primary"), true);
     assertDeepEqual(fields.get_strv("panel-fields"), [
       "reset_at_primary",
@@ -436,7 +436,7 @@ export async function run() {
     const row = new MonitorExpanderRow(settings, rowOptions("codex", "Codex", "CX"));
     const titled = findAllWidgets(
       row,
-      (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)",
+      (w) => w instanceof Adw.ActionRow && w.title === "Used % (primary)",
     );
     const matrixRow = titled.find((candidate) =>
       findWidget(candidate, (w) => w instanceof Gtk.ToggleButton && w.label === "Panel"),
@@ -456,7 +456,7 @@ export async function run() {
 
     const orderRows = findAllWidgets(
       row,
-      (w) => w instanceof Adw.ActionRow && w.title === "Used % (5h window)" && w !== matrixRow,
+      (w) => w instanceof Adw.ActionRow && w.title === "Used % (primary)" && w !== matrixRow,
     );
     assertEqual(orderRows.length >= 1, true, "a separate order row should exist");
     const downButtons = findAllWidgets(

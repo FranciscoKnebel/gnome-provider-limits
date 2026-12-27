@@ -48,6 +48,22 @@ assert not sys.stdin.read()
     );
     const { runSubprocess } = await import("../../dist/helpers/subprocess.js");
     await runSubprocess(["chmod", "700", cli]);
+    const { parseCodexLimits } = await import("../../dist/readers/codexParser.js");
+    const short = reader._parsePayload(
+      parseCodexLimits({
+        rateLimits: {
+          primary: { usedPercent: 25, windowDurationMins: 15, resetsAt: 1730947200 },
+          secondary: null,
+        },
+      }),
+      ["app-server"],
+    );
+    assertEqual(short.status, "ok");
+    assertEqual(short.fields.find((f) => f.name === "window_minutes_primary").value, 15);
+    assertEqual(
+      short.fields.find((f) => f.name === "used_percent_secondary").status,
+      FieldStatus.NOT_APPLICABLE,
+    );
     const result = await reader.read();
     const fields = new Map(result.fields.map((field) => [field.name, field]));
     assertEqual(fields.get("used_percent_secondary")?.value, 25);

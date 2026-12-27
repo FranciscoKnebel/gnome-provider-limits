@@ -280,9 +280,7 @@ describe("deriveDisplayModel owns diagnostics and reset pairing", () => {
     if (!reset) throw new Error("missing reset pairing");
 
     expect(resetSlotText(reset, "panel", "en", (text) => text)).toContain("↻");
-    expect(resetDetailText(reset, "panel", "en", (text) => text)).toContain(
-      "Reset at (5h window):",
-    );
+    expect(resetDetailText(reset, "panel", "en", (text) => text)).toContain("Reset at (primary):");
     expect(model.resets.has("used_percent_primary")).toBeTrue();
     expect(Array.from(consumedResetNames(model.resets))).toEqual(["reset_at_primary"]);
   });
@@ -310,7 +308,7 @@ describe("deriveDisplayModel owns diagnostics and reset pairing", () => {
     const panelView = model.panelViews.find((view) => view.name === "remaining_percent_primary");
     if (!panelView) throw new Error("missing panel percent view");
     const presentation = progressResetPresentation(panelView, panelPairing, "en", (text) => text);
-    expect(presentation.resetText).toContain("Reset at (5h window):");
+    expect(presentation.resetText).toContain("Reset at (primary):");
 
     expect(resetSlotText(statusPairing, "status", "en", (text) => text)).toContain("↻");
   });

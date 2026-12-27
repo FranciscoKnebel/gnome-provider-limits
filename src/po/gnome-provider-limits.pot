@@ -219,16 +219,34 @@ msgstr ""
 msgid "Short display name"
 msgstr ""
 
-#: src/readers/codex.ts
-msgid "Used % (5h window)"
+msgid "Used % (primary)"
 msgstr ""
 
-#: src/readers/codex.ts
-msgid "Remaining % (5h window)"
+msgid "Remaining % (primary)"
 msgstr ""
 
-#: src/readers/codex.ts
-msgid "Reset at (5h window)"
+msgid "Reset at (primary)"
+msgstr ""
+
+msgid "Used % (secondary)"
+msgstr ""
+
+msgid "Remaining % (secondary)"
+msgstr ""
+
+msgid "Reset at (secondary)"
+msgstr ""
+
+msgid "Primary window (min)"
+msgstr ""
+
+msgid "Secondary window (min)"
+msgstr ""
+
+msgid "OpenCode Go request limit reached (HTTP 429). Waiting before retrying."
+msgstr ""
+
+msgid "OpenCode Go rejected the API key (HTTP %s)."
 msgstr ""
 
 #: src/readers/codex.ts src/readers/claude.ts src/readers/opencode.ts
@@ -241,14 +259,6 @@ msgstr ""
 
 #: src/readers/codex.ts src/readers/claude.ts src/readers/opencode.ts
 msgid "Reset at (weekly)"
-msgstr ""
-
-#: src/readers/codex.ts
-msgid "Window (5h)"
-msgstr ""
-
-#: src/readers/codex.ts
-msgid "Window (weekly)"
 msgstr ""
 
 #: src/readers/codex.ts
