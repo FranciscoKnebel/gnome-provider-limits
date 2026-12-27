@@ -51,10 +51,11 @@ def check_mobile_schema(bundle):
 path = Path('dist/gnome-provider-limits@franciscoknebel.com.shell-extension.zip')
 with ZipFile(path) as bundle:
     entries = set(bundle.namelist())
+    assert bundle.read('provider-telemetry.py') == Path('src/provider-telemetry.py').read_bytes()
     assert bundle.read('provider-usage.py') == Path('src/provider-usage.py').read_bytes()
     assert 'helpers/keyring.js' not in entries and 'readers/claudeProbe.js' not in entries
     for entry in entries:
-        if entry.endswith('.js') and entry.startswith(('readers/', 'helpers/')):
+        if entry == 'provider-telemetry.py' or (entry.endswith('.js') and entry.startswith(('readers/', 'helpers/'))):
             source = bundle.read(entry)
             for retired in (b'/backend-api/wham/', b'/api/oauth/usage', b'/zen/go/',
                             b'cli-chat-proxy.grok.com', b'api2.cursor.sh', b'secret-tool',

@@ -239,6 +239,26 @@ export async function run() {
     store.destroy();
   });
 
+  await test("usage mode is opt-in, isolated per Monitor and cleared on removal", () => {
+    const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
+    resetMain(settings);
+    resetMonitors();
+    const store = new MonitorStore(settings, `${ROOT}/src`);
+    const first = store.add("cursor");
+    const second = store.add("cursor");
+    const values = store.settingsFor(first);
+    const changes = [];
+    store.onChange((id, key) => changes.push([id, key]));
+    store.watch(first);
+    values.set_string("usage-mode", "enterprise");
+    assertEqual(store.get(first).usageMode, "enterprise");
+    assertEqual(store.get(second).usageMode, "manual");
+    assertEqual(changes[0][1], "usage-mode");
+    store.remove(first);
+    assertEqual(values.get_string("usage-mode"), "manual");
+    store.destroy();
+  });
+
   await test("visibility persists on a monitor instance", () => {
     const settings = new Gio.Settings({ schema_id: SCHEMA_ID });
     resetMain(settings);

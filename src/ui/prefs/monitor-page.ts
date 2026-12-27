@@ -7,7 +7,7 @@ import Gtk from "gi://Gtk?version=4.0";
 import { PROVIDER_NAMES, type ProviderName } from "../../constants.js";
 import { formatField } from "../../formatters.js";
 import { resolveLocale } from "../../helpers/locale.js";
-import type { MonitorConfig } from "../../helpers/monitor-identity.js";
+import { type MonitorConfig, USAGE_MODES, usageMode } from "../../helpers/monitor-identity.js";
 import { PROVIDER_META } from "../../helpers/monitor-source.js";
 import type { MonitorStore } from "../../helpers/monitor-store.js";
 import { moveAdjacentValue, reorderValue } from "../../helpers/reorder.js";
@@ -61,12 +61,56 @@ function stateDirectoryHint(provider: ProviderName): string {
       );
     case "grok":
     case "cursor":
-      return _("Manual readings only. Select the directory used by provider-usage.py.");
+      return _(
+        "Use the same directory as provider-telemetry.py for SDK, Enterprise or file import.",
+      );
     case "google":
       return "";
     default:
       return "";
   }
+}
+
+function usageModeRow(
+  settings: Gio.Settings,
+  provider: ProviderName,
+  signalIds: number[],
+): Adw.ComboRow {
+  const row = new Adw.ComboRow({
+    title: _("Usage source"),
+    model: Gtk.StringList.new([
+      _("Manual"),
+      _("Agent SDK"),
+      _("Enterprise API"),
+      _("CSV / JSON import"),
+    ]),
+  });
+  const current = () => usageMode(settings.get_string("usage-mode"));
+  const sync = () => {
+    row.selected = USAGE_MODES.indexOf(current());
+  };
+  sync();
+  signalIds.push(settings.connect("changed::usage-mode", sync));
+  row.connect("notify::selected", () => {
+    const next = USAGE_MODES[row.selected];
+    const previous = current();
+    if (!next || next === previous) return;
+    const before = defaultValuesFor(provider, previous);
+    const after = defaultValuesFor(provider, next);
+    settings.set_string("usage-mode", next);
+    for (const [key, zone] of [
+      ["status-fields", "statusFields"],
+      ["panel-fields", "panelFields"],
+    ] as const) {
+      const selected = settings.get_strv(key);
+      if (
+        selected.length === before[zone].length &&
+        selected.every((field, i) => field === before[zone][i])
+      )
+        settings.set_strv(key, [...after[zone]]);
+    }
+  });
+  return row;
 }
 
 function buildFieldMatrixGroup(
@@ -84,7 +128,7 @@ function buildFieldMatrixGroup(
   const resetButton = new Gtk.Button({ label: _("Reset defaults"), valign: Gtk.Align.CENTER });
   resetButton.add_css_class("flat");
   resetButton.connect("clicked", () => {
-    const defaults = defaultValuesFor(provider);
+    const defaults = defaultValuesFor(provider, usageMode(settings.get_string("usage-mode")));
     settings.set_strv("status-fields", [...defaults.statusFields]);
     settings.set_strv("panel-fields", [...defaults.panelFields]);
   });
@@ -342,6 +386,8 @@ export const MonitorExpanderRow = GObject.registerClass(
       this.add_row(shortNameRow);
 
       const meta = PROVIDER_META[this._provider];
+      if (this._provider === "grok" || this._provider === "cursor")
+        this.add_row(usageModeRow(this._settings, this._provider, this._signalIds));
       if (meta.stateDir) {
         const stateRow = new Adw.EntryRow({
           title: _("State directory"),

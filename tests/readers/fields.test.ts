@@ -43,6 +43,10 @@ describe("readers/fields & helpers/reorder", () => {
       "unified_billing",
       "remaining_credits",
       "spend_limit_used",
+      "total_tokens",
+      "reported_cost",
+      "included_spend",
+      "overall_spend",
     ]);
 
     for (const provider of PROVIDER_NAMES) {

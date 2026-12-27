@@ -24,7 +24,7 @@ Android Client shows the same readings on your phone and home screen.
 - Create multiple Monitors for a Provider. Give each one its own name,
   data source where supported, Field order and Visibility.
 - Use the official Codex and Antigravity CLIs, Claude Code status line data,
-  the OpenCode Go Usage API or manual credit readings.
+  the OpenCode Go Usage API or local Grok and Cursor readings.
 - Follow changing usage with a 10-second Refresh interval by default.
   Once readings stabilize, the default interval rises to 120 seconds.
 - Follow the system language or choose another language in Preferences.
@@ -64,8 +64,8 @@ for the differences, including the Google restriction on v0.4.0 through v0.5.0.
 | Codex            | Five-hour and weekly windows, plan and Reset Credits when reported | [Codex App Server](#codex)                     |
 | Claude           | Five-hour and weekly usage and reset times                         | [Claude Code status line](#claude)             |
 | OpenCode Go      | Rolling, weekly and monthly limits, local cost and session count   | [Go API key and local telemetry](#opencode-go) |
-| Grok / SuperGrok | Subscription credits used and remaining, optional reset            | [Manual entry](#grok--supergrok)               |
-| Cursor           | Subscription credits used and remaining, optional reset            | [Manual entry](#cursor)                        |
+| Grok / SuperGrok | Credits, agent tokens, reported costs and team spending            | [Grok usage sources](#grok--supergrok)         |
+| Cursor           | Credits, agent tokens, reported costs and team spending            | [Cursor usage sources](#cursor)                |
 | Google           | Gemini and Claude & GPT five-hour and weekly windows               | [Antigravity CLI](#google-gemini--antigravity) |
 
 ## Requirements
@@ -241,7 +241,10 @@ telemetry. Cost never substitutes for a limit.
 
 ### Grok / SuperGrok
 
-Read your subscription credit usage in Grok Build with `/usage`. Enter the
+Choose [Agent SDK, Enterprise API or CSV / JSON import](USAGE-SOURCES.md)
+for automatic collection or local file monitoring. Manual entry remains the default.
+
+For **Manual**, check Grok Build with `/usage`. Enter the
 **percentage used**, from 0 to 100. This example records 42.5% used.
 
 ```bash
@@ -250,7 +253,10 @@ python3 -I "$HOME/.local/share/gnome-shell/extensions/gnome-provider-limits@fran
 
 ### Cursor
 
-Check your usage in Cursor and enter the percentage of subscription credits
+Choose [Agent SDK, Enterprise API or CSV / JSON import](USAGE-SOURCES.md)
+for telemetry or authorized team usage. SDK costs do not measure credit balances.
+
+For **Manual**, check Cursor and enter the percentage of subscription credits
 used. This example records 25% used.
 
 ```bash
@@ -379,6 +385,7 @@ src/
 ├── constants.ts         # Defaults, provider names, and the GSettings schema ID
 ├── formatters.ts        # Helper functions to format limit fields
 ├── provider-usage.py    # Claude status line and manual credit readings
+├── provider-telemetry.py # Standalone Grok and Cursor collector
 ├── readers/             # Provider-specific readers implementing BaseReader
 │   ├── base.ts
 │   ├── codex.ts
@@ -411,7 +418,8 @@ This project is licensed under the GPL-3.0 license. See [LICENSE](LICENSE) for t
 
 ### Authenticated data flow and local SQLite access
 
-The only direct Provider API request is the OpenCode Go usage check.
+The only direct Provider API request from a Reader is the OpenCode Go usage check.
+The optional [Grok and Cursor collector](USAGE-SOURCES.md) runs separately.
 The official CLIs manage their own sign-ins. See
 [Security and data flow](SECURITY.md) for local file handling and Mobile access.
 

@@ -1,5 +1,5 @@
 import type { ProviderName } from "../constants.js";
-import type { MonitorValues } from "../helpers/monitor-identity.js";
+import type { MonitorValues, UsageMode } from "../helpers/monitor-identity.js";
 import type { FieldDef } from "./fieldTypes.js";
 
 interface ProviderDefaults {
@@ -313,7 +313,16 @@ export const OPENCODE_FIELDS = [
   },
 ] as const satisfies readonly FieldDef[];
 
+const USAGE_TELEMETRY = [
+  { name: "total_tokens", label: "Total tokens", type: "tokens", category: "telemetry" },
+  { name: "reported_cost", label: "Reported cost", type: "cost", category: "telemetry" },
+  { name: "included_spend", label: "Included spend", type: "cost", category: "telemetry" },
+  { name: "overall_spend", label: "Overall spend", type: "cost", category: "telemetry" },
+] as const satisfies readonly FieldDef[];
+
 export const GROK_FIELDS = [
+  ...USAGE_TELEMETRY,
+  { name: "spend_limit_used", label: "On-demand spend", type: "cost", category: "telemetry" },
   {
     name: "used_percent_credits",
     label: "Used % (credits)",
@@ -363,6 +372,7 @@ export const GROK_FIELDS = [
 ] as const satisfies readonly FieldDef[];
 
 export const CURSOR_FIELDS = [
+  ...USAGE_TELEMETRY,
   {
     name: "used_percent_credits",
     label: "Used % (credits)",
@@ -571,8 +581,28 @@ export const PROVIDER_FIELDS = {
 export type FieldName<P extends ProviderName = ProviderName> =
   (typeof PROVIDER_FIELDS)[P][number]["name"];
 
-export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorValues<P> {
+function fieldDefaults(provider: ProviderName, mode: UsageMode) {
+  if ((provider !== "grok" && provider !== "cursor") || mode === "manual")
+    return PROVIDER_DEFAULTS[provider];
+  if (mode === "enterprise")
+    return {
+      statusFields: ["used_percent_credits", "spend_limit_used"],
+      panelFields: [
+        "included_spend",
+        "overall_spend",
+        ...(provider === "cursor" ? ["used_percent_auto", "used_percent_api"] : []),
+        "usage_source",
+      ],
+    };
+  return { statusFields: ["total_tokens"], panelFields: ["reported_cost", "usage_source"] };
+}
+
+export function defaultValuesFor<P extends ProviderName>(
+  provider: P,
+  mode: UsageMode = "manual",
+): MonitorValues<P> {
   const defaults = PROVIDER_DEFAULTS[provider];
+  const fields = fieldDefaults(provider, mode);
   return {
     provider,
     enabled: true,
@@ -583,7 +613,8 @@ export function defaultValuesFor<P extends ProviderName>(provider: P): MonitorVa
     authPath: "",
     cliPath: "",
     stateDir: "",
-    statusFields: [...defaults.statusFields],
-    panelFields: [...defaults.panelFields],
+    usageMode: mode,
+    statusFields: [...fields.statusFields],
+    panelFields: [...fields.panelFields],
   };
 }

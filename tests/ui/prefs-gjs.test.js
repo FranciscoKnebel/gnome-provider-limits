@@ -3,6 +3,7 @@ import GLib from "gi://GLib";
 
 import { SCHEMA_ID } from "../../dist/constants.js";
 import { MonitorStore } from "../../dist/helpers/monitor-store.js";
+import { defaultValuesFor } from "../../dist/readers/fields.js";
 import { assertDeepEqual, assertEqual, assertNotNull } from "../helpers/assert.js";
 import { MockSettings } from "../mocks/mock-settings.js";
 
@@ -316,6 +317,41 @@ export async function run() {
       passed: false,
       error: String(e),
     });
+  }
+
+  for (const provider of ["grok", "cursor"]) {
+    const name = provider + " usage source keeps custom field selections and follows settings";
+    try {
+      const defaults = defaultValuesFor(provider);
+      const settings = new MockSettings({
+        "usage-mode": "manual",
+        "status-fields": defaults.statusFields,
+        "panel-fields": ["plan_type"],
+      });
+      const row = new MonitorExpanderRow(settings, rowOptions(provider, provider, provider));
+      const combo = findWidget(
+        row,
+        (widget) => widget instanceof Adw.ComboRow && widget.get_model()?.get_n_items() === 4,
+      );
+      assertNotNull(combo, "usage source");
+      assertEqual(combo.selected, 0);
+      combo.selected = 1;
+      assertEqual(settings.get_string("usage-mode"), "sdk");
+      assertDeepEqual(settings.get_strv("status-fields"), ["total_tokens"]);
+      assertDeepEqual(settings.get_strv("panel-fields"), ["plan_type"]);
+      combo.selected = 2;
+      assertEqual(settings.get_string("usage-mode"), "enterprise");
+      assertDeepEqual(settings.get_strv("status-fields"), [
+        "used_percent_credits",
+        "spend_limit_used",
+      ]);
+      settings.set_string("usage-mode", "export");
+      assertEqual(combo.selected, 3);
+      row.cleanup();
+      results.push({ name, passed: true });
+    } catch (e) {
+      results.push({ name, passed: false, error: String(e) + " " + e.stack });
+    }
   }
 
   // Test 3b: Visibility combo reflects and writes the monitor setting

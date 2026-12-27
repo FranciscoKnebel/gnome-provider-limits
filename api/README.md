@@ -102,7 +102,8 @@ yields 75 used and 25 remaining. If there is no qualifying percent, `primary`
 is null. A missing paired reset timestamp yields `resetAt: null`.
 
 The Remote API allows only fixed plan names (for example `Plus`), known
-usage sources and two generic diagnostics (`Some fields are unavailable.`
+usage sources (including `Agent SDK`, `Enterprise API` and `CSV / JSON`)
+and two generic diagnostics (`Some fields are unavailable.`
 and `Usage is unavailable.`). Other Provider text, including unrecognized
 plans and extra usage reasons, becomes `<redacted>` in both the value and
 its display text. Health, Field Status and catalog labels remain available.

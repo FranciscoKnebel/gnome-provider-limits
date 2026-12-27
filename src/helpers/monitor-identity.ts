@@ -26,6 +26,7 @@ export const MONITOR_KEYS = [
   "auth-path",
   "cli-path",
   "state-dir",
+  "usage-mode",
   "status-fields",
   "panel-fields",
 ] as const;
@@ -39,6 +40,13 @@ export function isValidMonitorId(value: string): boolean {
 export function monitorPath(id: MonitorId): string {
   if (!isValidMonitorId(id)) throw new Error(`Invalid monitor id: ${id}`);
   return `${MONITOR_BASE_PATH}${id}/`;
+}
+
+export const USAGE_MODES = ["manual", "sdk", "enterprise", "export"] as const;
+export type UsageMode = (typeof USAGE_MODES)[number];
+
+export function usageMode(value: string): UsageMode {
+  return USAGE_MODES.find((mode) => mode === value) ?? "manual";
 }
 
 /** Where a monitor is rendered. Panel-only monitors never occupy status bar space. */
@@ -55,6 +63,7 @@ export interface MonitorValues<P extends ProviderName = ProviderName> {
   readonly authPath: string;
   readonly cliPath: string;
   readonly stateDir: string;
+  readonly usageMode: UsageMode;
   readonly statusFields: readonly string[];
   readonly panelFields: readonly string[];
 }

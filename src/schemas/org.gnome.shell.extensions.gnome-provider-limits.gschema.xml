@@ -375,10 +375,21 @@
       <summary>CLI path</summary>
       <description>Path to the CLI binary for monitors that invoke a CLI. Empty means auto-detect in PATH.</description>
     </key>
+    <key name="usage-mode" type="s">
+      <choices>
+        <choice value="manual"/>
+        <choice value="sdk"/>
+        <choice value="enterprise"/>
+        <choice value="export"/>
+      </choices>
+      <default>'manual'</default>
+      <summary>Usage source for Grok and Cursor</summary>
+      <description>Selects the local reading for this Monitor. Collectors run separately.</description>
+    </key>
     <key name="state-dir" type="s">
       <default>''</default>
       <summary>State directory</summary>
-      <description>Per-monitor local state directory, such as CODEX_HOME or CLAUDE_CONFIG_DIR. Empty uses provider defaults.</description>
+      <description>Per-monitor local state directory, such as CODEX_HOME or a usage file directory. Empty uses provider defaults.</description>
     </key>
     <key name="mobile-visible" type="b">
       <default>true</default>

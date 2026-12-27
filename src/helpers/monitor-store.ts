@@ -4,6 +4,7 @@ import GLib from "gi://GLib";
 import { providerRecord, type ProviderName } from "../constants.js";
 import {
   MONITOR_KEYS,
+  usageMode,
   asMonitorId,
   isValidMonitorId,
   MONITOR_SCHEMA_ID,
@@ -36,6 +37,7 @@ function readValues(settings: Gio.Settings): MonitorValues | null {
     authPath: settings.get_string("auth-path"),
     cliPath: settings.get_string("cli-path"),
     stateDir: settings.get_string("state-dir"),
+    usageMode: usageMode(settings.get_string("usage-mode")),
     statusFields: settings.get_strv("status-fields"),
     panelFields: settings.get_strv("panel-fields"),
   };
@@ -51,6 +53,7 @@ function writeValues(settings: Gio.Settings, values: MonitorValues): void {
   settings.set_string("auth-path", values.authPath);
   settings.set_string("cli-path", values.cliPath);
   settings.set_string("state-dir", values.stateDir);
+  settings.set_string("usage-mode", values.usageMode);
   settings.set_strv("status-fields", [...values.statusFields]);
   settings.set_strv("panel-fields", [...values.panelFields]);
 }

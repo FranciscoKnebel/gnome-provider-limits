@@ -1359,9 +1359,6 @@ msgstr "Sem limites recentes do Claude. Configure a linha de status do Claude Co
 msgid "Codex limits unavailable. Check the CLI and sign in with Codex."
 msgstr "Limites do Codex indisponíveis. Verifique a CLI e entre no Codex."
 
-msgid "No recent manual reading. Update the local usage file."
-msgstr "Sem leitura manual recente. Atualize o arquivo local de uso."
-
 msgid "OpenCode Go limits require a Go API key in PROVIDER_LIMITS_GO_API_KEY and the default state directory."
 msgstr "Os limites do OpenCode Go exigem uma chave de API do Go em PROVIDER_LIMITS_GO_API_KEY e o diretório de estado padrão."
 
@@ -1374,5 +1371,32 @@ msgstr "Diretório de claude-usage.json gerado pela linha de status do Claude Co
 msgid "Leave empty to use PROVIDER_LIMITS_GO_API_KEY. Custom directories provide local telemetry only."
 msgstr "Deixe vazio para usar PROVIDER_LIMITS_GO_API_KEY. Diretórios personalizados fornecem apenas telemetria local."
 
-msgid "Manual readings only. Select the directory used by provider-usage.py."
-msgstr "Apenas leituras manuais. Selecione o diretório usado por provider-usage.py."
+msgid "No recent reading. Check the selected usage source and directory."
+msgstr "Sem leitura recente. Verifique a fonte de uso selecionada e o diretório."
+
+msgid "Total tokens"
+msgstr "Total de tokens"
+
+msgid "Reported cost"
+msgstr "Custo informado"
+
+msgid "Included spend"
+msgstr "Gasto incluído"
+
+msgid "Overall spend"
+msgstr "Gasto total"
+
+msgid "Use the same directory as provider-telemetry.py for SDK, Enterprise or file import."
+msgstr "Para SDK, Enterprise ou importação de arquivos, use o mesmo diretório de provider-telemetry.py."
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Agent SDK"
+msgstr "SDK do agente"
+
+msgid "Enterprise API"
+msgstr "API Enterprise"
+
+msgid "CSV / JSON import"
+msgstr "Importação CSV / JSON"

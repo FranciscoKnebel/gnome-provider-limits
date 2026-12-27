@@ -1354,9 +1354,6 @@ msgstr ""
 msgid "Codex limits unavailable. Check the CLI and sign in with Codex."
 msgstr ""
 
-msgid "No recent manual reading. Update the local usage file."
-msgstr ""
-
 msgid "OpenCode Go limits require a Go API key in PROVIDER_LIMITS_GO_API_KEY and the default state directory."
 msgstr ""
 
@@ -1369,5 +1366,32 @@ msgstr ""
 msgid "Leave empty to use PROVIDER_LIMITS_GO_API_KEY. Custom directories provide local telemetry only."
 msgstr ""
 
-msgid "Manual readings only. Select the directory used by provider-usage.py."
+msgid "No recent reading. Check the selected usage source and directory."
+msgstr ""
+
+msgid "Total tokens"
+msgstr ""
+
+msgid "Reported cost"
+msgstr ""
+
+msgid "Included spend"
+msgstr ""
+
+msgid "Overall spend"
+msgstr ""
+
+msgid "Use the same directory as provider-telemetry.py for SDK, Enterprise or file import."
+msgstr ""
+
+msgid "Manual"
+msgstr ""
+
+msgid "Agent SDK"
+msgstr ""
+
+msgid "Enterprise API"
+msgstr ""
+
+msgid "CSV / JSON import"
 msgstr ""

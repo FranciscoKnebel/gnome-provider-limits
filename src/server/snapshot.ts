@@ -218,6 +218,9 @@ const allowedText = new Map<string, ReadonlySet<string>>([
     new Set([
       "opencode.ai usage API",
       "local disk",
+      "Agent SDK",
+      "Enterprise API",
+      "CSV / JSON",
       "cli-chat-proxy.grok.com",
       "api2.cursor.sh",
       "agy usage",

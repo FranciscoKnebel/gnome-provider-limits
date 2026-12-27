@@ -1,6 +1,7 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
+import { usageMode } from "../helpers/monitor-identity.js";
 import { monitorStateDir } from "../helpers/monitor-source.js";
 import { type FieldResult, LAST_GOOD_MAX_AGE_MS, type ReaderResult, ReaderStatus } from "./base.js";
 import { ScopedReader } from "./scoped.js";
@@ -41,16 +42,19 @@ export abstract class LocalUsageReader<P extends LocalProvider> extends ScopedRe
 
   read(): Promise<ReaderResult> {
     const provider = this.providerName;
-    const paths = [provider === "claude" ? "status-line" : "manual"];
+    const mode = provider === "claude" ? "status-line" : usageMode(this.monitor.usageMode);
+    const paths = [mode];
+    const suffix = mode === "status-line" || mode === "manual" ? "usage" : mode;
     return this._runRead(paths, async (cancellable) => {
       const dir =
         monitorStateDir(this.monitor, GLib.get_home_dir()) ||
         GLib.build_filenamev([GLib.get_user_runtime_dir(), "gnome-provider-limits"]);
-      const path = GLib.build_filenamev([dir, provider + "-usage.json"]);
+      const path = GLib.build_filenamev([dir, provider + "-" + suffix + ".json"]);
       const raw = await readFile(path, cancellable).catch(() => null);
       this._assertActive(cancellable);
       const now = Date.now();
-      const maxAge = provider === "claude" ? LAST_GOOD_MAX_AGE_MS : 24 * 3600 * 1000;
+      const maxAge =
+        mode === "manual" || mode === "export" ? 24 * 3600 * 1000 : LAST_GOOD_MAX_AGE_MS;
       if (
         typeof raw === "object" &&
         raw !== null &&

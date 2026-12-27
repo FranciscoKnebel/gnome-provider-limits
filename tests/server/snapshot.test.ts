@@ -432,6 +432,28 @@ describe("Remote API snapshot", () => {
     );
   });
 
+  it("exposes only known source names and never infers a quota from telemetry", () => {
+    for (const label of ["Agent SDK", "Enterprise API", "CSV / JSON", "private"]) {
+      const config = monitor("cursor", {
+        statusFields: ["total_tokens"],
+        panelFields: ["usage_source", "reported_cost"],
+      });
+      const snapshot = detail(
+        config,
+        result("cursor", [
+          field("total_tokens", 123),
+          field("usage_source", label),
+          field("reported_cost", 0.5),
+        ]),
+      );
+      expect(snapshot?.primary).toBeNull();
+      expect(snapshot?.fields.find((f) => f.name === "usage_source")?.value).toBe(
+        label === "private" ? "<redacted>" : label,
+      );
+      expect(snapshot?.fields.find((f) => f.name === "total_tokens")?.value).toBe(123);
+    }
+  });
+
   it("projects normalized fixture data from all six Providers", () => {
     const codex = parseCodexLimits(providerFixture("codex-app-server"))?.primary;
     const claude = parseClaudeStatusLine(providerFixture("claude-status-line"), 0)?.session;
