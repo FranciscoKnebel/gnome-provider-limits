@@ -40,13 +40,25 @@ function asDbRow(row: Record<string, unknown> | null): OpenCodeDbRow | null {
   };
 }
 
+export interface GoApiPause {
+  until: number;
+  status: number;
+}
+
+function pauseMessage(status: number): string {
+  if (status === 429)
+    return _("OpenCode Go request limit reached (HTTP 429). Waiting before retrying.");
+  return _("OpenCode Go rejected the API key (HTTP %s).").replace("%s", String(status));
+}
+
 export class OpenCodeReader extends ScopedReader<"opencode"> {
   private _recent: ReaderResult | null = null;
   private _nextRead = 0;
-  private _retryAfter = 0;
-  private _blockedStatus: number | null = null;
 
-  constructor(monitor: MonitorConfig<"opencode">) {
+  constructor(
+    monitor: MonitorConfig<"opencode">,
+    private readonly pause: GoApiPause = { until: 0, status: 0 },
+  ) {
     super(monitor, "OpenCode");
   }
 
@@ -58,10 +70,11 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
 
     return this._runRead(pathsTried, async (cancellable) => {
       const now = GLib.get_monotonic_time();
-      if (this._recent && !options?.force && now < this._nextRead) return this._recent;
-      if (now >= this._retryAfter) this._blockedStatus = null;
+      const localOnly = !!monitorStateDir(this.monitor, GLib.get_home_dir());
+      const paused = !localOnly && now < this.pause.until;
+      if (!paused && this._recent && !options?.force && now < this._nextRead) return this._recent;
       const [usageOutcome, telemetryOutcome] = await Promise.allSettled([
-        this._blockedStatus ? Promise.resolve(null) : this._readUsage(cancellable),
+        paused ? Promise.resolve(null) : this._readUsage(cancellable),
         this._readDiskTelemetry(cancellable),
       ]);
       this._assertActive(cancellable);
@@ -74,12 +87,6 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
         usage = usageOutcome.value;
       } else {
         const error: unknown = usageOutcome.reason;
-        if (error instanceof TokenError || error instanceof RateLimitError)
-          this._blockedStatus = error.statusCode;
-        if (error instanceof TokenError) this._retryAfter = Infinity;
-        if (error instanceof RateLimitError)
-          this._retryAfter =
-            GLib.get_monotonic_time() + Math.max(300, error.retryAfterSeconds ?? 0) * 1_000_000;
         failures.push({ source: "usage-api", reason: error });
         logWarn("opencode usage-api failed", usageOutcome.reason);
       }
@@ -91,12 +98,14 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
         logWarn("opencode disk read failed", telemetryOutcome.reason);
       }
 
-      const lastError = this._blockedStatus
-        ? `usage-api: HTTP ${this._blockedStatus}`
+      const finished = GLib.get_monotonic_time();
+      const blocked = !localOnly && finished < this.pause.until && !usage;
+      const lastError = blocked
+        ? pauseMessage(this.pause.status)
         : !usage && !failures.length
           ? unavailable
           : openCodePartialError(usage !== null, telemetry !== null, failures);
-      this._nextRead = GLib.get_monotonic_time() + 300 * 1_000_000;
+      this._nextRead = blocked ? this.pause.until : finished + 300 * 1_000_000;
       this._recent =
         usage || telemetry
           ? this._finalizeResult(
@@ -104,7 +113,7 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
               pathsTried,
               unavailable,
             )
-          : this._blockedStatus
+          : blocked
             ? this._errorResult(lastError ?? unavailable, pathsTried)
             : this._lastGoodOrError(lastError ?? unavailable, pathsTried);
       return this._recent;
@@ -124,13 +133,28 @@ export class OpenCodeReader extends ScopedReader<"opencode"> {
     const key = GLib.getenv("PROVIDER_LIMITS_GO_API_KEY")?.trim();
     if (!key || /\s/.test(key)) return null;
     this._assertActive(cancellable);
-    const payload = await this._getHttp().getJson(OPENCODE_USAGE_URL, {
-      headers: { Authorization: `Bearer ${key}` },
-      cancellable,
-      noRedirect: true,
-      retries: 0,
-    });
-    return normalizeOpenCodeUsagePayload(payload);
+    try {
+      const payload = await this._getHttp().getJson(OPENCODE_USAGE_URL, {
+        headers: { Authorization: `Bearer ${key}` },
+        cancellable,
+        noRedirect: true,
+        retries: 0,
+      });
+      return normalizeOpenCodeUsagePayload(payload);
+    } catch (error) {
+      // Another Refresh may start while this read is still waiting for SQLite.
+      if (error instanceof TokenError || error instanceof RateLimitError) {
+        const until =
+          error instanceof TokenError
+            ? Infinity
+            : GLib.get_monotonic_time() + Math.max(300, error.retryAfterSeconds ?? 0) * 1_000_000;
+        if (until > this.pause.until) {
+          this.pause.status = error.statusCode;
+          this.pause.until = until;
+        }
+      }
+      throw error;
+    }
   }
 
   private async _readDiskTelemetry(

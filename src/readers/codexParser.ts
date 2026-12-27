@@ -8,7 +8,7 @@ interface CodexWindow {
 
 export interface CodexLimits {
   primary: CodexWindow | null;
-  secondary: CodexWindow | null;
+  secondary: CodexWindow | null | undefined;
   planType: string | null;
   limitReached: boolean | null;
   available: number | null;
@@ -54,7 +54,7 @@ export function parseCodexLimits(result: unknown): CodexLimits | null {
   const reached = limits.rateLimitReachedType;
   return {
     primary: parseWindow(limits.primary),
-    secondary: parseWindow(limits.secondary),
+    secondary: limits.secondary === null ? null : (parseWindow(limits.secondary) ?? undefined),
     planType: coerceText(limits.planType),
     limitReached: reached === null ? false : coerceText(reached) ? true : null,
     available,

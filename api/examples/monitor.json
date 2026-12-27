@@ -20,7 +20,7 @@
     "lastError": null,
     "primary": {
       "field": "used_percent_primary",
-      "label": "Used % (5h window)",
+      "label": "Used % (primary)",
       "usedPercent": 42.5,
       "remainingPercent": 57.5,
       "resetAt": 1764960030000,
@@ -31,7 +31,7 @@
     "fields": [
       {
         "name": "used_percent_primary",
-        "label": "Used % (5h window)",
+        "label": "Used % (primary)",
         "type": "percent",
         "category": "limit",
         "valueKind": "used",
@@ -44,7 +44,7 @@
       },
       {
         "name": "reset_at_primary",
-        "label": "Reset at (5h window)",
+        "label": "Reset at (primary)",
         "type": "timestamp",
         "category": "limit",
         "valueKind": null,

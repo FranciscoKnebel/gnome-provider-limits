@@ -93,7 +93,7 @@ export const PROVIDER_DEFAULTS: Record<ProviderName, ProviderDefaults> = {
 export const CODEX_FIELDS = [
   {
     name: "used_percent_primary",
-    label: "Used % (5h window)",
+    label: "Used % (primary)",
     type: "percent",
     valueKind: "used",
     category: "limit",
@@ -101,7 +101,7 @@ export const CODEX_FIELDS = [
   },
   {
     name: "remaining_percent_primary",
-    label: "Remaining % (5h window)",
+    label: "Remaining % (primary)",
     type: "percent",
     valueKind: "remaining",
     category: "limit",
@@ -109,13 +109,13 @@ export const CODEX_FIELDS = [
   },
   {
     name: "reset_at_primary",
-    label: "Reset at (5h window)",
+    label: "Reset at (primary)",
     type: "timestamp",
     category: "limit",
   },
   {
     name: "used_percent_secondary",
-    label: "Used % (weekly)",
+    label: "Used % (secondary)",
     type: "percent",
     valueKind: "used",
     category: "limit",
@@ -123,7 +123,7 @@ export const CODEX_FIELDS = [
   },
   {
     name: "remaining_percent_secondary",
-    label: "Remaining % (weekly)",
+    label: "Remaining % (secondary)",
     type: "percent",
     valueKind: "remaining",
     category: "limit",
@@ -131,19 +131,19 @@ export const CODEX_FIELDS = [
   },
   {
     name: "reset_at_secondary",
-    label: "Reset at (weekly)",
+    label: "Reset at (secondary)",
     type: "timestamp",
     category: "limit",
   },
   {
     name: "window_minutes_primary",
-    label: "Window (5h)",
+    label: "Primary window (min)",
     type: "count",
     category: "limit",
   },
   {
     name: "window_minutes_secondary",
-    label: "Window (weekly)",
+    label: "Secondary window (min)",
     type: "count",
     category: "limit",
   },

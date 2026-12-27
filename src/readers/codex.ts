@@ -58,10 +58,13 @@ export class CodexReader extends ScopedReader<"codex"> {
         remaining: `remaining_percent_${id}`,
         reset: `reset_at_${id}`,
       } as const;
-      if (weeklyOnly && id === "primary") {
+      if (
+        (weeklyOnly && id === "primary") ||
+        (id === "secondary" && window === null && limits.primary?.usedPercent != null)
+      ) {
         fields.push(
           ...this._makeAbsentWindowFields(names, FieldStatus.NOT_APPLICABLE),
-          this._makeField("window_minutes_primary", null, FieldStatus.NOT_APPLICABLE),
+          this._makeField(`window_minutes_${id}`, null, FieldStatus.NOT_APPLICABLE),
         );
         continue;
       }
