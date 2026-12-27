@@ -228,6 +228,25 @@ describe("Fork 1 Quick Settings cards & progress bars view-model", () => {
     });
   });
 
+  it("translates known collector names without changing the Remote API text", () => {
+    for (const source of ["Agent SDK", "Enterprise API", "CSV / JSON"]) {
+      const result: ReaderResult = {
+        provider: "grok",
+        status: ReaderStatus.OK,
+        fromCache: false,
+        lastUpdated: 1_700_000_000_000,
+        fields: [{ name: "usage_source", value: source, status: FieldStatus.OK }],
+      };
+      const [view] = deriveFieldViews(GROK_FIELDS, result, ["usage_source"], {
+        zone: "panel",
+        locale: "pt-BR",
+        t: (text) => "tr-" + text,
+      });
+      expect(view.valueText).toBe(source === "CSV / JSON" ? source : "tr-" + source);
+      expect(result.fields[0].value).toBe(source);
+    }
+  });
+
   describe("remaining percent view derivation", () => {
     it("keeps fillPercent equal to remaining % while urgency tone is inverted", () => {
       const result: ReaderResult = {

@@ -96,8 +96,8 @@ Provider, assembled into `PROVIDER_FIELDS` and distilled at the type level into
 `FieldName`. Each entry carries name, label, type, category (limit or
 telemetry), an optional `valueKind` (`used` or `remaining`, for percent fields)
 and an optional `resetField` pairing. The default zone is not part
-of it: `PROVIDER_DEFAULTS` in `src/readers/fields.ts` is the single source of
-truth for default display names and default field zones. It seeds new Monitors
+of it. `defaultValuesFor` in `src/readers/fields.ts` combines Provider defaults
+with the selected Usage source to determine display names and default zones. It seeds new Monitors
 and backs the "Reset defaults" action in preferences. The legacy GSettings
 arrays mirror it for downgrade compatibility.
 _Avoid_: Field registry, default zone metadata, duplicate field list.
@@ -125,7 +125,7 @@ performs one explicit primitive conversion per renderer. `coerceTimestamp`
 validates timestamps in milliseconds, the canonical unit used by Readers and
 renderers. Readers convert provider-specific units before publishing Fields.
 `coercePercent` validates the 0 to 100 range at the boundary. Cursor and Grok
-cap provider-reported usage at 100 when it exceeds the limit.
+reject percentages outside that range.
 Renderers trust `FieldStatus.OK` instead of re-validating. The epoch helper
 (`epochMilliseconds`) lives in `src/readers/providerNumbers.ts`; widget geometry
 clamps live in `src/ui/fieldRows.ts`. Neither is part of this contract.
@@ -212,14 +212,23 @@ with a Go API key supplied in `PROVIDER_LIMITS_GO_API_KEY`. It reports rolling,
 weekly and monthly limits. A custom State directory supplies only telemetry.
 _Avoid_: Console scraping, Codex usage API, local spend estimate.
 
+**Usage source**:
+The local reading selected per Grok or Cursor Monitor. Manual is the default.
+Agent SDK and Enterprise API use a separate user-run collector. CSV / JSON
+import watches a user-selected export. The Reader opens only the matching
+file and never starts collection or falls back to another source.
+_Avoid_: Login method, authentication file.
+
 **Grok Subscription Credits**:
-Subscription credit usage entered manually from Grok Build. The Monitor
-displays the used and remaining percentages and an optional reset.
+Subscription credit usage supplied manually from Grok Build or explicitly
+reported as an included percentage by the Enterprise API. Manual entries
+can include a reset.
 _Avoid_: Chat message quota, xAI API balance.
 
 **Cursor Subscription Credits**:
-Subscription credit usage entered manually from Cursor. The Monitor displays
-the used and remaining percentages and an optional reset.
+Subscription credit usage supplied manually from Cursor or explicitly
+reported as an included percentage by the Enterprise API. Auto and API
+pool usage can be available separately.
 _Avoid_: Chat message quota, completion count.
 
 **Google Subscription Quota**:
@@ -237,9 +246,9 @@ discards values from the preceding Refresh.
 _Avoid_: Google Cloud billing, Vertex AI pay-as-you-go spend, service-account keys.
 
 **Telemetry Field**:
-A field that expresses usage already performed, with no reference to a ceiling
-, e.g. `totalCost`, `lastTotalInputTokens`, `sessionsCount`. Cannot be
-presented as "remaining" or "percentage of limit".
+A Field that expresses usage already performed, such as `total_tokens`,
+`reported_cost` or `included_spend`. Token counts and costs do not imply
+a percentage of subscription credits or a reset date.
 _Avoid_: Usage metric, statistic.
 
 **Monitor Display Model**:

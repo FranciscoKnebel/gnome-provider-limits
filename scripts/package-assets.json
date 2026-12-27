@@ -2,6 +2,7 @@
   "resetDirectories": ["dist/icons", "dist/po", "dist/schemas", "dist/src"],
   "createDirectories": ["dist/schemas"],
   "copy": [
+    { "source": "src/provider-telemetry.py", "destination": "dist/provider-telemetry.py" },
     {
       "source": "src/provider-usage.py",
       "destination": "dist/provider-usage.py"

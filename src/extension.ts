@@ -25,7 +25,14 @@ import { viewContextFor } from "./ui/viewContext.js";
 
 const MIN_REFRESH_INDICATOR_MS = 2000;
 const RENDER_DEBOUNCE_MS = 150;
-const READER_REBUILD_KEYS = new Set(["provider", "auth-path", "cli-path", "state-dir", "enabled"]);
+const READER_REBUILD_KEYS = new Set([
+  "provider",
+  "auth-path",
+  "cli-path",
+  "state-dir",
+  "usage-mode",
+  "enabled",
+]);
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected provider: ${String(value)}`);

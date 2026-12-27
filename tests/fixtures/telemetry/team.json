@@ -1,0 +1,16 @@
+{
+  "teamMemberSpend": [
+    {
+      "email": "member@example.invalid",
+      "userId": "private",
+      "role": "member",
+      "includedPercentUsed": 62.5,
+      "autoPercentUsed": 38,
+      "apiPercentUsed": 74,
+      "spendCents": 135.5,
+      "includedSpendCents": 800
+    }
+  ],
+  "totalMembers": 1,
+  "totalPages": 1
+}

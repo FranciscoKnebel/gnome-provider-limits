@@ -11,7 +11,7 @@ which features you may use. Disable any Monitor whose use is not authorized.
 **Use a build that contains the [local helper](src/provider-usage.py) and
 the Readers described here.** See [setup and migration](README.md#provider-dependencies).
 In Preferences, Claude should offer a status line directory, and Grok and
-Cursor should describe manual readings. No Monitor should ask for a login file.
+Cursor should offer a Usage source menu. No Monitor should ask for a login file.
 
 - The [v0.5.0 ZIP](https://github.com/FranciscoKnebel/gnome-provider-limits/releases/tag/v0.5.0)
   predates these changes. Keep the extension disabled on that build.
@@ -20,7 +20,7 @@ Cursor should describe manual readings. No Monitor should ask for a login file.
   had already switched Google to its CLI, but could still reuse saved logins
   for the other five Providers. Checking the version number or the Google
   setting alone cannot identify this update.
-- In this checkout, the only direct Provider HTTP request is an optional
+- The only direct Provider HTTP request from a Reader is an optional
   OpenCode Go usage check. The official CLIs handle Codex and Google access.
   Claude, Grok and Cursor read local usage files only. No Reader sends prompts,
   changes plans, redeems credits or switches accounts to bypass a limit.
@@ -124,20 +124,42 @@ which prohibits “unauthorized automated or non-human means” of access.
 Grok Build documents [`/usage`](https://docs.grok.com/build/modes-and-commands)
 for checking credits. We found no corresponding permission for third-party
 polling of the CLI billing endpoints. The [Grok Reader](src/readers/grok.ts)
-displays a manual reading. It never invokes Grok Build or connects to Grok.
+reads the selected local file. It never invokes Grok Build or connects to Grok.
 
 ## Cursor
 
 [Cursor's Terms §1.5(viii)](https://cursor.com/terms-of-service) restrict
 data extraction. Its [Acceptable Use Policy](https://cursor.com/acceptable-use-policy)
 prohibits “Accessing the Service through automated or non-human means”.
-The [Cursor Reader](src/readers/cursor.ts) displays a manual reading. It
+The [Cursor Reader](src/readers/cursor.ts) reads the selected local file. It
 never contacts the dashboard service, exchanges keys, reads a login file
 or searches the keyring.
 
 Where applicable, the [X Subscription consumer terms §3](https://spacexsi.com/legal/x-subscription-terms-of-service#3-using-our-service)
-also restrict data extraction. Enter readings manually. Do not connect
-the local helper to a dashboard scraper or automated login.
+also restrict data extraction. Keep dashboard logins and browser automation
+out of all collection modes.
+
+## Optional Grok and Cursor collectors
+
+The [standalone collector](src/provider-telemetry.py) uses the same
+[documented Grok Build APIs](https://cursor.com/docs/api) for both Monitor
+types. Use these modes only where your API access and agreement permit them.
+
+- The [Agent SDK](https://docs.grok.com/build/agents-window/sdk/typescript)
+  documents `Agent.getUsage` for a specific agent. Access for local agents
+  depends on account eligibility. These totals do not represent an individual
+  plan's credit balance.
+- The [Enterprise Admin API](https://cursor.com/docs/account/teams/admin-api)
+  explicitly supports programmatic access to team spending. The collector
+  requests the current billing cycle for one member with `POST /teams/spend`.
+  It never falls back to a dashboard or session token.
+- File import reads only an explicitly selected user export. There is no
+  polling of personal billing endpoints. Use manual entry when your plan
+  lacks a supported export or API.
+
+See [setup and limits](USAGE-SOURCES.md) for the access requirements and
+[offline collector tests](tests/readers/provider_telemetry_test.py) for the
+simulated SDK and API contracts.
 
 ## Verification
 

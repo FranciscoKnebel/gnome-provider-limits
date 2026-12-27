@@ -1,0 +1,5 @@
+{
+  "usage": { "totalTokens": 8301 },
+  "cost": { "chargedCents": 12.5, "rawCostCents": 20 },
+  "runs": [{ "runId": "private", "usage": { "totalTokens": 7001 } }]
+}

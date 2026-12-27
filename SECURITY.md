@@ -42,6 +42,23 @@ kernels that cannot install the filter fail closed for SQLite reads. This does
 not disable first-party API reads. HTTP destruction cancels active requests and
 backoff; a destroyed Reader cannot initiate subsequent requests.
 
+## Grok and Cursor collector
+
+[Usage sources](USAGE-SOURCES.md) documents an optional user-run process.
+The extension never starts this process. Keep its environment separate from
+GNOME Shell. SDK mode loads the official SDK from a project you select and
+passes the agent ID and SDK key to Node. Only use a trusted installation.
+Enterprise mode sends a Basic API key and the selected member email over
+HTTPS only to `api.cursor.com/teams/spend`. Redirects, retries and ambiguous
+member matches are rejected. Import mode only reads a user-supplied file.
+
+The collector retains only numeric usage, Provider, source and recording
+time in a mode 0600 file. It excludes raw rows, keys, email addresses,
+agent IDs and SDK error output. The source export may contain private
+information. Protect it separately. Do not share a State directory across
+accounts. Review Mobile Visibility before sharing spend or token counts.
+Stopping a Monitor does not stop a separately running collector.
+
 ## Mobile Remote API
 
 The Mobile server is off by default. Enabling it with the default **This
