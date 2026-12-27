@@ -86,7 +86,13 @@ export function deriveFieldViews(
         ? (field?.error ?? result.lastError ?? "Provider error")
         : undefined;
     const labelText = tr(def.label);
-    const valueText = hasValue ? formatField({ type: def.type, value, zone, locale, t: tr }) : "—";
+    const displayValue =
+      name === "usage_source" && (value === "Agent SDK" || value === "Enterprise API")
+        ? tr(value)
+        : value;
+    const valueText = hasValue
+      ? formatField({ type: def.type, value: displayValue, zone, locale, t: tr })
+      : "—";
 
     views.push({
       name,
