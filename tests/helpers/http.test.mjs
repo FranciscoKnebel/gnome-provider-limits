@@ -72,23 +72,24 @@ test("HTTP refuses an expired initial budget, long Retry-After, and late backoff
   }
 });
 
-test("HTTP error construction through actual Codex Reader logging excludes provider prose and payload", async (t) => {
-  const { HttpClient, HttpError, TokenError } = httpHarness();
+test("HTTP error construction through actual OpenCode Reader logging excludes provider prose and payload", async (t) => {
+  const { HttpClient, RateLimitError, TokenError } = httpHarness();
   const output = [];
   t.mock.method(console, "warn", (...args) => output.push(args));
-  const { ScopedReader } = load("src/readers/scoped.ts", {
+  const { OpenCodeReader } = load("src/readers/opencode.ts", {
     Gio: gio,
-    BaseReader: StubClass,
+    RateLimitError,
+    TokenError,
+    GLib: {
+      get_monotonic_time: () => 0,
+      getenv: () => "synthetic",
+      get_home_dir: () => "/synthetic",
+    },
+    _: (s) => s,
     HttpClient,
   });
-  const { CodexReader: K } = load("src/readers/codex.ts", {
-    CODEX_FIELDS: [],
-    Gio: gio,
-    ScopedReader,
-    HttpError,
-    TokenError,
-  });
-  const reader = new K();
+  const reader = new OpenCodeReader({ provider: "opencode", stateDir: "" });
+  reader._readDiskTelemetry = async () => null;
   const client = new HttpClient({ abort() {} });
   reader._http = {
     getJson: async () => {
@@ -98,7 +99,7 @@ test("HTTP error construction through actual Codex Reader logging excludes provi
       });
     },
   };
-  assert.equal(await reader._fetchUsage("synthetic-not-a-real-token", new gio.Cancellable()), null);
+  assert.equal((await reader.read()).status, "error");
   const captured = JSON.stringify(output);
   assert.match(captured, /TokenError/);
   assert.match(captured, /403/);

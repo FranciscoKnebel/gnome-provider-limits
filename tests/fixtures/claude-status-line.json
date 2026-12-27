@@ -1,0 +1,6 @@
+{
+  "rate_limits": {
+    "five_hour": { "used_percentage": 25, "resets_at": 4070912400 },
+    "seven_day": { "used_percentage": 60, "resets_at": 4071427200 }
+  }
+}

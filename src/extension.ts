@@ -17,7 +17,7 @@ import { CursorReader } from "./readers/cursor.js";
 import { PROVIDER_FIELDS } from "./readers/fields.js";
 import { GoogleQuotaSources, GoogleReader } from "./readers/google.js";
 import { GrokReader } from "./readers/grok.js";
-import { OpenCodeReader } from "./readers/opencode.js";
+import { type GoApiPause, OpenCodeReader } from "./readers/opencode.js";
 import { RemoteApiController } from "./server/controller.js";
 import type { SnapshotSource } from "./server/snapshot.js";
 import { ProviderLimitsIndicator } from "./ui/indicator.js";
@@ -49,6 +49,7 @@ export const MonitorSession =
       private readonly _extension: Extension,
       private readonly _settings: Gio.Settings,
       private readonly _googleQuotaSources: GoogleQuotaSources,
+      private readonly _goPause: GoApiPause,
     ) {
       this._store = new MonitorStore(_settings, _extension.path);
     }
@@ -177,11 +178,11 @@ export const MonitorSession =
     private _createReader(monitor: AnyMonitorConfig): BaseReader {
       switch (monitor.provider) {
         case "codex":
-          return new CodexReader(monitor);
+          return new CodexReader(monitor, this._extension.metadata["version-name"]);
         case "claude":
           return new ClaudeReader(monitor);
         case "opencode":
-          return new OpenCodeReader(monitor);
+          return new OpenCodeReader(monitor, this._goPause);
         case "grok":
           return new GrokReader(monitor);
         case "cursor":
@@ -344,6 +345,7 @@ export const MonitorSession =
 
 export default class ProviderLimitsExtension extends Extension {
   private readonly _googleQuotaSources = new GoogleQuotaSources();
+  private readonly _goPause: GoApiPause = { until: 0, status: 0 };
   private _session: InstanceType<typeof MonitorSession> | null = null;
   private _settings: Gio.Settings | null = null;
   private _mobileController: RemoteApiController | null = null;
@@ -374,7 +376,7 @@ export default class ProviderLimitsExtension extends Extension {
       if (generation !== this._enableGeneration || this._settings !== settings) return;
       settings.disconnect(this._startupLanguageChangedId);
       this._startupLanguageChangedId = 0;
-      this._session = new MonitorSession(this, settings, this._googleQuotaSources);
+      this._session = new MonitorSession(this, settings, this._googleQuotaSources, this._goPause);
       this._session.start();
       mobileController.start();
     };

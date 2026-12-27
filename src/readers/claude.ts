@@ -1,248 +1,35 @@
-import Gio from "gi://Gio";
-import GLib from "gi://GLib";
-
-import { HttpError, TokenError } from "../helpers/http.js";
-import { logWarn } from "../helpers/log.js";
+import { gettext as _ } from "../helpers/gettext.js";
 import type { MonitorConfig } from "../helpers/monitor-identity.js";
-import { monitorEnv } from "../helpers/monitor-source.js";
-import { resolveClaudeConfigDir } from "../helpers/paths.js";
-import { runSubprocess } from "../helpers/subprocess.js";
-import type { FieldResult, ReadOptions, ReaderResult } from "./base.js";
-import { FieldStatus } from "./base.js";
-import {
-  type ClaudeUsagePayload,
-  normalizeClaudeUsagePayload,
-  parseClaudeCliOutput,
-} from "./claudeParser.js";
-import {
-  type ClaudeAuth,
-  isCredentialExpired,
-  nextCliFailureAt,
-  parseClaudeCredentials,
-  shouldProbeCli,
-} from "./claudeProbe.js";
-import { ScopedReader } from "./scoped.js";
+import { type FieldResult, FieldStatus } from "./base.js";
+import { parseClaudeStatusLine } from "./claudeParser.js";
+import { LocalUsageReader } from "./localUsage.js";
 
-const CLAUDE_ALL_PATHS_FAILED = "Claude: all paths failed. Run `claude` to refresh credentials.";
-const CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
-const CLI_PROBE_TIMEOUT_SECONDS = 15;
-
-Gio._promisify(Gio.File.prototype, "load_contents_async", "load_contents_finish");
-
-export class ClaudeReader extends ScopedReader<"claude"> {
-  private _lastCliFailureAt: number | null = null;
-
+export class ClaudeReader extends LocalUsageReader<"claude"> {
   constructor(monitor: MonitorConfig<"claude">) {
     super(monitor, "Claude");
   }
 
-  read(options?: ReadOptions): Promise<ReaderResult> {
-    return this._readWithFallback(
-      [
-        { name: "oauth-api", read: (cancellable) => this._readFromOauth(cancellable) },
-        {
-          name: "cli-pty",
-          eligible: () =>
-            shouldProbeCli({
-              now: Date.now(),
-              lastFailureAt: this._lastCliFailureAt,
-              force: options?.force ?? false,
-            }),
-          read: (cancellable) => this._probeCli(cancellable),
-        },
-      ],
-      (payload, pathsTried) => this._parsePayload(payload, pathsTried),
-      CLAUDE_ALL_PATHS_FAILED,
-    );
+  protected unavailable(): string {
+    return _("No recent Claude limits. Configure the Claude Code status line.");
   }
 
-  private async _readFromOauth(cancellable: Gio.Cancellable): Promise<ClaudeUsagePayload | null> {
-    const auth = await this._readAuthToken(cancellable);
-    this._assertActive(cancellable);
-    if (!auth || isCredentialExpired(auth.expiresAtMs, Date.now())) return null;
-    return this._fetchUsage(auth.token, cancellable);
-  }
-
-  private async _probeCli(cancellable: Gio.Cancellable): Promise<ClaudeUsagePayload | null> {
-    let payload: ClaudeUsagePayload | null = null;
-    try {
-      payload = await this._readFromCli(cancellable);
-      return payload;
-    } finally {
-      this._lastCliFailureAt = nextCliFailureAt({
-        payload,
-        cancelled: cancellable.is_cancelled(),
-        now: Date.now(),
-        previous: this._lastCliFailureAt,
-      });
-    }
-  }
-
-  private _credentialsPath(): string {
-    const home = GLib.get_home_dir();
-    const env = monitorEnv(
-      this.monitor,
-      { CLAUDE_CONFIG_DIR: GLib.getenv("CLAUDE_CONFIG_DIR") },
-      home,
-    );
-    return GLib.build_filenamev([resolveClaudeConfigDir(env, home), ".credentials.json"]);
-  }
-
-  private async _readAuthToken(cancellable: Gio.Cancellable): Promise<ClaudeAuth | null> {
-    const file = Gio.File.new_for_path(this._credentialsPath());
-    const [contents] = await file.load_contents_async(cancellable);
-    const text = new TextDecoder().decode(contents);
-    const creds = JSON.parse(text) as unknown;
-    return parseClaudeCredentials(creds);
-  }
-
-  private async _fetchUsage(
-    token: string,
-    cancellable: Gio.Cancellable,
-  ): Promise<ClaudeUsagePayload | null> {
-    const http = this._getHttp();
-
-    try {
-      const payload = await http.getJson(CLAUDE_USAGE_URL, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "anthropic-beta": "oauth-2025-04-20",
-        },
-        cancellable,
-        noRedirect: true,
-      });
-      return normalizeClaudeUsagePayload(payload);
-    } catch (error) {
-      if (error instanceof TokenError) {
-        logWarn("claude oauth token rejected", error);
-        return null;
-      }
-      if (error instanceof HttpError) {
-        logWarn(`claude oauth http ${error.statusCode}`, error);
-        return null;
-      }
-      throw error;
-    }
-  }
-
-  private async _readFromCli(cancellable: Gio.Cancellable): Promise<ClaudeUsagePayload | null> {
-    const cliPath = this.monitor.cliPath.trim() || "claude";
-
-    let probeDir: string | null;
-    try {
-      probeDir = GLib.Dir.make_tmp("provider-limits-claude-XXXXXX");
-    } catch (error) {
-      logWarn("claude cli probe temp dir failed", error);
-      return null;
-    }
-    if (!probeDir) return null;
-
-    // Drive the bare TUI: start with no tools, send /usage, then /exit.
-    const inputLines = ["/usage", "/exit", ""].join("\n") + "\n";
-
-    const env: Record<string, string> = { LC_ALL: "C" };
-    const stateDir = monitorEnv(this.monitor, {}, GLib.get_home_dir()).CLAUDE_CONFIG_DIR;
-    if (stateDir) env.CLAUDE_CONFIG_DIR = stateDir;
-
-    try {
-      const result = await runSubprocess([cliPath, "--allowed-tools", ""], {
-        input: inputLines,
-        timeoutSeconds: CLI_PROBE_TIMEOUT_SECONDS,
-        cwd: probeDir,
-        env,
-        cancellable,
-      });
-      return parseClaudeCliOutput(result.stdout);
-    } finally {
-      this._removeProbeDir(probeDir);
-    }
-  }
-
-  private _removeProbeDir(path: string): void {
-    try {
-      const dir = Gio.File.new_for_path(path);
-      const enumerator = dir.enumerate_children(
-        "standard::name,standard::type",
-        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-        null,
-      );
-      try {
-        let info: Gio.FileInfo | null;
-        while ((info = enumerator.next_file(null)) !== null) {
-          const child = dir.get_child(info.get_name());
-          if (info.get_file_type() === Gio.FileType.DIRECTORY) {
-            const childPath = child.get_path();
-            if (childPath && childPath !== path) this._removeProbeDir(childPath);
-          } else {
-            child.delete(null);
-          }
-        }
-      } finally {
-        enumerator.close(null);
-      }
-      GLib.rmdir(path);
-    } catch (error) {
-      logWarn("claude cli probe cleanup failed", error);
-    }
-  }
-
-  private _parsePayload(payload: ClaudeUsagePayload, pathsTried: readonly string[]): ReaderResult {
+  protected fields(raw: unknown, now: number): FieldResult[] | null {
+    const limits = parseClaudeStatusLine(raw, now);
+    if (!limits) return null;
     const fields: FieldResult[] = [];
-
-    const windows = [
-      {
-        names: {
-          used: "used_percent_session",
-          remaining: "remaining_percent_session",
-          reset: "reset_at_session",
-        },
-        data: payload.five_hour,
-      },
-      {
-        names: {
-          used: "used_percent_weekly",
-          remaining: "remaining_percent_weekly",
-          reset: "reset_at_weekly",
-        },
-        data: payload.seven_day,
-      },
-    ] as const;
-
-    for (const { names, data } of windows) {
-      fields.push(...this._makeWindowFields(names, data));
+    for (const id of ["session", "weekly"] as const) {
+      fields.push(
+        ...this._makeWindowFields(
+          {
+            used: `used_percent_${id}`,
+            remaining: `remaining_percent_${id}`,
+            reset: `reset_at_${id}`,
+          },
+          limits[id],
+          FieldStatus.NOT_APPLICABLE,
+        ),
+      );
     }
-
-    const sonnet = payload.seven_day_sonnet;
-    fields.push(
-      ...this._makePercentFieldPair(
-        {
-          used: "used_percent_sonnet",
-          remaining: "remaining_percent_sonnet",
-        },
-        sonnet?.used_percent,
-        sonnet ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
-
-    const opus = payload.seven_day_opus;
-    fields.push(
-      ...this._makePercentFieldPair(
-        { used: "used_percent_opus", remaining: "remaining_percent_opus" },
-        opus?.used_percent,
-        opus ? FieldStatus.OK : FieldStatus.UNAVAILABLE,
-      ),
-    );
-
-    const extra = payload.extra_usage;
-    fields.push(this._makeField("has_extra_usage_enabled", extra?.enabled ?? null, FieldStatus.OK));
-    fields.push(
-      this._makeField(
-        "extra_usage_disabled_reason",
-        extra?.disabled_reason ?? null,
-        FieldStatus.OK,
-      ),
-    );
-
-    return this._classifyResult(fields, pathsTried, "Claude");
+    return fields;
   }
 }

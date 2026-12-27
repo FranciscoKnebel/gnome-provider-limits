@@ -375,32 +375,29 @@ describe("panel field partitioning & chunking", () => {
 
   it("propagates field-level errors onto gauges and Bento tiles", () => {
     const result: ReaderResult = {
-      provider: "claude",
+      provider: "opencode",
       status: ReaderStatus.PARTIAL,
       fromCache: false,
       lastUpdated: 1_700_000_000,
       fields: [
         {
-          name: "used_percent_session",
+          name: "used_percent_rolling",
           value: null,
           status: FieldStatus.ERROR,
           error: "Probe timeout",
         },
         {
-          name: "has_extra_usage_enabled",
+          name: "sessions_count",
           value: null,
           status: FieldStatus.ERROR,
-          error: "Missing token",
+          error: "Database unavailable",
         },
       ],
     };
 
-    const model = panelModel(CLAUDE_FIELDS, result, [
-      "used_percent_session",
-      "has_extra_usage_enabled",
-    ]);
+    const model = panelModel(OPENCODE_FIELDS, result, ["used_percent_rolling", "sessions_count"]);
     expect(model.facts.views.progress[0].errorText).toBe("Probe timeout");
-    expect(model.facts.views.keyValue[0].errorText).toBe("Missing token");
+    expect(model.facts.views.keyValue[0].errorText).toBe("Database unavailable");
   });
 });
 

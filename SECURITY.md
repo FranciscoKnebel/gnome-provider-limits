@@ -1,15 +1,29 @@
 # Security and data flow
 
-Provider Limits reuses logins already persisted by supported Providers. It sends
-credentials only to the corresponding first-party usage endpoints on
-`chatgpt.com`, `api.anthropic.com`, `opencode.ai`, `cli-chat-proxy.grok.com`,
-and `api2.cursor.sh`. The Google Reader runs `agy usage --json`. The official
-Antigravity CLI handles authentication, Google requests, and its own local state.
-The Reader directs quota-probe logs to `/dev/null` and excludes subprocess output
-from the extension's logs.
-There is no separate extension account or third-party credential collection.
-Credentials are read for each Refresh and are not persisted by the extension.
-GSettings stores preferences and never stores Provider credentials.
+This page describes the current source. Review the
+[Provider terms and account restrictions](PROVIDER-TERMS.md) and
+[setup guide](README.md#provider-dependencies) before enabling Monitors.
+Earlier releases use different authentication paths.
+
+- The official Codex and Antigravity CLIs manage their own credentials and
+  network requests. Use trusted, unmodified executables. Codex App Server
+  communicates over standard input and output. The Google Reader directs
+  quota logs to `/dev/null`. The extension excludes CLI output from logs.
+- The OpenCode Go Reader sends the explicitly supplied
+  `PROVIDER_LIMITS_GO_API_KEY` only to `https://opencode.ai/inference/go/v1/usage`.
+  Redirects and automatic retries are disabled. The extension keeps the key
+  out of GSettings, quota caches and the environment passed to Provider CLIs.
+  The GNOME session environment is outside the extension's control.
+- The optional [local helper](src/provider-usage.py) projects Claude Code status
+  line data onto two quota windows or records manual Grok and Cursor percentages.
+  It replaces each file atomically with mode 0600. Use a private directory
+  owned by your account. The [local Reader](src/readers/localUsage.ts) accepts
+  at most 8 KiB, checks the Provider and recording time, and rejects expired
+  readings. Local data is user-supplied and cannot verify account identity.
+  Delete the files to remove readings. Disable the status line command to
+  stop new Claude files.
+- Readers ignore legacy authentication paths. They never access the keyring,
+  browser cookies, CLI login files or the OpenCode credential table.
 
 Provider response prose, error payloads and derived stacks are excluded from
 logging. Diagnostics contain a source-controlled operation label, an allowlisted

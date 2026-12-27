@@ -30,14 +30,7 @@ export const PROVIDER_DEFAULTS: Record<ProviderName, ProviderDefaults> = {
     displayName: "Claude",
     shortDisplayName: "claude",
     statusFields: ["used_percent_session", "reset_at_session"],
-    panelFields: [
-      "used_percent_weekly",
-      "reset_at_weekly",
-      "used_percent_sonnet",
-      "used_percent_opus",
-      "has_extra_usage_enabled",
-      "extra_usage_disabled_reason",
-    ],
+    panelFields: ["used_percent_weekly", "reset_at_weekly"],
   },
   opencode: {
     displayName: "OpenCode Go",
@@ -100,7 +93,7 @@ export const PROVIDER_DEFAULTS: Record<ProviderName, ProviderDefaults> = {
 export const CODEX_FIELDS = [
   {
     name: "used_percent_primary",
-    label: "Used % (5h window)",
+    label: "Used % (primary)",
     type: "percent",
     valueKind: "used",
     category: "limit",
@@ -108,7 +101,7 @@ export const CODEX_FIELDS = [
   },
   {
     name: "remaining_percent_primary",
-    label: "Remaining % (5h window)",
+    label: "Remaining % (primary)",
     type: "percent",
     valueKind: "remaining",
     category: "limit",
@@ -116,13 +109,13 @@ export const CODEX_FIELDS = [
   },
   {
     name: "reset_at_primary",
-    label: "Reset at (5h window)",
+    label: "Reset at (primary)",
     type: "timestamp",
     category: "limit",
   },
   {
     name: "used_percent_secondary",
-    label: "Used % (weekly)",
+    label: "Used % (secondary)",
     type: "percent",
     valueKind: "used",
     category: "limit",
@@ -130,7 +123,7 @@ export const CODEX_FIELDS = [
   },
   {
     name: "remaining_percent_secondary",
-    label: "Remaining % (weekly)",
+    label: "Remaining % (secondary)",
     type: "percent",
     valueKind: "remaining",
     category: "limit",
@@ -138,19 +131,19 @@ export const CODEX_FIELDS = [
   },
   {
     name: "reset_at_secondary",
-    label: "Reset at (weekly)",
+    label: "Reset at (secondary)",
     type: "timestamp",
     category: "limit",
   },
   {
     name: "window_minutes_primary",
-    label: "Window (5h)",
+    label: "Primary window (min)",
     type: "count",
     category: "limit",
   },
   {
     name: "window_minutes_secondary",
-    label: "Window (weekly)",
+    label: "Secondary window (min)",
     type: "count",
     category: "limit",
   },
@@ -224,50 +217,6 @@ export const CLAUDE_FIELDS = [
     label: "Reset at (weekly)",
     type: "timestamp",
     category: "limit",
-  },
-  {
-    name: "used_percent_sonnet",
-    label: "Used % (Sonnet weekly)",
-    type: "percent",
-    valueKind: "used",
-    category: "limit",
-    resetField: "reset_at_sonnet",
-  },
-  {
-    name: "remaining_percent_sonnet",
-    label: "Remaining % (Sonnet weekly)",
-    type: "percent",
-    valueKind: "remaining",
-    category: "limit",
-    resetField: "reset_at_sonnet",
-  },
-  {
-    name: "used_percent_opus",
-    label: "Used % (Opus weekly)",
-    type: "percent",
-    valueKind: "used",
-    category: "limit",
-    resetField: "reset_at_opus",
-  },
-  {
-    name: "remaining_percent_opus",
-    label: "Remaining % (Opus weekly)",
-    type: "percent",
-    valueKind: "remaining",
-    category: "limit",
-    resetField: "reset_at_opus",
-  },
-  {
-    name: "has_extra_usage_enabled",
-    label: "Extra usage enabled",
-    type: "bool",
-    category: "telemetry",
-  },
-  {
-    name: "extra_usage_disabled_reason",
-    label: "Extra usage disabled reason",
-    type: "text",
-    category: "telemetry",
   },
 ] as const satisfies readonly FieldDef[];
 

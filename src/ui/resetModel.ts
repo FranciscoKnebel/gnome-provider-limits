@@ -76,7 +76,7 @@ export function resetSlotText(
   return `↻ ${pairingValueText(pairing, zone, locale, t)}`;
 }
 
-/** The card row detail, e.g. "Reset at (5h window): 1h (14:30)". */
+/** The card row detail, e.g. "Reset at (primary): 1h (14:30)". */
 export function resetDetailText(
   pairing: ResetPairing,
   zone: FieldZone,

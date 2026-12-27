@@ -84,34 +84,6 @@ export function openCodePartialError(
   return hasUsage ? "disk: no data" : "usage-api: no data";
 }
 
-export function parseOpenCodeAuthKey(text: string): string | null {
-  let auth: unknown;
-  try {
-    auth = JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
-
-  if (!isRecord(auth) || !isRecord(auth["opencode-go"])) return null;
-
-  const provider = auth["opencode-go"];
-  const key = provider.key ?? provider.access;
-  return typeof key === "string" && key.trim() ? key.trim() : null;
-}
-
-export function parseOpenCodeCredential(text: string): string | null {
-  let credential: unknown;
-  try {
-    credential = JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
-
-  if (!isRecord(credential)) return null;
-  const token = credential.access ?? credential.key;
-  return typeof token === "string" && token.trim() ? token.trim() : null;
-}
-
 function normalizeWindow(value: unknown): OpenCodeUsageWindow | null {
   if (!isRecord(value)) return null;
 

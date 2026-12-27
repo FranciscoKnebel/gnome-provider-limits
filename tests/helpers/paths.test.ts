@@ -1,9 +1,6 @@
 import {
   expandHomePath,
-  resolveClaudeConfigDir,
   resolveCodexHome,
-  resolveCursorAuthPaths,
-  resolveGrokAuthPath,
   resolveOpenCodeDataDir,
 } from "../../src/helpers/paths.js";
 
@@ -29,22 +26,6 @@ describe("resolveCodexHome", () => {
   });
 });
 
-describe("resolveClaudeConfigDir", () => {
-  it("prefers CLAUDE_CONFIG_DIR", () => {
-    expect(resolveClaudeConfigDir({ CLAUDE_CONFIG_DIR: "/custom/claude" }, HOME)).toBe(
-      "/custom/claude",
-    );
-  });
-
-  it("falls back to ~/.claude", () => {
-    expect(resolveClaudeConfigDir({}, HOME)).toBe("/home/tester/.claude");
-  });
-
-  it("ignores blank values", () => {
-    expect(resolveClaudeConfigDir({ CLAUDE_CONFIG_DIR: "" }, HOME)).toBe("/home/tester/.claude");
-  });
-});
-
 describe("resolveOpenCodeDataDir", () => {
   it("prefers XDG_DATA_HOME", () => {
     expect(resolveOpenCodeDataDir({ XDG_DATA_HOME: "/data" }, HOME)).toBe("/data/opencode");
@@ -66,35 +47,5 @@ describe("expandHomePath", () => {
     expect(expandHomePath("~", HOME)).toBe("/home/tester");
     expect(expandHomePath("~/custom/auth.json", HOME)).toBe("/home/tester/custom/auth.json");
     expect(expandHomePath("/etc/auth.json", HOME)).toBe("/etc/auth.json");
-  });
-});
-
-describe("resolveCursorAuthPaths", () => {
-  it("orders SDK credential store before CLI auth files and honors overrides", () => {
-    expect(resolveCursorAuthPaths({}, HOME)).toEqual([
-      "/home/tester/.cursor/sdk/auth.json",
-      "/home/tester/.config/cursor/auth.json",
-      "/home/tester/.cursor/auth.json",
-    ]);
-
-    expect(
-      resolveCursorAuthPaths({ CURSOR_HOME: "/opt/cursor", XDG_CONFIG_HOME: "/opt/cfg" }, HOME),
-    ).toEqual(["/opt/cursor/sdk/auth.json", "/opt/cfg/cursor/auth.json", "/opt/cursor/auth.json"]);
-  });
-});
-
-describe("resolveGrokAuthPath", () => {
-  it("resolves auth.json inside GROK_HOME", () => {
-    expect(resolveGrokAuthPath({ GROK_HOME: "/custom/grok" }, HOME)).toBe("/custom/grok/auth.json");
-  });
-
-  it("expands a tilde GROK_HOME", () => {
-    expect(resolveGrokAuthPath({ GROK_HOME: "~/grok-two" }, HOME)).toBe(
-      "/home/tester/grok-two/auth.json",
-    );
-  });
-
-  it("falls back to ~/.grok/auth.json", () => {
-    expect(resolveGrokAuthPath({}, HOME)).toBe("/home/tester/.grok/auth.json");
   });
 });
