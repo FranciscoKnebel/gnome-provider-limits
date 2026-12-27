@@ -8,10 +8,12 @@ import io
 import json
 import math
 import os
+import select
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -23,9 +25,9 @@ FILE_INTERVAL = 10
 
 SDK_READ = """
 import { Agent } from "@cursor/sdk";
-const result = await Agent.getUsage(process.env.PROVIDER_LIMITS_AGENT_ID, {
-  apiKey: process.env.PROVIDER_LIMITS_SDK_KEY,
-});
+import { readFileSync } from "node:fs";
+const { agent, apiKey } = JSON.parse(readFileSync(0, "utf8"));
+const result = await Agent.getUsage(agent, { apiKey });
 process.stdout.write(JSON.stringify({
   usage: { totalTokens: result.usage.totalTokens },
   cost: result.cost ? { chargedCents: result.cost.chargedCents } : null
@@ -37,8 +39,18 @@ class Unavailable(Exception):
     """Only fixed diagnostics may reach the terminal."""
 
 
-def required(name):
-    value = os.environ.get(name, "").strip()
+class AdminRejection(Unavailable):
+    def __init__(self, status):
+        self.status = status
+        super().__init__(
+            "Admin API rate limit reached. Stop until the provider permits retry."
+            if status == 429
+            else "Admin API request rejected. Check Enterprise access."
+        )
+
+
+def required(name, config=None):
+    value = (os.environ if config is None else config).get(name, "").strip()
     if not value or any(c.isspace() for c in value):
         raise Unavailable(f"Set {name} in the collector environment.")
     return value
@@ -67,19 +79,19 @@ def agent_usage(record):
     return result
 
 
-def sdk_usage(project):
+def sdk_usage(project, config=None):
     if not (project / "node_modules/@cursor/sdk/package.json").is_file():
         raise Unavailable("Select a trusted project with the official @cursor/sdk installed.")
-    env = {
-        "PATH": os.environ.get("PATH", os.defpath),
-        "PROVIDER_LIMITS_AGENT_ID": required("PROVIDER_LIMITS_AGENT_ID"),
-        "PROVIDER_LIMITS_SDK_KEY": required("PROVIDER_LIMITS_SDK_KEY"),
+    node = "node" if config is None else config["node"]
+    access = {
+        "agent": required("PROVIDER_LIMITS_AGENT_ID", config),
+        "apiKey": required("PROVIDER_LIMITS_SDK_KEY", config),
     }
     process = subprocess.run(
-        ["node", "--input-type=module", "--eval", SDK_READ],
+        [node, "--input-type=module", "--eval", SDK_READ],
         cwd=project,
-        env=env,
-        stdin=subprocess.DEVNULL,
+        env={"PATH": os.environ.get("PATH", os.defpath)},
+        input=json.dumps(access).encode(),
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         timeout=30,
@@ -119,9 +131,9 @@ def member_usage(payload, email):
     return result
 
 
-def enterprise_usage():
-    email = required("PROVIDER_LIMITS_MEMBER_EMAIL")
-    key = required("PROVIDER_LIMITS_ADMIN_KEY")
+def enterprise_usage(config=None):
+    email = required("PROVIDER_LIMITS_MEMBER_EMAIL", config)
+    key = required("PROVIDER_LIMITS_ADMIN_KEY", config)
     if "@" not in email or ":" in key:
         raise Unavailable("Check the member email and Admin API key.")
     auth = base64.b64encode((key + ":").encode()).decode("ascii")
@@ -134,10 +146,8 @@ def enterprise_usage():
             {"Authorization": "Basic " + auth, "Content-Type": "application/json"},
         )
         response = connection.getresponse()
-        if response.status == 429:
-            raise Unavailable(
-                "Admin API rate limit reached. Stop until the provider permits retry."
-            )
+        if response.status in (401, 403, 429):
+            raise AdminRejection(response.status)
         if response.status != 200:
             raise Unavailable("Admin API request rejected. Check Enterprise access.")
         data = response.read(MAX_RESPONSE_BYTES + 1)
@@ -202,15 +212,15 @@ def export_usage(path, previous):
 
 
 def publish(target, provider, source, reading, recorded_at):
+    record = dict(reading, provider=provider, source=source, recordedAt=recorded_at)
+    if target is None:
+        print(json.dumps(record, allow_nan=False), flush=True)
+        return
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(dir=target.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(
-                dict(reading, provider=provider, source=source, recordedAt=recorded_at),
-                stream,
-                allow_nan=False,
-            )
+            json.dump(record, stream, allow_nan=False)
         os.replace(name, target)
     finally:
         Path(name).unlink(missing_ok=True)
@@ -233,11 +243,40 @@ def check_target(target, provider, mode):
     raise Unavailable("Choose a separate directory for collector output.")
 
 
+def managed_reading(args):
+    directory = Path(os.environ["CREDENTIALS_DIRECTORY"])
+    if (
+        not directory.is_absolute()
+        or not args.credential
+        or Path(args.credential).name != args.credential
+    ):
+        raise ValueError()
+    with (directory / args.credential).open("rb") as stream:
+        config = json.loads(stream.read(16384))
+    if config["provider"] != args.provider or config["source"] != args.mode:
+        raise ValueError()
+    if args.mode == "sdk":
+        project = Path(config["project"])
+        if not project.is_absolute() or not Path(config["node"]).is_absolute():
+            raise ValueError()
+        return sdk_usage(project, config)
+    return enterprise_usage(config)
+
+
+def stop_on_disconnect():
+    # Only the owning Reader holds the write end. Exit even during a blocked request.
+    try:
+        os.read(0, 1)
+    finally:
+        os._exit(0)
+
+
 def collect(args, target):
     previous = None
     waiting = False
     while True:
-        check_target(target, args.provider, args.mode)
+        if target is not None:
+            check_target(target, args.provider, args.mode)
         try:
             if args.mode == "export":
                 result = export_usage(args.file, previous)
@@ -250,14 +289,23 @@ def collect(args, target):
                     previous = current
                     waiting = False
             else:
-                reading = sdk_usage(args.project) if args.mode == "sdk" else enterprise_usage()
+                if target is None:
+                    reading = managed_reading(args)
+                else:
+                    reading = sdk_usage(args.project) if args.mode == "sdk" else enterprise_usage()
                 publish(target, args.provider, args.mode, reading, time.time_ns() // 1_000_000)
-        except Exception:
-            target.unlink(missing_ok=True)
+        except Exception as error:
+            if target is None and isinstance(error, AdminRejection):
+                print(error.status, flush=True)
+            if target is not None:
+                target.unlink(missing_ok=True)
             if args.mode != "export" or not args.watch:
                 raise
             if not waiting:
-                print("Waiting for a valid export.", file=sys.stderr)
+                if target is None:
+                    print("null", flush=True)
+                else:
+                    print("Waiting for a valid export.", file=sys.stderr)
                 waiting = True
             previous = None
         if not args.watch:
@@ -267,18 +315,31 @@ def collect(args, target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--managed", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--credential", help=argparse.SUPPRESS)
     parser.add_argument("--directory", type=Path, help="Private Monitor state directory")
     parser.add_argument("--watch", action="store_true", help="Keep collecting until interrupted")
     parser.add_argument("provider", choices=("grok", "cursor"))
     modes = parser.add_subparsers(dest="mode", required=True)
     sdk = modes.add_parser("sdk", help="Read an existing agent through the official SDK")
-    sdk.add_argument(
-        "--project", type=Path, required=True, help="Trusted Node project with @cursor/sdk"
-    )
+    sdk.add_argument("--project", type=Path, help="Trusted Node project with @cursor/sdk")
     modes.add_parser("enterprise", help="Read one member via the Enterprise Admin API")
     export = modes.add_parser("export", help="Read a user-exported CSV or SDK JSON file")
     export.add_argument("file", type=Path)
     args = parser.parse_args()
+    if args.managed:
+        if args.directory or (
+            args.mode == "export" and args.file.suffix.lower() not in (".csv", ".json")
+        ):
+            raise ValueError()
+        if select.select([0], [], [], 0)[0]:
+            return
+        args.watch = True
+        threading.Thread(target=stop_on_disconnect, daemon=True).start()
+        collect(args, None)
+        return
+    if args.mode == "sdk" and not args.project:
+        parser.error("SDK mode requires --project.")
     directory = args.directory
     if directory is None:
         runtime = os.environ.get("XDG_RUNTIME_DIR")

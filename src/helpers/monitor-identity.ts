@@ -27,6 +27,9 @@ export const MONITOR_KEYS = [
   "cli-path",
   "state-dir",
   "usage-mode",
+  "collector-export",
+  "collector-sdk",
+  "collector-enterprise",
   "status-fields",
   "panel-fields",
 ] as const;
@@ -64,6 +67,7 @@ export interface MonitorValues<P extends ProviderName = ProviderName> {
   readonly cliPath: string;
   readonly stateDir: string;
   readonly usageMode: UsageMode;
+  readonly collector: string;
   readonly statusFields: readonly string[];
   readonly panelFields: readonly string[];
 }

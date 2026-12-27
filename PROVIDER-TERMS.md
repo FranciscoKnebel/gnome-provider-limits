@@ -22,7 +22,8 @@ Cursor should offer a Usage source menu. No Monitor should ask for a login file.
   setting alone cannot identify this update.
 - The only direct Provider HTTP request from a Reader is an optional
   OpenCode Go usage check. The official CLIs handle Codex and Google access.
-  Claude, Grok and Cursor read local usage files only. No Reader sends prompts,
+  Claude reads a file. Grok and Cursor read a local file or start the optional
+  [collector](#optional-grok-and-cursor-collectors). No Reader sends prompts,
   changes plans, redeems credits or switches accounts to bypass a limit.
 
 Open **Preferences → Monitors** with the extension off. A fresh configuration
@@ -124,14 +125,14 @@ which prohibits “unauthorized automated or non-human means” of access.
 Grok Build documents [`/usage`](https://docs.grok.com/build/modes-and-commands)
 for checking credits. We found no corresponding permission for third-party
 polling of the CLI billing endpoints. The [Grok Reader](src/readers/grok.ts)
-reads the selected local file. It never invokes Grok Build or connects to Grok.
+uses a local reading or the optional collector. It never automates the CLI.
 
 ## Cursor
 
 [Cursor's Terms §1.5(viii)](https://cursor.com/terms-of-service) restrict
 data extraction. Its [Acceptable Use Policy](https://cursor.com/acceptable-use-policy)
 prohibits “Accessing the Service through automated or non-human means”.
-The [Cursor Reader](src/readers/cursor.ts) reads the selected local file. It
+The [Cursor Reader](src/readers/cursor.ts) uses a local reading or the optional collector. It
 never contacts the dashboard service, exchanges keys, reads a login file
 or searches the keyring.
 
@@ -141,9 +142,13 @@ out of all collection modes.
 
 ## Optional Grok and Cursor collectors
 
-The [standalone collector](src/provider-telemetry.py) uses the same
+The [collector](src/provider-telemetry.py) uses the same
 [documented Grok Build APIs](https://cursor.com/docs/api) for both Monitor
-types. Use these modes only where your API access and agreement permit them.
+types. After you configure [Automatic collection](USAGE-SOURCES.md#automatic-collection),
+enabling that Monitor starts its collector. API modes make a request on
+startup and every five minutes after success. Disabling the Monitor or
+extension stops this process. Use these modes only where your API access
+and agreement permit them. A collector started separately has its own lifetime.
 
 - The [Agent SDK](https://docs.grok.com/build/agents-window/sdk/typescript)
   documents `Agent.getUsage` for a specific agent. Access for local agents

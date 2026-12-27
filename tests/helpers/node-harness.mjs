@@ -177,5 +177,6 @@ export const gio = {
   Subprocess: StubClass,
   SubprocessLauncher: StubClass,
   InputStream: StubClass,
+  DataInputStream: StubClass,
   OutputStream: StubClass,
 };

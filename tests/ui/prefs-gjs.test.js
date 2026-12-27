@@ -333,6 +333,15 @@ export async function run() {
         row,
         (widget) => widget instanceof Adw.ComboRow && widget.get_model()?.get_n_items() === 4,
       );
+      const toggle = findWidget(
+        row,
+        (w) => w instanceof Gtk.Switch && w.tooltip_text === "Enable monitor",
+      );
+      assertNotNull(toggle, "independent Monitor switch");
+      settings.set_boolean("enabled", false);
+      row.expanded = true;
+      assertEqual(row.expanded, true);
+      assertEqual(toggle.active, false);
       assertNotNull(combo, "usage source");
       assertEqual(combo.selected, 0);
       combo.selected = 1;
@@ -347,6 +356,37 @@ export async function run() {
       ]);
       settings.set_string("usage-mode", "export");
       assertEqual(combo.selected, 3);
+      const click = (label) =>
+        findWidget(row, (w) => w instanceof Gtk.Button && w.label === label).emit("clicked");
+      const entry = (title) =>
+        findWidget(row, (w) => w instanceof Adw.EntryRow && w.title === title);
+      click("Set up");
+      assertEqual(entry("CSV or JSON file").visible, true);
+      assertEqual(entry("API key").visible, false);
+      entry("CSV or JSON file").text = "/tmp/disallowed.txt";
+      click("Save setup");
+      assertEqual(settings.get_string("collector-export"), "");
+      entry("CSV or JSON file").text = "/tmp/example.csv";
+      click("Save setup");
+      assertEqual(settings.get_string("collector-export"), "/tmp/example.csv");
+      assertEqual(entry("State directory").visible, false);
+      combo.selected = 1;
+      click("Set up");
+      assertEqual(entry("Agent ID").visible, true);
+      assertEqual(entry("API key") instanceof Adw.PasswordEntryRow, true);
+      entry("API key").text = "synthetic";
+      combo.selected = 2;
+      click("Set up");
+      assertEqual(entry("API key").text, "");
+      assertEqual(entry("Team member email").visible, true);
+      click("Cancel");
+      combo.selected = 3;
+      click("Remove setup");
+      assertEqual(settings.get_string("collector-export"), "");
+      assertEqual(entry("State directory").visible, true);
+      assertEqual(settings.get_boolean("enabled"), false);
+      toggle.active = true;
+      assertEqual(settings.get_boolean("enabled"), true);
       row.cleanup();
       results.push({ name, passed: true });
     } catch (e) {

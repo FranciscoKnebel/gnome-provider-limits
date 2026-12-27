@@ -1410,3 +1410,96 @@ msgstr "API Enterprise"
 
 msgid "CSV / JSON import"
 msgstr "Importação CSV / JSON"
+
+msgid "Automatic collection"
+msgstr "Coleta automática"
+
+msgid "Set up"
+msgstr "Configurar"
+
+msgid "Remove setup"
+msgstr "Remover configuração"
+
+msgid "CSV or JSON file"
+msgstr "Arquivo CSV ou JSON"
+
+msgid "Trusted project with @cursor/sdk"
+msgstr "Projeto confiável com @cursor/sdk"
+
+msgid "Node.js executable"
+msgstr "Executável do Node.js"
+
+msgid "Agent ID"
+msgstr "ID do agente"
+
+msgid "Team member email"
+msgstr "E-mail do membro da equipe"
+
+msgid "API key"
+msgstr "Chave de API"
+
+msgid "Save and enable"
+msgstr "Salvar e ativar"
+
+msgid "Replace"
+msgstr "Substituir"
+
+msgid "Configured. Collection runs while this Monitor and the extension are enabled."
+msgstr "Configuração salva. A coleta funciona enquanto este Monitor e a extensão estiverem ativos."
+
+msgid "Set up automatic collection or use a separately started collector."
+msgstr "Configure a coleta automática ou inicie o coletor separadamente."
+
+msgid "Only this local file will be watched."
+msgstr "Apenas este arquivo local será monitorado."
+
+msgid "Requires systemd 256 or later. Only use trusted software. The configuration is encrypted for this user."
+msgstr "Requer systemd 256 ou posterior. Use apenas software confiável. A configuração é criptografada para este usuário."
+
+msgid "Check every 10 seconds"
+msgstr "Verificar a cada 10 segundos"
+
+msgid "Check every 5 minutes"
+msgstr "Verificar a cada 5 minutos"
+
+msgid "Choose a local CSV or JSON file."
+msgstr "Escolha um arquivo CSV ou JSON local."
+
+msgid "Check the account details and API key."
+msgstr "Confira os dados da conta e a chave de API."
+
+msgid "Check the SDK project and Node.js executable."
+msgstr "Confira o projeto do SDK e o executável do Node.js."
+
+msgid "Could not delete the previous encrypted configuration."
+msgstr "Não foi possível excluir a configuração criptografada anterior."
+
+msgid "Could not save the configuration. Check systemd user credentials."
+msgstr "Não foi possível salvar a configuração. Confira as credenciais de usuário do systemd."
+
+msgid "Automatic collection stopped. Check the configuration and re-enable the Monitor."
+msgstr "A coleta automática parou. Confira a configuração e reative o Monitor."
+
+msgid "Starting automatic collection…"
+msgstr "Iniciando a coleta automática…"
+
+msgid "Waiting for a valid, recent export."
+msgstr "Aguardando uma exportação válida e recente."
+
+msgid "No recent reading from the automatic collector."
+msgstr "Nenhuma leitura recente do coletor automático."
+
+msgid "Enable monitor"
+msgstr "Ativar Monitor"
+
+msgid "Save setup"
+msgstr "Salvar configuração"
+
+msgid "Could not remove this Monitor. Check permissions and try again."
+msgstr "Não foi possível remover este Monitor. Confira as permissões e tente novamente."
+
+msgid "Enterprise API rate limit reached. Wait before restarting collection."
+msgstr "Limite de requisições da API Enterprise atingido. Aguarde antes de reiniciar a coleta."
+
+msgid "Enterprise API access denied. Check the Admin API key and permissions."
+msgstr "Acesso à API Enterprise negado. Confira a chave da API de administração e as permissões."

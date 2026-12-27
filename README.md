@@ -71,7 +71,9 @@ for the differences, including the Google restriction on v0.4.0 through v0.5.0.
 ## Requirements
 
 The extension supports GNOME Shell 45 to 51. The CLI bridge, local usage helper
-and SQLite Helper use Python 3 and its standard library.
+and SQLite Helper use Python 3 and its standard library. Automatic Agent SDK
+and Enterprise API collection additionally require systemd 256 or later with
+user credentials. CSV / JSON import works without systemd.
 
 To build the extension, install Node.js 22 or newer, `glib-compile-schemas`,
 GNU `msgfmt` (gettext) and `zip`. Local installation uses `gnome-extensions`.
@@ -186,7 +188,8 @@ Only enable Monitors you are authorized to use. The extension ignores old
 authentication file settings. It never opens a saved Provider login. Codex
 and OpenCode Go reuse a reading for five minutes between background checks
 per Monitor. Force Refresh can request a new reading sooner, subject to
-OpenCode's error handling. Local Readers only reread files on Force Refresh.
+OpenCode's error handling. Force Refresh uses the latest local or automatically
+collected reading for Grok and Cursor.
 
 #### Codex
 
@@ -241,8 +244,12 @@ telemetry. Cost never substitutes for a limit.
 
 ### Grok / SuperGrok
 
-Choose [Agent SDK, Enterprise API or CSV / JSON import](USAGE-SOURCES.md)
-for automatic collection or local file monitoring. Manual entry remains the default.
+In **Preferences → Monitors**, choose the Usage source and select
+**Automatic collection → Set up**. The extension starts and stops the collector
+with the Monitor. [Setup and access requirements](USAGE-SOURCES.md#automatic-collection)
+also apply to Cursor.
+
+Manual entry remains the default.
 
 For **Manual**, check Grok Build with `/usage`. Enter the
 **percentage used**, from 0 to 100. This example records 42.5% used.
@@ -253,8 +260,8 @@ python3 -I "$HOME/.local/share/gnome-shell/extensions/gnome-provider-limits@fran
 
 ### Cursor
 
-Choose [Agent SDK, Enterprise API or CSV / JSON import](USAGE-SOURCES.md)
-for telemetry or authorized team usage. SDK costs do not measure credit balances.
+Choose [Agent SDK, Enterprise API or CSV / JSON import](USAGE-SOURCES.md#automatic-collection)
+and select **Automatic collection → Set up**. SDK costs do not measure credit balances.
 
 For **Manual**, check Cursor and enter the percentage of subscription credits
 used. This example records 25% used.
@@ -385,7 +392,7 @@ src/
 ├── constants.ts         # Defaults, provider names, and the GSettings schema ID
 ├── formatters.ts        # Helper functions to format limit fields
 ├── provider-usage.py    # Claude status line and manual credit readings
-├── provider-telemetry.py # Standalone Grok and Cursor collector
+├── provider-telemetry.py # Grok and Cursor collector
 ├── readers/             # Provider-specific readers implementing BaseReader
 │   ├── base.ts
 │   ├── codex.ts

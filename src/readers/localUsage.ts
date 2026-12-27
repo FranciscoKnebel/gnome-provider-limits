@@ -1,7 +1,8 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
-import { usageMode } from "../helpers/monitor-identity.js";
+import { ManagedCollector } from "../helpers/managed-collector.js";
+import { type MonitorConfig, usageMode } from "../helpers/monitor-identity.js";
 import { monitorStateDir } from "../helpers/monitor-source.js";
 import { type FieldResult, LAST_GOOD_MAX_AGE_MS, type ReaderResult, ReaderStatus } from "./base.js";
 import { ScopedReader } from "./scoped.js";
@@ -37,6 +38,24 @@ async function readFile(path: string, cancellable: Gio.Cancellable): Promise<unk
 }
 
 export abstract class LocalUsageReader<P extends LocalProvider> extends ScopedReader<P> {
+  private readonly collector: ManagedCollector | null;
+
+  constructor(monitor: MonitorConfig<P>, label: string, extensionPath?: string) {
+    super(monitor, label);
+    this.collector =
+      monitor.enabled &&
+      monitor.collector &&
+      monitor.provider !== "claude" &&
+      monitor.usageMode !== "manual"
+        ? new ManagedCollector(monitor, extensionPath)
+        : null;
+  }
+
+  override destroy(): void {
+    this.collector?.destroy();
+    super.destroy();
+  }
+
   protected abstract unavailable(): string;
   protected abstract fields(raw: unknown, now: number): FieldResult[] | null;
 
@@ -50,7 +69,9 @@ export abstract class LocalUsageReader<P extends LocalProvider> extends ScopedRe
         monitorStateDir(this.monitor, GLib.get_home_dir()) ||
         GLib.build_filenamev([GLib.get_user_runtime_dir(), "gnome-provider-limits"]);
       const path = GLib.build_filenamev([dir, provider + "-" + suffix + ".json"]);
-      const raw = await readFile(path, cancellable).catch(() => null);
+      const raw = this.collector
+        ? await this.collector.read()
+        : await readFile(path, cancellable).catch(() => null);
       this._assertActive(cancellable);
       const now = Date.now();
       const maxAge =
@@ -70,7 +91,10 @@ export abstract class LocalUsageReader<P extends LocalProvider> extends ScopedRe
         if (fields)
           return { ...this._classifyResult(fields, paths, provider), lastUpdated: raw.recordedAt };
       }
-      return { ...this._errorResult(this.unavailable(), paths), status: ReaderStatus.UNAVAILABLE };
+      return {
+        ...this._errorResult(this.collector?.diagnostic() ?? this.unavailable(), paths),
+        status: ReaderStatus.UNAVAILABLE,
+      };
     });
   }
 }

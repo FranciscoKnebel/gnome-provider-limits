@@ -384,7 +384,19 @@
       </choices>
       <default>'manual'</default>
       <summary>Usage source for Grok and Cursor</summary>
-      <description>Selects the local reading for this Monitor. Collectors run separately.</description>
+      <description>Selects the usage data for this Monitor. Automatic collection requires explicit setup.</description>
+    </key>
+    <key name="collector-export" type="s">
+      <default>''</default>
+      <summary>File selected for automatic CSV or JSON import</summary>
+    </key>
+    <key name="collector-sdk" type="s">
+      <default>''</default>
+      <summary>Identifier of the encrypted Agent SDK configuration</summary>
+    </key>
+    <key name="collector-enterprise" type="s">
+      <default>''</default>
+      <summary>Identifier of the encrypted Enterprise configuration</summary>
     </key>
     <key name="state-dir" type="s">
       <default>''</default>

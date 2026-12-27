@@ -2,11 +2,13 @@
 
 import base64
 import importlib.util
+import io
 import json
 import os
 import stat
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -33,6 +35,9 @@ class CollectorTest(unittest.TestCase):
         )
         env.start()
         self.addCleanup(env.stop)
+        stdin = patch.object(collector.select, "select", return_value=([], [], []))
+        self.stdin = stdin.start()
+        self.addCleanup(stdin.stop)
         http = patch.object(collector.http.client, "HTTPSConnection")
         self.https = http.start()
         self.addCleanup(http.stop)
@@ -90,6 +95,131 @@ class CollectorTest(unittest.TestCase):
         with self.assertRaisesRegex(collector.Unavailable, "SDK usage unavailable"):
             self.invoke("grok", "sdk", "--project", self.home)
         self.assertFalse((self.state / "grok-sdk.json").exists())
+
+    def test_disabling_during_startup_prevents_access(self):
+        self.stdin.return_value = ([0], [], [])
+        self.invoke("--managed", "grok", "enterprise")
+        self.https.assert_not_called()
+
+    def test_managed_enterprise_reads_the_supplied_profile_each_time_and_uses_only_the_pipe(self):
+        os.environ.update(CREDENTIALS_DIRECTORY=str(self.home), PROVIDER_LIMITS_ADMIN_KEY="unused")
+        config = self.home / "member.cred"
+        config.write_text(
+            json.dumps(
+                {
+                    "provider": "cursor",
+                    "source": "enterprise",
+                    "PROVIDER_LIMITS_ADMIN_KEY": "synthetic",
+                    "PROVIDER_LIMITS_MEMBER_EMAIL": "member@example.invalid",
+                }
+            )
+        )
+        output = io.StringIO()
+        with (
+            patch.object(collector.threading, "Thread"),
+            patch.object(collector.time, "sleep", side_effect=lambda _: config.unlink()),
+            redirect_stdout(output),
+            self.assertRaises(FileNotFoundError),
+        ):
+            self.invoke("--managed", "--credential", config.name, "cursor", "enterprise")
+        raw = output.getvalue()
+        reading = json.loads(raw)
+        self.assertEqual(reading["provider"], "cursor")
+        self.assertEqual(reading["source"], "enterprise")
+        self.assertEqual(reading["includedPercentUsed"], 62.5)
+        self.assertFalse(self.state.exists())
+        self.assertNotIn("member", raw)
+        self.assertNotIn("synthetic", raw)
+        self.client.request.assert_called_once()
+        self.assertEqual(
+            self.client.request.call_args.args[3]["Authorization"],
+            "Basic " + base64.b64encode(b"synthetic:").decode(),
+        )
+
+    def test_managed_rejections_emit_only_fixed_status_codes(self):
+        os.environ["CREDENTIALS_DIRECTORY"] = str(self.home)
+        config = self.home / "member.cred"
+        config.write_text(
+            json.dumps(
+                {
+                    "provider": "cursor",
+                    "source": "enterprise",
+                    "PROVIDER_LIMITS_ADMIN_KEY": "synthetic",
+                    "PROVIDER_LIMITS_MEMBER_EMAIL": "member@example.invalid",
+                }
+            )
+        )
+        for code in (401, 403, 429, 500):
+            self.response.status = code
+            self.client.request.reset_mock()
+            output = io.StringIO()
+            with (
+                patch.object(collector.threading, "Thread"),
+                redirect_stdout(output),
+                self.assertRaises(collector.Unavailable),
+            ):
+                self.invoke("--managed", "--credential", config.name, "cursor", "enterprise")
+            self.assertEqual(output.getvalue(), "" if code == 500 else f"{code}\n")
+            self.client.request.assert_called_once()
+        self.response.read.assert_not_called()
+
+    def test_managed_collection_never_uses_the_cli_environment_or_another_profile(self):
+        os.environ.update(
+            CREDENTIALS_DIRECTORY=str(self.home),
+            PROVIDER_LIMITS_ADMIN_KEY="unused",
+            PROVIDER_LIMITS_MEMBER_EMAIL="member@example.invalid",
+        )
+        config = self.home / "wrong.cred"
+        with patch.object(collector.threading, "Thread"):
+            for provider, source in [
+                ("cursor", "sdk"),
+                ("grok", "enterprise"),
+                ("cursor", "enterprise"),
+            ]:
+                config.write_text(json.dumps({"provider": provider, "source": source}))
+                with self.assertRaises((ValueError, collector.Unavailable)):
+                    self.invoke("--managed", "--credential", config.name, "cursor", "enterprise")
+            with self.assertRaises(ValueError):
+                self.invoke("--managed", "--credential", "../wrong.cred", "cursor", "enterprise")
+        self.https.assert_not_called()
+        self.assertFalse(self.state.exists())
+
+    def test_managed_export_waits_for_replacement_and_clears_deleted_data(self):
+        path = self.home / "file.csv"
+
+        def replace(interval):
+            self.assertEqual(interval, 10)
+            if path.exists():
+                path.unlink()
+            else:
+                path.write_text("Total Tokens,Cost\n100,0.32")
+
+        output = io.StringIO()
+        with (
+            patch.object(collector.threading, "Thread"),
+            patch.object(collector.time, "sleep") as sleep,
+            redirect_stdout(output),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            calls = 0
+
+            def change(interval):
+                nonlocal calls
+                calls += 1
+                if calls == 4:
+                    raise KeyboardInterrupt
+                if calls != 2:
+                    replace(interval)
+
+            sleep.side_effect = change
+            self.invoke("--managed", "grok", "export", path)
+        readings = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(len(readings), 3)
+        self.assertIsNone(readings[0])
+        self.assertEqual(readings[1]["totalTokens"], 100)
+        self.assertIsNone(readings[2])
+        self.assertFalse(self.state.exists())
+        self.https.assert_not_called()
 
     def test_current_cycle_is_scoped_and_only_selected_numbers_leave_the_collector(self):
         os.environ.update(

@@ -5,8 +5,8 @@ import { LocalUsageReader } from "./localUsage.js";
 import { parseUsageReading } from "./telemetryParser.js";
 
 export class GrokReader extends LocalUsageReader<"grok"> {
-  constructor(monitor: MonitorConfig<"grok">) {
-    super(monitor, "Grok");
+  constructor(monitor: MonitorConfig<"grok">, extensionPath?: string) {
+    super(monitor, "Grok", extensionPath);
   }
 
   protected unavailable(): string {

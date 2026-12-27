@@ -14,6 +14,7 @@ import { moveAdjacentValue, reorderValue } from "../../helpers/reorder.js";
 import { defaultValuesFor, PROVIDER_FIELDS } from "../../readers/fields.js";
 import type { FieldDef, FieldType } from "../../readers/fieldTypes.js";
 import type { FieldValue } from "../../readers/fieldValues.js";
+import { addCollectorSetup } from "./collector-setup.js";
 import { gettext as _ } from "./gettext.js";
 import {
   bindSetting,
@@ -161,6 +162,7 @@ function buildFieldMatrixGroup(
 
   for (const def of available) {
     const row = new Adw.ActionRow({
+      use_markup: false,
       title: _(def.label),
       subtitle: formatPreview(def, "panel", locale),
       activatable: false,
@@ -232,6 +234,7 @@ function buildFieldOrderGroup(
     (def, { index, visibleValues }) => {
       const { name } = def;
       const row = new Adw.ActionRow({
+        use_markup: false,
         title: _(def.label),
         subtitle: formatPreview(def, zone, locale),
         activatable: false,
@@ -285,7 +288,7 @@ export interface MonitorRowOptions {
   readonly index?: number;
   readonly total?: number;
   readonly onMove?: (offset: -1 | 1) => void;
-  readonly onRemove?: () => void;
+  readonly onRemove?: () => boolean | void;
   readonly language?: string;
 }
 
@@ -304,7 +307,7 @@ export const MonitorExpanderRow = GObject.registerClass(
       super._init({
         title: monitor.displayName || provider,
         subtitle: monitor.shortDisplayName || provider,
-        show_enable_switch: true,
+        show_enable_switch: provider !== "grok" && provider !== "cursor",
       });
 
       this._settings = settings;
@@ -314,7 +317,16 @@ export const MonitorExpanderRow = GObject.registerClass(
       this._destroyCallbacks = [];
       this._bindings = [];
 
-      bindSetting(this._settings, "enabled", this, "enable-expansion", this._bindings);
+      if (provider === "grok" || provider === "cursor") {
+        const enabled = new Gtk.Switch({
+          valign: Gtk.Align.CENTER,
+          tooltip_text: _("Enable monitor"),
+        });
+        bindSetting(this._settings, "enabled", enabled, "active", this._bindings);
+        this.add_suffix(enabled);
+      } else {
+        bindSetting(this._settings, "enabled", this, "enable-expansion", this._bindings);
+      }
 
       this._signalIds.push(
         settings.connect("changed::display-name", () => {
@@ -351,11 +363,14 @@ export const MonitorExpanderRow = GObject.registerClass(
           tooltip_text: _("Remove monitor"),
         });
         removeButton.add_css_class("flat");
-        removeButton.connect("clicked", () => onRemove());
+        removeButton.connect("clicked", () => {
+          if (onRemove() === false)
+            this.subtitle = _("Could not remove this Monitor. Check permissions and try again.");
+        });
         this.add_suffix(removeButton);
       }
 
-      this._buildContent();
+      this._buildContent(monitor);
       this.connect("destroy", () => this.cleanup());
     }
 
@@ -367,7 +382,7 @@ export const MonitorExpanderRow = GObject.registerClass(
       unbindSettings(this._bindings);
     }
 
-    private _buildContent(): void {
+    private _buildContent(monitor: MonitorConfig): void {
       const locale = resolveLocale(this._language, GLib.getenv("LC_MESSAGES"), GLib.getenv("LANG"));
       const available = PROVIDER_FIELDS[this._provider];
 
@@ -397,6 +412,8 @@ export const MonitorExpanderRow = GObject.registerClass(
           new Gtk.Label({ label: stateDirectoryHint(this._provider), wrap: true }),
         );
         bindSetting(this._settings, "state-dir", stateRow, "text", this._bindings);
+        if (this._provider === "grok" || this._provider === "cursor")
+          this._destroyCallbacks.push(addCollectorSetup(this, this._settings, monitor, stateRow));
         this.add_row(stateRow);
       }
 

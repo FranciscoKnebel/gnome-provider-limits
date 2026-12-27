@@ -1,6 +1,7 @@
 src/extension.ts
 src/prefs.ts
 src/formatters.ts
+src/helpers/managed-collector.ts
 src/readers/codex.ts
 src/readers/claude.ts
 src/readers/opencode.ts
@@ -24,6 +25,7 @@ src/ui/displayModel.ts
 src/ui/fieldViews.ts
 src/ui/panelFooter.ts
 src/ui/panelGaugesOverview.ts
+src/ui/prefs/collector-setup.ts
 src/ui/prefs/main-page.ts
 src/ui/prefs/monitor-page.ts
 src/ui/prefs/mobile-devices-group.ts

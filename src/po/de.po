@@ -1410,3 +1410,96 @@ msgstr "Enterprise-API"
 
 msgid "CSV / JSON import"
 msgstr "CSV- / JSON-Import"
+
+msgid "Automatic collection"
+msgstr "Automatische Erfassung"
+
+msgid "Set up"
+msgstr "Einrichten"
+
+msgid "Remove setup"
+msgstr "Konfiguration entfernen"
+
+msgid "CSV or JSON file"
+msgstr "CSV- oder JSON-Datei"
+
+msgid "Trusted project with @cursor/sdk"
+msgstr "Vertrauenswürdiges Projekt mit @cursor/sdk"
+
+msgid "Node.js executable"
+msgstr "Ausführbare Node.js-Datei"
+
+msgid "Agent ID"
+msgstr "Agenten-ID"
+
+msgid "Team member email"
+msgstr "E-Mail des Teammitglieds"
+
+msgid "API key"
+msgstr "API-Schlüssel"
+
+msgid "Save and enable"
+msgstr "Speichern und aktivieren"
+
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgid "Configured. Collection runs while this Monitor and the extension are enabled."
+msgstr "Eingerichtet. Die Erfassung läuft, solange dieser Monitor und die Erweiterung aktiviert sind."
+
+msgid "Set up automatic collection or use a separately started collector."
+msgstr "Richten Sie die automatische Erfassung ein oder starten Sie den Prozess separat."
+
+msgid "Only this local file will be watched."
+msgstr "Nur diese lokale Datei wird überwacht."
+
+msgid "Requires systemd 256 or later. Only use trusted software. The configuration is encrypted for this user."
+msgstr "Erfordert systemd ab Version 256. Verwenden Sie nur vertrauenswürdige Software. Die Konfiguration wird für diesen Benutzer verschlüsselt."
+
+msgid "Check every 10 seconds"
+msgstr "Alle 10 Sekunden prüfen"
+
+msgid "Check every 5 minutes"
+msgstr "Alle 5 Minuten prüfen"
+
+msgid "Choose a local CSV or JSON file."
+msgstr "Wählen Sie eine lokale CSV- oder JSON-Datei."
+
+msgid "Check the account details and API key."
+msgstr "Überprüfen Sie die Kontodaten und den API-Schlüssel."
+
+msgid "Check the SDK project and Node.js executable."
+msgstr "Überprüfen Sie das SDK-Projekt und die ausführbare Node.js-Datei."
+
+msgid "Could not delete the previous encrypted configuration."
+msgstr "Die bisherige verschlüsselte Konfiguration konnte nicht gelöscht werden."
+
+msgid "Could not save the configuration. Check systemd user credentials."
+msgstr "Die Konfiguration konnte nicht gespeichert werden. Prüfen Sie die systemd-Benutzeranmeldedaten."
+
+msgid "Automatic collection stopped. Check the configuration and re-enable the Monitor."
+msgstr "Die automatische Erfassung wurde beendet. Prüfen Sie die Konfiguration und aktivieren Sie den Monitor erneut."
+
+msgid "Starting automatic collection…"
+msgstr "Automatische Erfassung wird gestartet…"
+
+msgid "Waiting for a valid, recent export."
+msgstr "Warten auf einen gültigen, aktuellen Export."
+
+msgid "No recent reading from the automatic collector."
+msgstr "Keine aktuellen Daten aus der automatischen Erfassung."
+
+msgid "Enable monitor"
+msgstr "Monitor aktivieren"
+
+msgid "Save setup"
+msgstr "Konfiguration speichern"
+
+msgid "Could not remove this Monitor. Check permissions and try again."
+msgstr "Monitor konnte nicht entfernt werden. Prüfen Sie die Berechtigungen und versuchen Sie es erneut."
+
+msgid "Enterprise API rate limit reached. Wait before restarting collection."
+msgstr "Anfragelimit der Enterprise-API erreicht. Warten Sie vor dem Neustart der Erfassung."
+
+msgid "Enterprise API access denied. Check the Admin API key and permissions."
+msgstr "Zugriff auf die Enterprise-API verweigert. Prüfen Sie den Admin-API-Schlüssel und die Berechtigungen."
