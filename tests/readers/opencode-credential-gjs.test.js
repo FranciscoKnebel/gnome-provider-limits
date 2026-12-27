@@ -9,7 +9,9 @@ const { TokenError, RateLimitError } = await import("../../dist/helpers/http.js"
 
 export async function run() {
   const name = "OpenCode Go uses one explicit API key on the documented endpoint only";
-  const reader = new OpenCodeReader(monitorFor("opencode"));
+  const pause = { until: 0, status: 0 };
+  const reader = new OpenCodeReader(monitorFor("opencode"), pause);
+  const peer = new OpenCodeReader(monitorFor("opencode", { id: "peer" }), pause);
   const custom = new OpenCodeReader(monitorFor("opencode", { stateDir: "/different-account" }));
   const cancellable = new Gio.Cancellable();
   let requests = 0;
@@ -27,7 +29,7 @@ export async function run() {
       };
     },
   };
-  reader._getHttp = custom._getHttp = () => http;
+  reader._getHttp = peer._getHttp = custom._getHttp = () => http;
   try {
     GLib.unsetenv("PROVIDER_LIMITS_GO_API_KEY");
     GLib.setenv("OPENCODE_API_KEY", "unrelated", true);
@@ -46,15 +48,40 @@ export async function run() {
     assertEqual(usage.fields[0].value, 12);
     await reader.read();
     assertEqual(requests, 1);
-    const before = GLib.get_monotonic_time();
-    assertEqual((await reader.read({ force: true })).lastError, "usage-api: HTTP 429");
-    assertEqual(reader._retryAfter >= before + 900_000_000, true);
-    await reader.read({ force: true });
-    assertEqual(requests, 2);
-    reader._retryAfter = 0;
-    assertEqual((await reader.read({ force: true })).lastError, "usage-api: HTTP 403");
-    await reader.read({ force: true });
-    assertEqual(requests, 3);
+    peer._readDiskTelemetry = async () => null;
+    for (const [code, expected] of [
+      [429, 2],
+      [403, 3],
+    ]) {
+      const before = GLib.get_monotonic_time();
+      pause.until = 0;
+      let release;
+      reader._readDiskTelemetry = () =>
+        new Promise((resolve) => {
+          release = resolve;
+        });
+      const pending = reader.read({ force: true });
+      await new Promise((resolve) =>
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+          resolve();
+          return GLib.SOURCE_REMOVE;
+        }),
+      );
+      try {
+        assertEqual(pause.status, code);
+        assertEqual(pause.until >= before + 900_000_000, true);
+        if (code === 403) assertEqual(pause.until, Infinity);
+        reader._readDiskTelemetry = async () => null;
+        for (const current of [reader, peer]) {
+          const result = await current.read({ force: true });
+          assertEqual(result.lastError.includes("HTTP " + code), true);
+          assertEqual(requests, expected);
+        }
+      } finally {
+        release(null);
+        await pending;
+      }
+    }
     return [{ name, passed: true }];
   } catch (error) {
     return [{ name, passed: false, error: String(error) }];
@@ -63,5 +90,6 @@ export async function run() {
     GLib.unsetenv("OPENCODE_API_KEY");
     reader.destroy();
     custom.destroy();
+    peer.destroy();
   }
 }

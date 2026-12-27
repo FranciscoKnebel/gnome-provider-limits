@@ -53,6 +53,9 @@ describe("Codex App Server limits", () => {
       windowDurationMins: null,
       resetsAt: null,
     });
+    expect(limits?.secondary).toBeUndefined();
+    expect(parseCodexLimits({ rateLimits: { secondary: null } })?.secondary).toBeNull();
+    expect(parseCodexLimits({ rateLimits: { secondary: "bad" } })?.secondary).toBeUndefined();
     expect(limits?.available).toBeNull();
     expect(limits?.limitReached).toBeNull();
   });

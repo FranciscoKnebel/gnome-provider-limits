@@ -113,7 +113,7 @@ The [OpenCode Go Reader](src/readers/opencode.ts) uses exactly that GET route,
 `https://opencode.ai/inference/go/v1/usage`, with a key supplied explicitly
 for this purpose. The Reader ignores saved credentials, disables redirects
 and automatic retries, stops API requests after HTTP 401 or 403, and honors
-HTTP 429 backoff. A custom State directory or missing key leaves only local
+HTTP 429 backoff across all Monitors sharing the Go API key. A custom State directory or missing key leaves only local
 SQLite telemetry available. Use a key authorized for your plan.
 
 ## Grok / SuperGrok

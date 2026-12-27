@@ -59,14 +59,14 @@ uses saved logins. **Keep that build disabled and upgrade before enabling
 Monitors.** See [Provider terms and account restrictions](PROVIDER-TERMS.md)
 for the differences, including the Google restriction on v0.4.0 through v0.5.0.
 
-| Provider         | What you can see                                                   | How to supply readings                         |
-| ---------------- | ------------------------------------------------------------------ | ---------------------------------------------- |
-| Codex            | Five-hour and weekly windows, plan and Reset Credits when reported | [Codex App Server](#codex)                     |
-| Claude           | Five-hour and weekly usage and reset times                         | [Claude Code status line](#claude)             |
-| OpenCode Go      | Rolling, weekly and monthly limits, local cost and session count   | [Go API key and local telemetry](#opencode-go) |
-| Grok / SuperGrok | Subscription credits used and remaining, optional reset            | [Manual entry](#grok--supergrok)               |
-| Cursor           | Subscription credits used and remaining, optional reset            | [Manual entry](#cursor)                        |
-| Google           | Gemini and Claude & GPT five-hour and weekly windows               | [Antigravity CLI](#google-gemini--antigravity) |
+| Provider         | What you can see                                                    | How to supply readings                         |
+| ---------------- | ------------------------------------------------------------------- | ---------------------------------------------- |
+| Codex            | Primary and secondary windows, plan and Reset Credits when reported | [Codex App Server](#codex)                     |
+| Claude           | Five-hour and weekly usage and reset times                          | [Claude Code status line](#claude)             |
+| OpenCode Go      | Rolling, weekly and monthly limits, local cost and session count    | [Go API key and local telemetry](#opencode-go) |
+| Grok / SuperGrok | Subscription credits used and remaining, optional reset             | [Manual entry](#grok--supergrok)               |
+| Cursor           | Subscription credits used and remaining, optional reset             | [Manual entry](#cursor)                        |
+| Google           | Gemini and Claude & GPT five-hour and weekly windows                | [Antigravity CLI](#google-gemini--antigravity) |
 
 ## Requirements
 
@@ -232,8 +232,8 @@ Keep the key out of shell history, dotfiles and GSettings. Leave it unset
 if your environment cannot supply it safely.
 
 The Reader ignores `OPENCODE_API_KEY`, account tokens and saved logins.
-A rejected key stops API requests for that Reader. Correct the key in the
-session environment and restart the session. HTTP 429 pauses API requests
+A rejected key stops requests for every Monitor using the same Go API key. Correct the key in the
+session environment and restart the session. HTTP 429 pauses API requests across those Monitors
 for at least five minutes and respects a longer Retry-After. Local cost and
 session count come from `opencode.db` under `$XDG_DATA_HOME/opencode`
 (default `~/.local/share/opencode`). A custom directory enables only local
