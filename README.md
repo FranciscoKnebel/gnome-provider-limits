@@ -11,6 +11,7 @@ Google (Gemini / Antigravity) in the GNOME top bar. The optional, experimental
 Android Client shows the same readings on your phone and home screen.
 
 [Install for GNOME](#installation) ·
+[Provider terms and account restrictions](PROVIDER-TERMS.md) ·
 [Website](https://gnome-provider-limits.franciscoknebel.com/) ·
 [Pair an Android phone](api/remote-monitoring.md) ·
 [Remote API](api/README.md)
@@ -54,10 +55,14 @@ tracks the remaining validation and release work.
 
 ## Provider support
 
+This table describes the current source. **Keep Google off on releases v0.4.0
+through v0.5.0.** Those builds can use Antigravity credentials outside the
+official CLI. [Check which Google Reader you have](PROVIDER-TERMS.md#google-gemini--antigravity).
+
 | Provider         | Limit fields                                                                                       | Telemetry fields                                                | Data source                                                                                                                          |
 | ---------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Codex            | Used % (5h), Used % (weekly), Reset at, Limit reached, Reset Credits and expiry                    | Plan type                                                       | OAuth API (`chatgpt.com`), SQLite disk fallback (`~/.codex/logs_2.sqlite`)                                                           |
-| Claude           | Used % (session 5h), Used % (weekly), Used % (Sonnet), Used % (Opus), Reset at                     | Extra usage status                                              | OAuth API (`api.anthropic.com`), CLI PTY fallback                                                                                    |
+| Claude           | Used % (session 5h), Used % (weekly), Used % (Sonnet), Used % (Opus), Reset at                     | Extra usage status                                              | OAuth API (`api.anthropic.com`), CLI fallback via standard input                                                                     |
 | OpenCode Go      | Used % (rolling 5h), Used % (weekly), Used % (monthly), Reset at, Limit reached                    | Total cost, Sessions count                                      | Usage API (`opencode.ai/zen/go/v1/usage`), SQLite telemetry (`~/.local/share/opencode/opencode.db`)                                  |
 | Grok / SuperGrok | Used % (credits), Remaining % (credits), Reset at (credits)                                        | Purchased credits (USD), Shared subscription credits, Plan type | Grok subscription credits API (`cli-chat-proxy.grok.com`), login from `~/.grok/auth.json`                                            |
 | Cursor           | Used % (credits), Remaining % (credits), Reset at (credits), Used % (Auto + Composer / API), Limit | Remaining credits (USD), On-demand spend (USD), Plan type       | Cursor SDK `DashboardService` (`api2.cursor.sh`), login from `~/.cursor/sdk/auth.json`, `~/.cursor/auth.json`, or `~/.config/cursor` |
@@ -76,6 +81,12 @@ To build the extension, install Node.js 22 or newer, `glib-compile-schemas`,
 GNU `msgfmt` (gettext) and `zip`. Local installation uses `gnome-extensions`.
 
 ## Installation
+
+**Review [Provider terms and account restrictions](PROVIDER-TERMS.md) before
+enabling the extension.** A fresh configuration enables Codex, Claude and
+OpenCode Go. All three can send authenticated requests on the first Refresh.
+We could not confirm permission for automated access by those Readers, Grok
+or Cursor. Leave each Monitor off unless your terms allow its access method.
 
 [Install the released extension](#from-a-release) for desktop use.
 To test Mobile, [build the extension](#from-source) and the
@@ -104,11 +115,10 @@ Install the extension from the repository root.
 ```bash
 npm ci
 npm run install:local
-gnome-extensions enable gnome-provider-limits@franciscoknebel.com
 ```
 
-If GNOME Shell has not picked up the installation, log out and back in,
-then enable Provider Limits in the Extensions app.
+Continue to [Configuration](#configuration). If GNOME Shell has not picked
+up the installation, log out and back in first.
 
 ### From a release
 
@@ -116,16 +126,29 @@ Download the `.shell-extension.zip` file from the [latest GNOME release](https:/
 
 ```bash
 gnome-extensions install --force gnome-provider-limits@franciscoknebel.com.shell-extension.zip
-gnome-extensions enable gnome-provider-limits@franciscoknebel.com
 ```
+
+Continue to [Configuration](#configuration). For Google, use a
+[source build](#from-source) with the Antigravity CLI change.
 
 ## Configuration
 
-Open the extension preferences using the Extensions app or the command line:
+Before enabling Provider Limits, open Preferences in the Extensions app or
+run the following command.
 
 ```bash
 gnome-extensions prefs gnome-provider-limits@franciscoknebel.com
 ```
+
+In **Monitors**, turn off every Monitor you want to exclude from Refresh.
+Panel-only Monitors still refresh. Once you have reviewed the list, enable
+Provider Limits in the Extensions app or run the following command.
+
+```bash
+gnome-extensions enable gnome-provider-limits@franciscoknebel.com
+```
+
+You can also customize the extension in Preferences.
 
 - Enable, disable and reorder Monitors. Choose whether each appears in both
   the Status Bar and Panel or only in the Panel. Reordering takes effect
@@ -284,6 +307,10 @@ from the official `@cursor/sdk` and `DashboardService` contracts; live authentic
 behavior was not captured in this repository.
 
 ### Google (Gemini / Antigravity)
+
+These instructions apply to builds with the **CLI path** setting for Google.
+If your Google Monitor shows **Authentication file**, keep it disabled and
+[check the version guidance and Google's terms](PROVIDER-TERMS.md#google-gemini--antigravity).
 
 Google is disabled by default. Install [Antigravity CLI](https://antigravity.google/docs/cli/tutorial/)
 1.5.22 or newer and sign in with a Google account in the CLI. Enable the Google

@@ -1,7 +1,14 @@
 # Security and data flow
 
+This page describes the current source. First-party destinations and local
+credential handling do not establish permission to automate account access.
+Review the [Provider terms and account restrictions](PROVIDER-TERMS.md)
+before enabling Monitors. In particular, the Google Reader in releases
+v0.4.0 through v0.5.0 could use Antigravity tokens directly. Keep it off
+on those builds.
+
 Provider Limits reuses logins already persisted by supported Providers. It sends
-credentials only to the corresponding first-party usage endpoints on
+credentials only to the corresponding first-party endpoints on
 `chatgpt.com`, `api.anthropic.com`, `opencode.ai`, `cli-chat-proxy.grok.com`,
 and `api2.cursor.sh`. The Google Reader runs `agy usage --json`. The official
 Antigravity CLI handles authentication, Google requests, and its own local state.
